@@ -1,0 +1,160 @@
+# Release procedure
+
+Read this before any release. Trigger: **the user explicitly asks** for a release
+("make a new 1.4.0 release", "cut v2.0.1"). Never release, bump or tag on your own
+initiative. `<skill>` is the folder that contains `SKILL.md`.
+
+The version comes from the user's request. If it is missing, ambiguous, or not
+valid SemVer (`X.Y.Z`, optionally `-pre`/`+build`), ask. **Tag name** is `v` +
+version (`1.4.0` → `v1.4.0`) unless the user names another form or the repo's
+existing tags clearly use a different one (`release-check` infers this; override
+with `--tag`).
+
+`checkpoint.py release-check` is read-only. It never edits files, commits, tags or
+pushes — you do those steps. Every step below that says "stop" means: report to
+the user instead of continuing.
+
+## Steps
+
+### 1. Preconditions — `release-check X.Y.Z` (stage `pre`)
+
+```sh
+python3 <skill>/scripts/checkpoint.py release-check 1.4.0
+```
+
+Checks: valid SemVer; tag name is valid and free; version is higher than the
+latest version tag; on a branch (not detached), ideally the default branch; no
+uncommitted tracked changes; where the project's version lives; current versions
+agree; other files that mention the old version; changelog state. **Stop on any
+`FAIL`.** Read the `warn` lines and mention relevant ones to the user (for
+example "not on the default branch").
+
+If it reports no version source and the project's tag *is* its version (Go
+modules, many libraries), re-run with `--tag-only`. Otherwise ask the user where
+the version lives. It looks at repository-root files only: in a monorepo, bump the
+packages the user named by hand and say so.
+
+### 2. Bump the version
+
+Edit every file `release-check` listed under *version sources*, changing nothing
+else:
+
+| Project | Where the version lives |
+|---|---|
+| CMake | `project(<name> VERSION X.Y.Z ...)` in the top-level `CMakeLists.txt` (numeric only — a `-rc.1` suffix cannot be stored there) |
+| Node/TS | `package.json` (+ `package-lock.json`: `npm version X.Y.Z --no-git-tag-version` updates both) |
+| Python | `pyproject.toml` / `setup.cfg` / `__version__` (PEP 440 spelling such as `1.4.0rc1` is accepted for `1.4.0-rc.1`) |
+| Rust | `Cargo.toml` (+ `Cargo.lock`, refreshed by `cargo build`) |
+| vcpkg / Conan / Meson / Gradle / Helm / Doxygen / plain `VERSION` file | the detected file |
+| Go and others | the tag *is* the version; update only version constants or docs the project keeps |
+
+Do not edit generated files (for example a `version.h` produced by CMake's
+`configure_file`) and do not touch dependency versions. For "other mentions of the
+old version" decide case by case: update only text that names *this project's*
+version.
+
+Then update the changelog: move the unreleased entries under a heading for the new
+version with today's date (`## [1.4.0] - YYYY-MM-DD` or the file's own style), and
+mark closed tracker/debt entries. PEP 440 spellings count as equal
+(`1.4.0rc1` is recognized for `1.4.0-rc.1`), so a Python project may keep its own
+form. All of it goes into the same commit.
+
+### 3. Verify the bump and run the gates
+
+```sh
+python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump
+python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump --tag-only   # tag-only projects
+```
+
+Checks that every version source now says the new version, the changelog has an
+entry, the tag is still free, and only release-related files changed. A stale
+lockfile is a warning: refresh it with the project's own build/install command.
+With `--tag-only` there are no version files, so the "version actually bumped"
+requirement is skipped; changelog and tag checks still run.
+
+If gitleaks is installed (`checkpoint.py doctor` shows it), scan everything committed
+since the previous release — only those commits, not the whole history:
+
+```sh
+python3 <skill>/scripts/checkpoint.py secrets --since-last-tag
+```
+
+A finding blocks the release: see `references/secrets.md`. (The release commit's own
+staged changes are scanned by `checkpoint.py commit` in step 4.)
+
+Then run the gates on the **bumped tree**, release gates included
+(`checkpoint.py gates` lists them; `references/gates.md`). Rebuild from the new
+version, not a stale cache — with CMake, re-run the configure step so the new
+`VERSION` is picked up. If anything fails, do **not** commit or tag: report the
+failure and leave the bump uncommitted unless the user asks you to discard it.
+
+### 4. Commit the release
+
+Stage only the release files (version files, lockfiles, changelog) and write the
+message to the draft path printed by `python3 <skill>/scripts/checkpoint.py draft-path`:
+
+```
+chore(release): v1.4.0
+
+Bump project version to 1.4.0 and update CHANGELOG.
+Gates: build (gcc, clang), ctest + asan, clang-tidy, fuzz 10 min,
+all green.
+```
+
+```sh
+python3 <skill>/scripts/checkpoint.py commit -F <draft path>
+```
+
+State only gate results you actually ran.
+
+With `--tag-only` and nothing to record (no changelog or version file), do not
+create an empty commit: run the gates on the current `HEAD` and tag it in step 5.
+If release notes changed, commit them as above.
+
+### 5. Tag that commit
+
+```sh
+git tag -a v1.4.0 -m "Release v1.4.0: <one-line summary> (see CHANGELOG.md)"
+```
+
+Annotated tags only. If the project signs its tags (look at its docs and existing
+tags), use `git tag -s` instead; never skip signing the project requires.
+
+### 6. Verify
+
+```sh
+python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage final
+python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage final --tag-only
+```
+
+Checks that the tag exists, is annotated and points at `HEAD`, the tree is clean,
+the version files and changelog still match, and the release commit message passes
+the linter using the repository's `.commit-lint.json`. `Fixes:` references are
+verified too (a shallow clone can warn; see `references/commit-rules.md`). For
+`--tag-only`, the version-file checks are skipped. It also prints the exact push
+command.
+
+### 7. Do not push
+
+Leave pushing to the user unless they asked for it. Report the result and give
+them: `git push origin <branch> v1.4.0`.
+
+## Tag rules
+
+- Tags are immutable once published: never delete, move or re-create a
+  published tag. If a published release is wrong, fix forward with a new patch
+  version.
+- A tag that exists only locally and is wrong may be deleted and re-created, but
+  tell the user what you did.
+- Never amend, rebase or squash a commit that carries a tag
+  (`checkpoint.py commit -F <draft> -- --amend` refuses a tagged `HEAD`).
+
+## If something goes wrong
+
+| Situation | Action |
+|---|---|
+| `release-check` fails at `pre` | Report the failing checks; do not edit anything |
+| Gate fails after the bump | No commit, no tag; report; leave or discard the bump as the user decides |
+| Commit rejected by lint or a hook | Fix the message/cause and rerun `checkpoint.py commit` |
+| `--stage final` fails after tagging | If nothing was pushed, fix forward (new commit) and recreate the local tag; tell the user |
+| Release already published but wrong | New patch release; never move the old tag |
