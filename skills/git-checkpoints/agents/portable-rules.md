@@ -1,0 +1,41 @@
+## Git checkpoints: commits, secret scanning, releases
+
+Applies whenever you are asked to commit, checkpoint, save progress, wrap up a
+phase or make a release. Full procedure: `{{SKILL}}/SKILL.md` — read it before
+your first commit in a session. Details: `{{SKILL}}/references/`.
+
+Helpers need Python 3.8+ (`python3`, or `python` / `py -3`) and git; they never
+prompt and print plain text. `CP` below is `python3 "{{SKILL}}/scripts/checkpoint.py"`
+(keep the quotes: the path may contain spaces).
+
+- `CP doctor` — environment check: git identity, signing, hooks, gitleaks.
+- `CP gates` — lists how this project is verified (CI first). Run those checks before committing.
+- `CP commit -F <draft>` — checks the message, refuses dependency dirs, `.env`/key files
+  and big files, scans the staged changes with gitleaks when installed, then commits.
+  Write the draft to the absolute path printed by `CP draft-path`. Exit 1 means nothing
+  was committed; add `--if-changes` to make "nothing staged" a harmless exit 0.
+- `CP secrets [--since-last-tag]` — gitleaks scan (skipped when not installed).
+- `CP release-check X.Y.Z --stage pre|bump|final` — release verification.
+
+Rules:
+
+1. Commit message: `<type>(<scope>): <imperative description>`, at most 72
+   columns, no trailing period; body wrapped at 75 explaining why and how it was
+   verified; footers last. `Fixes: <12+ hex sha> ("<subject>")` for bug fixes.
+2. Stage files by path, one logical change per commit. If the work is large,
+   split it into a reviewable series (`{{SKILL}}/references/commit-series.md`);
+   stage selected hunks or lines with `git apply --cached`, never `git add -A`
+   or an interactive tool. Never commit failing builds or tests, secrets,
+   generated artifacts or formatting violations.
+3. Never add `Co-authored-by:`, `Signed-off-by:` or "Generated with" lines.
+   Never skip hooks or signing (`--no-verify`, `--no-gpg-sign`).
+4. A secret found by the scan is never committed: remove it, tell the user to
+   rotate it, and do not bypass the scan. False positives are the user's call.
+5. Tag only when the user explicitly asks for release X.Y.Z, and follow
+   `{{SKILL}}/references/release.md`. Never push unless asked.
+6. Never claim a test or scan result you did not run. If a gate fails, do not
+   commit; report it.
+7. The project's own conventions (CLAUDE.md, AGENTS.md, CONTRIBUTING.md,
+   `.commit-lint.json`) override these defaults.
+8. Install nothing (gitleaks, packages, hooks) without asking the user first;
+   name the command and wait until it is available.

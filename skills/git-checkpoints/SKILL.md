@@ -1,0 +1,274 @@
+---
+name: git-checkpoints
+description: Use whenever creating Git checkpoint commits in any repository, including automatic checkpoints an agent makes by itself after finishing a task or milestone - milestones, phase completions, significant bug fixes, security fixes, doc landings, test additions, or savepoints before a risky refactor or rebase - and whenever the user asks for a release (e.g. "make a new 1.4.0 release", "cut v2.0.1", "release X.Y.Z"), which means bumping the project version, running the gates, committing and adding a version tag. Make sure to use this skill when the user says "checkpoint", "commit the current state", "save progress", "commit this", "wrap up this phase", "make a release" or otherwise asks to record work in version control, even if they don't mention tags or conventional commits.
+---
+
+# Git checkpoints
+
+Checkpointing is how progress gets recorded. Checkpoints are **atomic, verified,
+conventional commits**. Follow this procedure — the gates exist so that a
+checkpoint always represents a known-good state.
+
+**Tags are only for releases, and only when the user asks for one.** An agent
+never creates a tag on its own initiative: not for milestones, not for phase
+completions, not for savepoints. See §4.
+
+## Bundled files and how to run them
+
+| File | Purpose |
+|---|---|
+| `scripts/checkpoint.py` | `commit` (checks + commit), `draft-path`, `gates`, `secrets` (gitleaks), `release-check`, `doctor`, `install-hook`, `agent-rules` |
+| `scripts/commit_lint.py` | Commit message linter: Conventional Commits 1.0.0 + Linux-kernel message rules |
+| `references/commit-rules.md` | Lint rule table, `.commit-lint.json` settings, special cases |
+| `references/commit-series.md` | Splitting work into reviewable commits; staging selected hunks and lines without a TTY |
+| `references/gates.md` | How gate discovery works, per-ecosystem command table |
+| `references/secrets.md` | gitleaks integration: modes, efficiency, what to do on a finding |
+| `references/release.md` | The full release procedure — **read it before any release** |
+| `references/other-agents.md` | Using the skill from agents without a skill loader (AGENTS.md, Cursor, Copilot, …) |
+| `agents/portable-rules.md` | The short rule block that `checkpoint.py agent-rules` writes |
+
+Everything ships in this folder: standard-library Python 3.8+ and git, no network. The
+helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2` usage
+or environment error. On a first run in a repository, `checkpoint.py doctor` shows
+what is available (git identity, signing, hooks, gitleaks).
+
+**Finding the scripts.** Below, `<skill>` is a placeholder (not an environment
+variable) for the folder that contains this SKILL.md — the path you loaded this
+file from. If you cannot tell where that is, look for a folder named
+`git-checkpoints` that contains `scripts/checkpoint.py` (for example under
+`~/.claude/skills`, `<repo>/.claude/skills` or your agent's skills directory). If a
+`commit-msg` hook installed by this skill exists, `.git/hooks/commit_lint.py` is a
+copy of the linter. If nothing can run, follow `references/commit-rules.md` by hand
+and say in your report that the linter was not run.
+
+**Python.** Commands are written `python3`; if that is missing use `python`, or
+`py -3` on Windows. Every command is a single invocation — no pipes, heredocs,
+`&&` or temp-file tools — so it behaves the same in bash, zsh, PowerShell and cmd.
+
+## 0. Discover the project's conventions first
+
+Before the first checkpoint in a repo (and whenever unsure), look for how *this*
+project does things:
+
+```sh
+git log --oneline -20          # commit message style, scope vocabulary
+git tag --list                 # existing release tag format (v1.2.0 vs 1.2.0 ...)
+git branch -a                  # mainline name, topic branch naming
+```
+
+Also read, if present: `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `README`
+(dev section), CI config, `.pre-commit-config.yaml`, any commit-lint config —
+and `.commit-lint.json`, which tunes this skill's linter for the repo
+(`references/commit-rules.md`).
+
+**Precedence:** project-specific rules (commit format, tag scheme, gate
+commands, branching model) override the defaults in this skill. Express them
+in `.commit-lint.json` rather than remembering flags. The safety rules do not
+bend: never checkpoint a broken state, never claim results you did not run,
+never bypass hooks.
+
+## 1. When to checkpoint
+
+| Trigger | Commit type |
+|---|---|
+| Milestone / phase completed (exit criteria met) | type matching the dominant change — commit only, **no tag** |
+| Significant bug fix (with regression test) | `fix(<module>):` |
+| Security fix / hardening | `security(<module>):` (use `fix(<module>):` if commit-lint rejects `security`) |
+| Documentation landing or decision record | `docs(<scope>):` |
+| Test suite additions | `test(<scope>):` |
+| Performance change **with before/after numbers** | `perf(<scope>):` |
+| Before a risky refactor or rebase | commit current work only if gates are green (`refactor:` / `chore:`); otherwise commit nothing and report |
+| Tooling/config changes | `chore:` |
+| **User requests a release `X.Y.Z`** | `chore(release): vX.Y.Z` **+ version tag** — see §4 |
+
+Never checkpoint: broken builds, failing tests, generated artifacts, secrets,
+formatting violations.
+
+## 2. Pre-commit gates (run, don't assume)
+
+Find out how this project is actually verified, then run those commands:
+
+```sh
+python3 <skill>/scripts/checkpoint.py gates
+```
+
+It lists candidate commands from CI config, package scripts, Makefile/justfile,
+CMake presets, `pyproject.toml`, `Cargo.toml`, `go.mod` and more — **it executes
+nothing**. What CI runs comes first and is authoritative; project docs beat
+guesses. The usual gate set:
+
+1. **Build** cleanly (warnings-as-errors where the project uses them).
+2. **Tests** green, including sanitizers / race detectors if the project uses them.
+3. **Static analysis and style**: formatter check, linter, type checker.
+4. **Release gates** (releases only): integration/e2e suites, fuzz durations,
+   benchmarks, security scans, package/install smoke tests.
+5. **Hygiene**: `git status` and `git diff --staged` — no build output, `.env`,
+   credentials, large binaries, or unexpected files. **Secrets:** if gitleaks is
+   installed, `checkpoint.py commit` scans the staged changes for you (scoped,
+   cached, redacted); nothing to run by hand. Not installed → skipped with a
+   one-line note.
+   Never install gitleaks (or anything else) on your own initiative: if the repo
+   handles credentials or the user wants the scan, say what to install and wait.
+
+**Docs-only checkpoints:** skip the code gates; instead verify no broken
+relative links, code samples still accurate, indexes current, doc build passes.
+If the project has no automated gates, say so in the report and do the best
+available manual check. Details and a per-ecosystem command table:
+`references/gates.md`.
+
+## 3. Making the commit
+
+Plan the **series** before the first commit: inventory `git status --short` and
+`git diff`, group the changes by concern (fix, its test, a refactor it needs,
+docs, ...), and order the groups so every commit builds and passes its gates.
+`references/commit-series.md` has the full procedure — staging selected hunks
+and lines without a TTY (`git apply --cached`), stash/worktree use, and fixing
+a series that is still local.
+
+1. Stage **explicitly** by path (`git add <paths>`), never `git add -A`
+   blindly — review `git status` first. Keep the commit atomic: one logical
+   change; split unrelated changes into separate checkpoints. To include only
+   some hunks or lines of a file, use the patch recipes in
+   `references/commit-series.md`. The helper warns above the reviewable
+   defaults (20 files / 800 changed lines, tunable in `.commit-lint.json`):
+   split the change unless it is genuinely one unit.
+2. Compose the message (the linter enforces this):
+   - Header `<type>[(<scope>)][!]: <description>` — imperative mood, lowercase,
+     no trailing period, at most 72 columns.
+   - Blank line, then a body that states *why* and the test evidence, wrapped
+     at 75 columns. Reference issue/ticket ids (`#142`, `JIRA-381`).
+   - Blank line, then footers (`Fixes:`, `Closes:`, `BREAKING CHANGE:` …) last.
+   ```
+   feat(parser): handle nested quoted fields in CSV import
+
+   Why: quoted newlines silently truncated rows (see #142).
+   Adds fixture with nested quotes; full suite green.
+   ```
+3. Save it as a draft with your file-writing tool. Get the path from
+   `python3 <skill>/scripts/checkpoint.py draft-path`: it is **absolute** (many file
+   tools and .NET/PowerShell APIs resolve relative paths against the wrong directory),
+   per worktree, and inside the git dir, so it never shows up in `git status`.
+4. Commit through the helper:
+   ```sh
+   python3 <skill>/scripts/checkpoint.py commit -F <draft path>
+   ```
+   In order it checks that something is staged, lints the message (`--strict
+   --check-fixes`, plus `.commit-lint.json` if present), checks **hygiene** (refuses
+   staged `node_modules/`-style directories, caches, `.env` and key/keystore files,
+   and files over 5 MB), scans the staged changes with gitleaks when it is installed,
+   runs `git commit -F`, re-lints `HEAD` and prints the stat. Exit `1` means a check
+   failed or the commit failed (e.g. a hook) and **nothing was committed**: fix the
+   cause and run it again. Nothing staged is exit `1` too, unless you pass
+   `--if-changes` (then it is a quiet exit `0`, for automatic checkpoints). A secret is never
+   committed and the scan is never bypassed — remove the secret, tell the user to
+   rotate it, and leave false positives to the user (`references/secrets.md`). Extra
+   git options go after `--` (`-- -S`); `--no-verify`, `-s`/`--signoff`, `--trailer`,
+   `-a`/`-o`/`-i`, path arguments and amending a tagged commit are refused, because
+   they would skip the staged-changes checks. `-m "<text>"` works for one-line messages.
+   Without the helper: `python3 <skill>/scripts/commit_lint.py --strict <file>`,
+   then `git commit -F <file>`.
+5. No agent may ever add `Co-authored-by:` or `Signed-off-by:` trailers (or
+   "Generated with …" lines); assistance is not co-authorship, and the human
+   committer certifies and stays solely responsible for every line. If your
+   harness adds attribution to commits on its own, switch that setting off for this
+   repository; the linter rejects such messages (`LK09`, `LK12`).
+6. Never skip hooks or signing to get a commit through; fix the cause. If a
+   `commit-msg` hook rejects the message, fix the message.
+7. **Bug-fix provenance.** Fix commits carry a
+   `Fixes: <sha> ("<introducing subject>")` trailer naming the commit that
+   introduced the bug when that commit is known (kernel format: at least 12 hex
+   characters, subject in quotes, one line; `--check-fixes` verifies it exists and
+   the subject matches); when it is not known, say so in the body
+   ("introducing commit unknown") — a wrong pointer misleads bisection more than
+   no pointer.
+
+**Optional extras.** `python3 <skill>/scripts/checkpoint.py install-hook` adds a
+`commit-msg` hook so humans get the same message check (install only if the user
+asks; `--uninstall` removes it). To use this skill in an agent without a skill
+loader, see `references/other-agents.md` (`checkpoint.py agent-rules`). A
+`.commit-lint.json` at the repo root adapts types, scopes, limits and switches
+rules off (`"ignore": ["LK03"]` for non-English projects). Audit history with
+`python3 <skill>/scripts/commit_lint.py --range <base>..HEAD`.
+
+## 4. Releases (the only case for tags)
+
+Trigger: the user asks for a specific release, e.g. "make a new 1.4.0 release".
+The version comes from the user's request — never invent or auto-increment one;
+if it is missing or ambiguous, ask. The tag is `v` + version unless the user names
+another form or the repo's existing tags use a different one.
+
+**Read `references/release.md` first.** In outline:
+
+1. `python3 <skill>/scripts/checkpoint.py release-check X.Y.Z` — preconditions
+   (version valid and newest, tag free, clean tree, right branch) and where the
+   version lives. Stop on any `FAIL`.
+2. Bump the version in every file it listed (CMake: `project(<name> VERSION X.Y.Z)`),
+   and move the changelog's unreleased entries under `X.Y.Z`.
+3. Run the gates on the bumped tree, release gates included, then
+   `release-check X.Y.Z --stage bump`. If gitleaks is installed, also
+   `checkpoint.py secrets --since-last-tag` (commits since the previous release).
+4. Stage only the release files; commit with
+   `checkpoint.py commit` as `chore(release): vX.Y.Z`.
+5. `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary> (see CHANGELOG.md)"`, then
+   `release-check X.Y.Z --stage final`.
+6. Do not push unless asked; give the user the push command.
+
+Tag rules: published tags are immutable (fix forward with a new patch version); a
+local-only wrong tag may be recreated, but tell the user; never amend, rebase or
+squash a commit that carries a tag.
+
+## 5. Branching & history hygiene
+
+- Follow the project's branching model. Absent one: a single mainline branch,
+  with topic branches `feat/<slug>`, `fix/<slug>`, `docs/<slug>` merged by
+  fast-forward or squash (squash only *within* topic branches, never across a
+  release tag).
+- No force-push on mainline. No history rewriting after a release tag exists.
+- Keep commits buildable: every commit in history should pass its gates (this
+  is what makes bisection useful).
+- **Revert to green.** When breakage on mainline is discovered *after* commit
+  and a correct fix is not quick, revert the offending commit first —
+  restoring the known-good state and any verification evidence — then fix
+  forward on a topic branch with a reproducer test. Regression fixes always
+  land with a reproducer test.
+
+- **Undoing a checkpoint.** A wrong commit that is still local (not pushed, no tag):
+  `git reset --soft HEAD~1` keeps the changes staged so you can fix and re-commit;
+  `git reset --mixed HEAD~1` unstages them. Once pushed or tagged, `git revert <sha>`
+  instead; never rewrite published history.
+
+## 6. Automatic (unattended) checkpoints
+
+When you checkpoint on your own initiative (a task or milestone is done, a bug is fixed,
+before a risky change) and nobody is watching:
+
+1. Checkpoint only at **meaningful, verified points** — never on a timer or after every
+   edit, and never a broken state. The gates (§2) are run by you, not by the helper.
+2. Stage the files that belong to this change **by path**; one logical change per commit.
+3. Write the message from what you actually did and ran, then
+   `checkpoint.py commit -F <draft> --if-changes` — "nothing to checkpoint" is then a
+   harmless exit `0`.
+4. Treat exit `1` as **stop and fix**, never retry around it: a hygiene or secrets
+   refusal means the change is not safe to record; unstage or remove the offending
+   files and tell the user about secrets. Do not use `--no-verify`, `-a`, or plain
+   `git commit` to get past a check.
+5. No tags, no push, unless the user asked.
+
+## 7. Automation notes for agents
+
+- Run the gates **before** composing the message; the message must not claim
+  test results you did not run.
+- If a gate fails: fix it, or if fixing is out of scope, do *not* checkpoint —
+  report the failure state to the user instead.
+- Commit through `checkpoint.py commit` (or lint with `commit_lint.py --strict`
+  first); never commit a message that fails the linter.
+- **No tags without an explicit release request.** Do not tag milestones,
+  phases, savepoints or "good states" on your own.
+- Don't push unless the user asked or the project's rules require it. With no
+  remote configured, checkpoints are local-only — that is fine.
+- Never commit under a different author identity than the one configured.
+- **Install nothing without permission.** If a tool the project needs (gitleaks,
+  a package, a hook) is missing, ask the user, name the exact command, and wait
+  until they have installed it before continuing.
+- When unsure whether something qualifies as a checkpoint trigger, ask the
+  user rather than committing speculatively.
