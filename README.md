@@ -73,7 +73,7 @@ skills/git-checkpoints/           the installable skill (SKILL.md, scripts, refe
   scripts/checkpoint_agents.py    doctor, draft-path, install-hook, agent-rules
   scripts/checkpoint_common.py    shared git, file and report helpers
   scripts/commit_lint.py          the commit message linter
-tests/                            the suite; one file per command or concern
+tests/                            the suite; one file per command or concern, fixtures in support.py
 ```
 
 ## Tests

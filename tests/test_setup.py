@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""`checkpoint.py doctor`, `install-hook` and `agent-rules`."""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+from support import STUB, Repo, SKILL, cp, git, run
+
+
+class Doctor(Repo):
+    def doctor(self, **env):
+        r = cp(self.tmp, "doctor", "--json", env=env)
+        return r, {c["check"]: c for c in json.loads(r.stdout)["checks"]}
+
+    CLEARED = {k: "" for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL")}
+
+    def test_identity_missing_then_present(self):
+        r, checks = self.doctor(**self.CLEARED)
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(checks["git identity"]["level"], "FAIL")
+        git(self.tmp, "config", "user.name", "T")
+        git(self.tmp, "config", "user.email", "t@example.com")
+        r, checks = self.doctor(**self.CLEARED)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(checks["git identity"]["level"], "ok")
+
+    def test_identity_from_the_environment_is_accepted(self):
+        r, checks = self.doctor()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertEqual(checks["git identity"]["level"], "ok")
+        self.assertIn("environment", checks["git identity"]["detail"])
+
+    def test_signing_warning(self):
+        git(self.tmp, "config", "commit.gpgsign", "true")
+        _, checks = self.doctor()
+        self.assertEqual(checks["signing"]["level"], "warn")
+        self.assertIn("non-interactive", checks["signing"]["detail"])
+
+    def test_reports_scanner_config_and_hook(self):
+        self.write(".commit-lint.json", "{}")
+        _, checks = self.doctor()
+        self.assertIn("not installed", checks["secrets scanner"]["detail"])
+        self.assertEqual(checks["commit-lint config"]["level"], "ok")
+        self.assertIn("none", checks["commit-msg hook"]["detail"])
+        self.assertEqual(cp(self.tmp, "install-hook").returncode, 0)
+        _, checks = self.doctor()
+        self.assertIn("installed by git-checkpoints", checks["commit-msg hook"]["detail"])
+
+    @unittest.skipUnless(os.name == "posix", "stub scanner is a POSIX script")
+    def test_reports_installed_scanner(self):
+        d = tempfile.mkdtemp()
+        try:
+            stub = os.path.join(d, "gitleaks")
+            with open(stub, "w") as fh:
+                fh.write("#!%s\n%s" % (sys.executable, STUB))
+            os.chmod(stub, 0o755)
+            _, checks = self.doctor(GITLEAKS_BIN=stub, STUB_VERSION="8.30.1")
+            self.assertEqual(checks["secrets scanner"]["level"], "ok")
+            self.assertIn("gitleaks 8.30.1", checks["secrets scanner"]["detail"])
+            _, checks = self.doctor(GITLEAKS_BIN=stub, STUB_VERSION="8.18.4")
+            self.assertIn("legacy", checks["secrets scanner"]["detail"])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_outside_a_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = cp(d, "doctor")
+            self.assertEqual(r.returncode, 0)
+            self.assertIn("not inside a git repository", r.stdout)
+
+
+class AgentRules(Repo):
+    def test_stdout_block_has_real_paths(self):
+        r = cp(self.tmp, "agent-rules")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("git-checkpoints:begin", r.stdout)
+        self.assertIn("git-checkpoints:end", r.stdout)
+        self.assertNotIn("{{SKILL}}", r.stdout)
+        self.assertIn('"' + SKILL.replace(os.sep, "/") + '/scripts/checkpoint.py"', r.stdout)
+
+    def test_write_is_idempotent_and_preserves_other_content(self):
+        target = os.path.join(self.tmp, "AGENTS.md")
+        with open(target, "w") as fh:
+            fh.write("# Project rules\n\nBe nice.\n")
+        self.assertIn("appended", cp(self.tmp, "agent-rules", "--target", "agents").stdout)
+        first = open(target).read()
+        self.assertIn("Be nice.", first)
+        self.assertIn("git-checkpoints:begin", first)
+        self.assertIn("updated", cp(self.tmp, "agent-rules", "--target", "agents").stdout)
+        self.assertEqual(open(target).read(), first)               # second run changes nothing
+        with open(target, "a") as fh:
+            fh.write("\nTrailing section.\n")
+        cp(self.tmp, "agent-rules", "--target", "agents")
+        text = open(target).read()
+        self.assertEqual(text.count("git-checkpoints:begin"), 1)
+        self.assertIn("Trailing section.", text)
+        self.assertIn("Be nice.", text)
+
+    def test_cursor_file_gets_frontmatter_once(self):
+        cp(self.tmp, "agent-rules", "--target", "cursor")
+        cp(self.tmp, "agent-rules", "--target", "cursor")
+        text = open(os.path.join(self.tmp, ".cursor", "rules", "git-checkpoints.mdc")).read()
+        self.assertTrue(text.startswith("---\n"))
+        self.assertEqual(text.count("alwaysApply: true"), 1)
+        self.assertEqual(text.count("git-checkpoints:begin"), 1)
+
+    def test_all_targets_land_in_their_files(self):
+        expected = {"agents": "AGENTS.md", "claude": "CLAUDE.md", "gemini": "GEMINI.md",
+                    "copilot": ".github/copilot-instructions.md", "aider": "CONVENTIONS.md"}
+        for target, rel in expected.items():
+            self.assertEqual(cp(self.tmp, "agent-rules", "--target", target).returncode, 0)
+            self.assertTrue(os.path.isfile(os.path.join(self.tmp, rel)), rel)
+
+    def test_write_to_a_user_level_file_outside_any_repository(self):
+        with tempfile.TemporaryDirectory() as d:
+            target = os.path.join(d, "sub", "GLOBAL.md")
+            r = cp(d, "agent-rules", "--write", target)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("git-checkpoints:begin", open(target).read())
+
+    def test_vendor_makes_the_repo_self_sufficient(self):
+        r = cp(self.tmp, "agent-rules", "--vendor", "tools/gc", "--target", "agents")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        vendored = os.path.join(self.tmp, "tools", "gc")
+        self.assertTrue(os.path.isfile(os.path.join(vendored, "scripts", "checkpoint.py")))
+        self.assertTrue(os.path.isfile(os.path.join(vendored, "references", "release.md")))
+        self.assertFalse([n for n in os.listdir(os.path.join(vendored, "scripts")) if n.startswith("test_")])
+        rules = open(os.path.join(self.tmp, "AGENTS.md")).read()
+        self.assertIn('python3 "tools/gc/scripts/checkpoint.py"', rules)
+        self.assertNotIn(SKILL.replace(os.sep, "/"), rules)
+        ok = run([sys.executable, os.path.join(vendored, "scripts", "checkpoint.py"), "doctor"], self.tmp)
+        self.assertIn("python", ok.stdout)
+
+    def test_vendor_cannot_write_outside_the_repository(self):
+        outside = os.path.join(os.path.dirname(self.tmp), "escaped-vendor")
+        shutil.rmtree(outside, ignore_errors=True)
+        try:
+            for dest in ("../escaped-vendor", outside):
+                r = cp(self.tmp, "agent-rules", "--vendor", dest, "--target", "agents")
+                self.assertEqual(r.returncode, 2, dest)
+                self.assertIn("inside the repository", r.stderr)
+                self.assertFalse(os.path.exists(outside), dest)
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
+    def test_target_needs_a_repository_or_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(cp(d, "agent-rules", "--target", "agents").returncode, 2)

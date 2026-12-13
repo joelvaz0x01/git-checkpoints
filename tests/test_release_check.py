@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""`checkpoint.py release-check`: preconditions, the version bump and the final tag."""
+import json
+import os
+import shutil
+
+import checkpoint_release
+from support import Repo, cp, git
+
+
+class ReleaseCheck(Repo):
+    def cmake_repo(self, version="1.3.0", tag="v1.3.0"):
+        self.write("CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)\n# project(old VERSION 0.0.1)\n"
+                   "project(demo VERSION %s LANGUAGES C)\n" % version)
+        self.write("CHANGELOG.md", "# Changelog\n\n## Unreleased\n- thing\n")
+        self.commit_all()
+        if tag:
+            git(self.tmp, "tag", "-a", tag, "-m", "Release " + tag)
+
+    def check(self, version, *args):
+        return cp(self.tmp, "release-check", version, *args)
+
+    def test_invalid_version(self):
+        self.cmake_repo()
+        r = self.check("1.4")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("SemVer", r.stdout)
+
+    def test_pre_ok(self):
+        self.cmake_repo()
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("CMakeLists.txt = 1.3.0", r.stdout)   # the commented-out project() is ignored
+        self.assertIn("tag v1.4.0", r.stdout)
+
+    def test_pre_failures(self):
+        self.cmake_repo()
+        self.assertEqual(self.check("1.3.0").returncode, 1)          # tag exists
+        self.assertEqual(self.check("1.2.9").returncode, 1)          # lower than latest
+        self.write("CMakeLists.txt", "project(demo VERSION 1.3.0)\n# dirty\n")
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("working tree clean", r.stdout)
+
+    def test_pre_rejects_a_version_below_the_newest_tag_even_if_files_are_older(self):
+        self.cmake_repo(version="1.3.0", tag="v1.3.0")
+        self.write("n.txt", "x")
+        self.commit_all("chore: later\n")
+        git(self.tmp, "tag", "-a", "v2.0.0", "-m", "r")       # tag is ahead of the files: 1.3.0 < 1.4.0 < 2.0.0
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("not higher than the latest release tag v2.0.0", r.stdout)
+
+    def test_pre_detached_head(self):
+        self.cmake_repo()
+        git(self.tmp, "checkout", "-q", "--detach")
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("detached", r.stdout)
+
+    def test_pre_warns_off_default_branch(self):
+        self.cmake_repo()
+        git(self.tmp, "checkout", "-q", "-b", "feature")
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("warn", r.stdout)
+
+    def test_full_flow(self):
+        self.cmake_repo()
+        # bump not done yet -> bump stage fails
+        self.assertEqual(self.check("1.4.0", "--stage", "bump").returncode, 1)
+        self.write("CMakeLists.txt", "project(demo VERSION 1.4.0 LANGUAGES C)\n")
+        r = self.check("1.4.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 1)                              # changelog still lacks 1.4.0
+        self.assertIn("changelog", r.stdout)
+        self.write("CHANGELOG.md", "# Changelog\n\n## [1.4.0] - 2026-12-01\n- thing\n")
+        self.assertEqual(self.check("1.4.0", "--stage", "bump").returncode, 0)
+        git(self.tmp, "add", "CMakeLists.txt", "CHANGELOG.md")
+        msg = "chore(release): v1.4.0\n\nBump project version to 1.4.0 and update CHANGELOG.\nGates green.\n"
+        r = cp(self.tmp, "commit", "-m", msg)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.check("1.4.0", "--stage", "final").returncode, 1)   # no tag yet
+        git(self.tmp, "tag", "v1.4.0")                                            # lightweight: rejected
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("lightweight", r.stdout)
+        git(self.tmp, "tag", "-d", "v1.4.0")
+        git(self.tmp, "tag", "-a", "v1.4.0", "-m", "Release v1.4.0: thing")
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("git push origin main v1.4.0", r.stdout)
+
+    def test_final_fails_when_tag_not_on_head(self):
+        self.cmake_repo()
+        self.write("CMakeLists.txt", "project(demo VERSION 1.4.0)\n")
+        self.write("CHANGELOG.md", "## 1.4.0\n")
+        self.commit_all("chore(release): v1.4.0\n\nBump.\n")
+        git(self.tmp, "tag", "-a", "v1.4.0", "-m", "r")
+        self.write("x.txt", "later")
+        self.commit_all("docs: add x\n")
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("tag points at HEAD", r.stdout)
+
+    def test_tag_prefix_inferred_from_existing_tags(self):
+        self.cmake_repo(version="2.0.0", tag="2.0.0")
+        r = self.check("2.1.0")
+        self.assertIn("tag 2.1.0", r.stdout)
+        r = self.check("2.1.0", "--tag", "v2.1.0")
+        self.assertIn("tag v2.1.0", r.stdout)
+
+    def test_changelog_file_names_found_in_real_projects(self):
+        self.write("CMakeLists.txt", "project(x VERSION 1.0.0)\n")
+        for name in ("ChangeLog.md", "CHANGES.rst", "History.txt", "NEWS", "docs/CHANGELOG.md", "RELEASE-NOTES.md"):
+            for old in os.listdir(self.tmp):
+                if old not in (".git", "CMakeLists.txt"):
+                    path = os.path.join(self.tmp, old)
+                    shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+            self.write(name, "## 1.1.0\n- thing\n")
+            self.assertEqual(checkpoint_release.find_changelog(self.tmp), name, name)
+        self.commit_all()
+        r = self.check("1.1.0", "--stage", "bump")                    # changelog edits count as release files
+        self.assertNotIn("also modified", r.stdout)
+
+    def test_changelog_heading_styles_found_in_real_projects(self):
+        self.cmake_repo()
+        yes = ["## 1.4.0", "## [1.4.0] - 2026-12-01", "## v1.4.0", "# Version 1.4.0", "## Version 1.4.0\n\nUnreleased",
+               "Release 1.4.0\n-----------", "1.4.0 (2026-12-01)\n==================", "### Changes in 1.4.0",
+               "=== 1.4.0 ===", "**1.4.0**", "[1.4.0]: https://example.com/compare"]
+        no = ["## 1.4.01", "## 11.4.0", "## 1.4.0-rc.1", "## [Unreleased]", "Fixed a bug in version 1.4.0 of the parser",
+              "- see 1.4.0 for details", "## 1.4"]
+        for text in yes:
+            self.write("CHANGELOG.md", "# Changelog\n\n%s\n- thing\n" % text)
+            self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
+        for text in no:
+            self.write("CHANGELOG.md", "# Changelog\n\n%s\n- thing\n" % text)
+            self.assertFalse(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
+        self.write("CHANGELOG.md", "## 1.4.0rc1\n- thing\n")
+        self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0-rc.1"))  # PEP 440 spelling
+
+    def test_tag_prefix_follows_the_newest_tag_not_any_tag(self):
+        self.cmake_repo(version="1.0.0", tag="v1.0.0")           # old convention
+        for tag in ("2.0.0", "2.1.0"):                            # project later dropped the 'v'
+            self.write("n.txt", tag)
+            self.commit_all("chore: %s\n" % tag)
+            git(self.tmp, "tag", "-a", tag, "-m", tag)
+        self.assertIn("tag 2.2.0,", self.check("2.2.0").stdout)
+
+    def test_node_package_and_lock(self):
+        self.write("package.json", json.dumps({"name": "x", "version": "0.9.0"}))
+        self.write("package-lock.json", json.dumps({"name": "x", "version": "0.9.0", "lockfileVersion": 3}))
+        self.write("CHANGELOG.md", "# c\n")
+        self.commit_all()
+        r = self.check("0.10.0")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("package.json = 0.9.0", r.stdout)
+        self.write("package.json", json.dumps({"name": "x", "version": "0.10.0"}))
+        self.write("CHANGELOG.md", "# c\n\n## 0.10.0\n")
+        r = self.check("0.10.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 0, r.stdout)          # stale lockfile is only a warning
+        self.assertIn("package-lock.json", r.stdout)
+        self.assertIn("warn", r.stdout)
+
+    def test_python_prerelease_spelling_and_dynamic(self):
+        self.write("pyproject.toml", '[project]\nname = "x"\nversion = "1.0.0"\n')
+        self.commit_all()
+        self.write("pyproject.toml", '[project]\nname = "x"\nversion = "1.1.0rc1"\n')
+        self.assertEqual(self.check("1.1.0-rc.1", "--stage", "bump").returncode, 0)
+
+    def test_no_sources_warns_and_tag_only(self):
+        self.write("main.go", "package main\n")
+        self.commit_all()
+        r = self.check("1.0.0")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--tag-only", r.stdout)
+        r = self.check("1.0.0", "--tag-only")
+        self.assertIn("the tag is the version", r.stdout)
+
+    def test_tag_only_bump_and_final_need_no_version_files(self):
+        self.write("main.go", "package main\n")
+        self.commit_all()
+        self.assertEqual(self.check("1.0.0", "--stage", "bump").returncode, 1)  # no changes to bump
+        r = self.check("1.0.0", "--stage", "bump", "--tag-only")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        git(self.tmp, "tag", "-a", "v1.0.0", "-m", "Release v1.0.0")
+        r = self.check("1.0.0", "--stage", "final", "--tag-only")
+        self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_invalid_tag_names_are_rejected(self):
+        self.cmake_repo()
+        for tag in ("-v1.4.0", "bad..tag", "bad tag", ""):
+            r = self.check("1.4.0", "--tag=" + tag)
+            self.assertEqual(r.returncode, 1, tag)
+            self.assertIn("tag name", r.stdout)
+
+    def release_commit(self, message):
+        self.write("CMakeLists.txt", "project(demo VERSION 1.4.0 LANGUAGES C)\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## 1.4.0\n- thing\n")
+        self.commit_all(message)
+        git(self.tmp, "tag", "-a", "v1.4.0", "-m", "Release v1.4.0")
+
+    def test_final_honours_the_repo_lint_config(self):
+        self.cmake_repo()
+        self.release_commit("chore(release): v1.4.0\n\nBump.\n")
+        self.write(".commit-lint.json", '{"types": ["docs"]}')
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("commit message lint", r.stdout)
+        os.remove(os.path.join(self.tmp, ".commit-lint.json"))
+        self.assertEqual(self.check("1.4.0", "--stage", "final").returncode, 0)
+
+    def test_final_verifies_fixes_trailers(self):
+        self.cmake_repo()
+        self.release_commit('chore(release): v1.4.0\n\nBump.\n\nFixes: 0123456789ab ("feat: missing commit")')
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("not found in this repository", r.stdout)
+
+    def test_other_mentions_reported(self):
+        self.cmake_repo()
+        self.write("README.md", "Install demo 1.3.0 today\n")
+        self.commit_all("docs: mention version\n")
+        r = self.check("1.4.0")
+        self.assertIn("README.md", r.stdout)
+
+    def test_rust_lock_tracked(self):
+        self.write("Cargo.toml", '[package]\nname = "demo"\nversion = "0.1.0"\n')
+        self.write("Cargo.lock", '[[package]]\nname = "serde"\nversion = "1.0.0"\n\n[[package]]\nname = "demo"\nversion = "0.1.0"\n')
+        self.commit_all()
+        r = self.check("0.2.0")
+        self.assertIn("Cargo.lock = 0.1.0", r.stdout)
