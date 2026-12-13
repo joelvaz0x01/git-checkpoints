@@ -20,6 +20,22 @@ The helpers never prompt and never modify anything outside the repository and
 its git directory. They print plain text and exit `0` ok, `1` check failed, or
 `2` usage/environment error.
 
+## Platform support
+
+The helpers are standard-library Python plus git and do not depend on a POSIX
+shell. The workflow uses one command per step, so it works in bash, zsh,
+PowerShell and cmd.
+
+| Platform | What has been verified |
+|---|---|
+| Linux | Full suite, real gitleaks 8.x, and the PowerShell 7 end-to-end flow |
+| macOS | Not run in this repository; only portable Python and POSIX git are used |
+| Windows | PowerShell 7 flow tested on Linux; actual Windows and Windows PowerShell 5.1 are not yet verified. The code handles UTF-8/UTF-16 drafts, CRLF, quoted paths, and `python`/`py -3` |
+
+The only platform-specific pieces are optional: the `commit-msg` hook uses
+`sh` (Git for Windows provides it), and gitleaks must be installed for secret
+scanning.
+
 ## Use
 
 Copy or symlink `skills/git-checkpoints/` into your agent's skills directory, or
