@@ -1003,14 +1003,24 @@ class Report:
 
 
 def _status(root: str) -> Tuple[List[str], List[str]]:
-    """(tracked changes, untracked files) from porcelain output."""
-    rc, out, _ = git(["status", "--porcelain"], root)
+    """(tracked changes, untracked files) from NUL-separated porcelain output.
+
+    `-z` matters on every platform: without it git quotes non-ASCII path names (core.quotepath), so a
+    file such as `café.py` would come back as `"caf\\303\\251.py"` and never match the real path.
+    """
+    rc, out, _ = git(["status", "--porcelain", "-z"], root)
     tracked, untracked = [], []
-    for line in out.splitlines():
+    entries = out.split("\0")
+    i = 0
+    while i < len(entries):
+        line = entries[i]
+        i += 1
         if len(line) < 4:
             continue
-        path = line[3:].split(" -> ")[-1].strip().strip('"')
-        (untracked if line.startswith("??") else tracked).append(path)
+        code, path = line[:2], line[3:]
+        if code[0] in "RC" or code[1] in "RC":
+            i += 1  # the original path follows the new one; report the new path only
+        (untracked if code == "??" else tracked).append(path)
     return tracked, untracked
 
 

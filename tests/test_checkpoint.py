@@ -1427,6 +1427,21 @@ class EdgePaths(Repo):
         self.assertIn("untracked files", r.stdout)
         self.assertIn("...", r.stdout)
 
+    def test_status_reads_unicode_paths_and_renames(self):
+        # git quotes non-ASCII names unless -z is used; a release check must see the real path on every OS.
+        self.write("café.txt", "1\n")
+        self.write("old name.txt", "1\n")
+        self.commit_all()
+        self.write("café.txt", "2\n")
+        git(self.tmp, "mv", "old name.txt", "new name.txt")
+        tracked, untracked = checkpoint._status(self.tmp)
+        self.assertIn("café.txt", tracked)
+        self.assertIn("new name.txt", tracked)
+        self.assertNotIn("old name.txt", tracked)
+        self.write("scratØ.txt", "x")
+        tracked, untracked = checkpoint._status(self.tmp)
+        self.assertIn("scratØ.txt", untracked)
+
     def test_hygiene_output_is_capped_for_big_mistakes(self):
         for i in range(20):
             self.write("node_modules/p%d/index.js" % i, "x")
