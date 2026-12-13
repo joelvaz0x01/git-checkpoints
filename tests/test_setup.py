@@ -146,6 +146,35 @@ class AgentRules(Repo):
         finally:
             shutil.rmtree(outside, ignore_errors=True)
 
+    def test_write_rejects_an_empty_path_or_a_directory(self):
+        for value in ("", "."):
+            r = cp(self.tmp, "agent-rules", "--write", value)
+            self.assertEqual(r.returncode, 2, value)
+            self.assertIn("checkpoint:", r.stderr)
+
+    def test_write_and_target_are_mutually_exclusive(self):
+        r = cp(self.tmp, "agent-rules", "--target", "agents", "--write", "X.md")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not allowed with argument", r.stderr)
+
+    def test_vendor_refuses_a_file(self):
+        with open(os.path.join(self.tmp, "vendor-file"), "w") as fh:
+            fh.write("x\n")
+        r = cp(self.tmp, "agent-rules", "--vendor", "vendor-file", "--target", "agents")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("not a directory", r.stderr)
+        r = cp(self.tmp, "agent-rules", "--vendor", "", "--target", "agents")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("needs a directory", r.stderr)
+
+    def test_vendored_copy_cannot_vendor_into_itself(self):
+        self.assertEqual(cp(self.tmp, "agent-rules", "--vendor", "tools/gc").returncode, 0)
+        script = os.path.join(self.tmp, "tools", "gc", "scripts", "checkpoint.py")
+        for dest in ("tools/gc/vendor", "tools"):
+            r = run([sys.executable, script, "agent-rules", "--vendor", dest], self.tmp)
+            self.assertEqual(r.returncode, 2, dest)
+            self.assertIn("overlaps the skill folder", r.stderr)
+
     def test_target_needs_a_repository_or_write(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(cp(d, "agent-rules", "--target", "agents").returncode, 2)

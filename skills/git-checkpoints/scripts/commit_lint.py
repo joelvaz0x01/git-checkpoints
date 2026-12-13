@@ -679,6 +679,8 @@ def load_config(path: str) -> dict:
         if key in _LIST_KEYS:
             if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
                 raise ConfigError("%s: '%s' must be a list of strings" % (path, key))
+            if key in ("types", "scopes", "body_types") and not val:
+                raise ConfigError("%s: '%s' must not be empty" % (path, key))
         elif key in _BOOL_KEYS:
             if not isinstance(val, bool):
                 raise ConfigError("%s: '%s' must be true or false" % (path, key))
@@ -773,6 +775,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     chosen = [x for x in (a.file, a.message, a.commit, a.range) if x is not None]
     if len(chosen) > 1:
         ap.error("choose one input: FILE, --message, --commit or --range")
+    for flag, value in (("FILE", a.file), ("--config", a.config), ("--commit", a.commit),
+                        ("--range", a.range)):
+        if value is not None and not value.strip():
+            ap.error("%s needs a non-empty value" % flag)
+    for flag, value in (("--types", a.types), ("--scopes", a.scopes), ("--body-types", a.body_types)):
+        if value is not None and not value:
+            ap.error("%s needs at least one value" % flag)
+    for flag, value in (("--max-header", a.max_header), ("--max-body", a.max_body)):
+        if value is not None and value < 1:
+            ap.error("%s must be a positive integer" % flag)
+    if not a.comment_char or len(a.comment_char) != 1:
+        ap.error("--comment-char must be exactly one character")
 
     config_path: Optional[str] = None
     conf: dict = {}

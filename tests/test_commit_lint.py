@@ -256,6 +256,17 @@ class CommandLine(unittest.TestCase):
     def test_usage_error(self):
         self.assertEqual(self.run_cli("-m", "a", "--commit", "HEAD").returncode, 2)
 
+    def test_empty_or_invalid_option_values_are_usage_errors(self):
+        cases = (("",), ("-m", "docs: x", "--types", ""), ("-m", "docs: x", "--scopes", ""),
+                 ("-m", "docs: x", "--body-types", ""), ("-m", "docs: x", "--max-header", "0"),
+                 ("-m", "docs: x", "--max-body", "-1"), ("-m", "docs: x", "--comment-char", ""),
+                 ("-m", "docs: x", "--comment-char", "ab"), ("-m", "docs: x", "--config", ""),
+                 ("--commit", ""), ("--range", ""))
+        for args in cases:
+            r = self.run_cli(*args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertNotIn("Traceback", r.stderr)
+
     def test_stdin_and_json(self):
         p = self.run_cli("-", "--format", "json", input_text="feat: add x\n\nBody.\n")
         self.assertEqual(p.returncode, 0)
@@ -546,7 +557,8 @@ class ConfigFile(unittest.TestCase):
 
     def test_invalid_configs_exit_2(self):
         for bad in ("{not json", '{"nope": 1}', '{"types": "feat"}', '{"max_body": 0}',
-                    '{"strict": "yes"}', '{"ignore": ["XX99"]}', "[]"):
+                    '{"strict": "yes"}', '{"ignore": ["XX99"]}', "[]",
+                    '{"types": []}', '{"scopes": []}', '{"body_types": []}'):
             self.write(bad)
             self.assertEqual(self.cli("-m", "docs: x").returncode, 2, bad)
         self.assertEqual(self.cli("--ignore", "XX99", "--no-config", "-m", "docs: x").returncode, 2)

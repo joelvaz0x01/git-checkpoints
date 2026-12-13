@@ -199,26 +199,49 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
     template = read_text(os.path.join(skill_root, "agents", "portable-rules.md"))
     if template is None:
         raise CheckpointError("agents/portable-rules.md is missing from the skill folder")
+    if a.vendor is not None and not a.vendor.strip():
+        raise CheckpointError("--vendor needs a directory")
+    if a.write is not None and not a.write.strip():
+        raise CheckpointError("--write needs a file path")
     root = None
     if a.vendor or (a.target and not a.write):
         root = toplevel()
     if a.vendor:
         dest = os.path.normpath(os.path.join(root, a.vendor))
         real_root, real_dest = os.path.realpath(root), os.path.realpath(dest)
+        root_key, dest_key = os.path.normcase(real_root), os.path.normcase(real_dest)
         try:
-            inside = os.path.commonpath([real_root, real_dest]) == real_root
+            inside = os.path.commonpath([root_key, dest_key]) == root_key
         except ValueError:  # different drives on Windows
             inside = False
-        if not inside or real_dest == real_root:
+        if not inside or dest_key == root_key:
             raise CheckpointError("--vendor must name a directory inside the repository (not %s)" % a.vendor)
-        shutil.copytree(skill_root, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
-            "__pycache__", "test_*.py", ".git"))
+        skill_key = os.path.normcase(os.path.realpath(skill_root))
+        try:
+            overlap = os.path.commonpath([skill_key, dest_key]) in (skill_key, dest_key)
+        except ValueError:  # different drives on Windows
+            overlap = False
+        if overlap:
+            raise CheckpointError("--vendor %s overlaps the skill folder; choose a directory outside %s"
+                                  % (a.vendor, os.path.basename(skill_root)))
+        if os.path.exists(dest) and not os.path.isdir(dest):
+            raise CheckpointError("--vendor %s exists and is not a directory" % a.vendor)
+        try:
+            shutil.copytree(skill_root, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
+                "__pycache__", "test_*.py", ".git"))
+        except OSError as e:
+            raise CheckpointError("cannot vendor into %s: %s" % (a.vendor, e))
         skill_path = os.path.relpath(dest, root).replace(os.sep, "/")
         print("agent-rules: vendored the skill into %s (not committed; commit it if the team should share it)" % dest)
     else:
         skill_path = skill_root.replace(os.sep, "/")
     block = "%s\n%s\n%s\n" % (RULES_BEGIN, template.replace("{{SKILL}}", skill_path).strip(), RULES_END)
-    target_file = a.write or (os.path.join(root, RULE_TARGETS[a.target]) if a.target else None)
+    if a.write is not None:
+        target_file = a.write
+    elif a.target:
+        target_file = os.path.join(root, RULE_TARGETS[a.target])
+    else:
+        target_file = None
     if not target_file:
         sys.stdout.write(block)
         return 0
@@ -235,9 +258,12 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
     else:
         text = existing.rstrip("\n") + ("\n\n" if existing.strip() else "") + block
         verb = "appended to"
-    os.makedirs(os.path.dirname(os.path.abspath(target_file)), exist_ok=True)
-    with open(target_file, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(target_file)), exist_ok=True)
+        with open(target_file, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    except OSError as e:
+        raise CheckpointError("cannot write %s: %s" % (target_file, e))
     print("agent-rules: %s %s" % (verb, target_file))
     return 0
 
@@ -257,7 +283,9 @@ def add_parser(sub) -> None:
                         description="For agents without a skill loader. Prints the rule block, or writes it "
                                     "idempotently between markers. --vendor copies the skill into the repository "
                                     "so the rules can use repo-relative paths.")
-    ar.add_argument("--target", choices=sorted(RULE_TARGETS),
-                    help="well-known instruction file in the repo root")
-    ar.add_argument("--write", metavar="FILE", help="write to this file instead (e.g. a user-level file)")
+    dest = ar.add_mutually_exclusive_group()
+    dest.add_argument("--target", choices=sorted(RULE_TARGETS),
+                      help="well-known instruction file in the repo root")
+    dest.add_argument("--write", metavar="FILE",
+                      help="write to this file instead (e.g. a user-level file)")
     ar.add_argument("--vendor", metavar="DIR", help="copy the skill into DIR (relative to the repo root)")

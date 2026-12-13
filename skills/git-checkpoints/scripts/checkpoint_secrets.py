@@ -44,10 +44,16 @@ class SecretsResult:
 
 
 def find_gitleaks(explicit: Optional[str] = None) -> Optional[str]:
-    cand = explicit or os.environ.get("GITLEAKS_BIN") or "gitleaks"
+    cand = os.path.expanduser(explicit or os.environ.get("GITLEAKS_BIN") or "gitleaks")
     if os.sep in cand or (os.altsep and os.altsep in cand):
+        cand = os.path.abspath(cand)  # the scan runs with cwd=<repo root>; keep a caller-relative path valid
         return cand if os.path.isfile(cand) and os.access(cand, os.X_OK) else None
     return shutil.which(cand)
+
+
+def _resolve_path(value: Optional[str]) -> Optional[str]:
+    """A user-supplied file path is relative to the caller's directory, not to the repository root."""
+    return None if value is None else os.path.abspath(os.path.expanduser(value))
 
 
 def gitleaks_version(exe: str) -> Optional[Tuple[int, int, int]]:
@@ -218,6 +224,8 @@ def run_secrets(root: str, mode: str = "staged", revs: Optional[str] = None, exe
     path = find_gitleaks(exe)
     if not path:
         return SecretsResult("unavailable", "gitleaks not found (install it, or point GITLEAKS_BIN at it)", mode)
+    config = _resolve_path(config)
+    baseline = _resolve_path(baseline)
     ver = gitleaks_version(path)
     style = gitleaks_style(ver)
     identity = _tool_identity(path)
@@ -347,7 +355,14 @@ def add_parser(sub) -> None:
 
 def cmd_secrets(a: argparse.Namespace) -> int:
     root = toplevel()
-    mode = ("since-last-tag" if a.since_last_tag else "range" if a.range else "history" if a.history else "staged")
+    for name in ("range", "config", "baseline", "gitleaks"):
+        value = getattr(a, name)
+        if value is not None and not value.strip():
+            raise CheckpointError("--%s needs a non-empty value" % name)
+    if a.timeout <= 0:
+        raise CheckpointError("--timeout must be a positive number of seconds")
+    mode = ("since-last-tag" if a.since_last_tag else "range" if a.range is not None
+            else "history" if a.history else "staged")
     res = run_secrets(root, mode, a.range, a.gitleaks, a.config, a.baseline, a.timeout, not a.no_cache)
     if a.json:
         print(json.dumps({"status": res.status, "mode": res.mode, "tool": res.tool, "detail": res.detail,

@@ -7,9 +7,10 @@ import sys
 import tempfile
 import unittest
 
-import checkpoint_common
-import checkpoint_secrets
-from support import REAL_GITLEAKS, STUB, Repo, cp, git, make_token
+from support import REAL_GITLEAKS, STUB, Repo, cp, git, make_token  # first: adds the scripts directory
+
+import checkpoint_common  # noqa: E402
+import checkpoint_secrets  # noqa: E402
 
 
 @unittest.skipUnless(os.name == "posix", "stub scanner is a POSIX script")
@@ -115,8 +116,22 @@ class Secrets(Repo):
         self.stage()
         self.sc("--config", "my.toml", "--baseline", "base.json")
         args = self.scans()[0]
-        self.assertEqual(args[args.index("-c") + 1], "my.toml")
-        self.assertEqual(args[args.index("-b") + 1], "base.json")
+        cfg, base = args[args.index("-c") + 1], args[args.index("-b") + 1]
+        self.assertTrue(os.path.isabs(cfg) and cfg.endswith("my.toml"), cfg)
+        self.assertTrue(os.path.isabs(base) and base.endswith("base.json"), base)
+
+    def test_relative_tool_and_config_paths_follow_the_callers_directory(self):
+        self.stage()
+        sub = os.path.join(self.tmp, "sub")
+        os.makedirs(sub)
+        cfg = os.path.join(self.tmp, "custom.toml")
+        with open(cfg, "w") as fh:
+            fh.write("")
+        r = cp(sub, "secrets", "--gitleaks", os.path.relpath(self.stub, sub),
+               "--config", "../custom.toml", env=self.env(binary=self.stub))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        args = self.scans()[0]
+        self.assertEqual(args[args.index("-c") + 1], cfg)
 
     # --- results ----------------------------------------------------------------
     def test_leaks_are_reported_without_secret_values(self):
@@ -157,6 +172,12 @@ class Secrets(Repo):
     def test_range_mode_requires_a_range_at_the_api_level(self):
         with self.assertRaises(checkpoint_common.CheckpointError):
             checkpoint_secrets.run_secrets(self.tmp, "range", None, exe=self.stub)
+
+    def test_empty_or_invalid_options_are_usage_errors(self):
+        for args in (("--range", ""), ("--config", ""), ("--baseline", ""), ("--timeout", "0")):
+            r = cp(self.tmp, "secrets", *args)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn("checkpoint:", r.stderr)
 
     def test_json_output(self):
         self.stage()
