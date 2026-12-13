@@ -23,6 +23,10 @@ CP = os.path.join(SCRIPTS, "checkpoint.py")
 sys.dont_write_bytecode = True
 sys.path.insert(0, SCRIPTS)
 import checkpoint  # noqa: E402
+import checkpoint_common  # noqa: E402
+import checkpoint_gates  # noqa: E402
+import checkpoint_release  # noqa: E402
+import checkpoint_secrets  # noqa: E402
 
 ENV = dict(os.environ, GITLEAKS_BIN="/nonexistent/gitleaks",  # hermetic: never pick up a real scanner by accident
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
@@ -337,7 +341,7 @@ class ReleaseCheck(Repo):
                     path = os.path.join(self.tmp, old)
                     shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
             self.write(name, "## 1.1.0\n- thing\n")
-            self.assertEqual(checkpoint.find_changelog(self.tmp), name, name)
+            self.assertEqual(checkpoint_release.find_changelog(self.tmp), name, name)
         self.commit_all()
         r = self.check("1.1.0", "--stage", "bump")                    # changelog edits count as release files
         self.assertNotIn("also modified", r.stdout)
@@ -351,12 +355,12 @@ class ReleaseCheck(Repo):
               "- see 1.4.0 for details", "## 1.4"]
         for text in yes:
             self.write("CHANGELOG.md", "# Changelog\n\n%s\n- thing\n" % text)
-            self.assertTrue(checkpoint.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
+            self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
         for text in no:
             self.write("CHANGELOG.md", "# Changelog\n\n%s\n- thing\n" % text)
-            self.assertFalse(checkpoint.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
+            self.assertFalse(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
         self.write("CHANGELOG.md", "## 1.4.0rc1\n- thing\n")
-        self.assertTrue(checkpoint.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0-rc.1"))  # PEP 440 spelling
+        self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0-rc.1"))  # PEP 440 spelling
 
     def test_tag_prefix_follows_the_newest_tag_not_any_tag(self):
         self.cmake_repo(version="1.0.0", tag="v1.0.0")           # old convention
@@ -787,8 +791,8 @@ class Secrets(Repo):
         self.assertLess(len(r.stdout.splitlines()), 40)
 
     def test_range_mode_requires_a_range_at_the_api_level(self):
-        with self.assertRaises(checkpoint.CheckpointError):
-            checkpoint.run_secrets(self.tmp, "range", None, exe=self.stub)
+        with self.assertRaises(checkpoint_common.CheckpointError):
+            checkpoint_secrets.run_secrets(self.tmp, "range", None, exe=self.stub)
 
     def test_json_output(self):
         self.stage()
@@ -1339,27 +1343,27 @@ class Detectors(unittest.TestCase):
             ({"CMakeLists.txt": "project(x\n  VERSION 1.2.3.4\n  LANGUAGES C)\n"}, "CMakeLists.txt", "cmake"),
         ]
         for files, path, kind in cases:
-            found = {s.path: s for s in checkpoint.find_sources(self.in_dir(files))}
+            found = {s.path: s for s in checkpoint_release.find_sources(self.in_dir(files))}
             self.assertIn(path, found, files)
             self.assertEqual(found[path].kind, kind, files)
             self.assertTrue(found[path].version.lstrip("vV").startswith("1.2.3"), "%s -> %s" % (files, found[path].version))
 
     def test_matching_rules_per_ecosystem(self):
-        S = checkpoint.Source
-        self.assertTrue(checkpoint._matches(S("a", "helm", "1.4.0"), "1.4.0"))
-        self.assertTrue(checkpoint._matches(S("a", "file", "v1.4.0"), "1.4.0"))              # leading v tolerated
-        self.assertFalse(checkpoint._matches(S("a", "gradle", "1.3.0"), "1.4.0"))
-        self.assertTrue(checkpoint._matches(S("a", "cmake", "1.4.0.0"), "1.4.0"))            # numeric core only
-        self.assertTrue(checkpoint._matches(S("a", "python", "1.4.0rc1"), "1.4.0-rc.1"))     # PEP 440 spelling
-        self.assertFalse(checkpoint._matches(S("a", "python", "1.4.0.dev0"), "1.4.0"))
+        S = checkpoint_release.Source
+        self.assertTrue(checkpoint_release._matches(S("a", "helm", "1.4.0"), "1.4.0"))
+        self.assertTrue(checkpoint_release._matches(S("a", "file", "v1.4.0"), "1.4.0"))              # leading v tolerated
+        self.assertFalse(checkpoint_release._matches(S("a", "gradle", "1.3.0"), "1.4.0"))
+        self.assertTrue(checkpoint_release._matches(S("a", "cmake", "1.4.0.0"), "1.4.0"))            # numeric core only
+        self.assertTrue(checkpoint_release._matches(S("a", "python", "1.4.0rc1"), "1.4.0-rc.1"))     # PEP 440 spelling
+        self.assertFalse(checkpoint_release._matches(S("a", "python", "1.4.0.dev0"), "1.4.0"))
 
     def test_malformed_files_never_crash_detection(self):
         files = {"package.json": "{not json", "package-lock.json": "{", "vcpkg.json": "[1,", "CMakePresets.json": "{{",
                  "Cargo.toml": "\x00\x01 garbage", "pyproject.toml": "[[[[", "CMakeLists.txt": "project(",
                  "Chart.yaml": "\t:::", ".github/workflows/ci.yml": "run: |\n"}
         d = self.in_dir(files)
-        self.assertEqual(checkpoint.find_sources(d), [])
-        found, docs = checkpoint.discover_gates(d)                  # must not raise
+        self.assertEqual(checkpoint_release.find_sources(d), [])
+        found, docs = checkpoint_gates.discover_gates(d)                  # must not raise
         self.assertIsInstance(found, list)
 
     def test_every_documented_gate_detector(self):
@@ -1384,7 +1388,7 @@ class Detectors(unittest.TestCase):
             ({"justfile": "test:\n  echo hi\nci:\n  echo hi\n"}, "just ci"),
         ]
         for files, expected in cases:
-            found, _ = checkpoint.discover_gates(self.in_dir(files))
+            found, _ = checkpoint_gates.discover_gates(self.in_dir(files))
             self.assertIn(expected, [c for _, c, _ in found], files)
 
 
@@ -1434,12 +1438,12 @@ class EdgePaths(Repo):
         self.commit_all()
         self.write("café.txt", "2\n")
         git(self.tmp, "mv", "old name.txt", "new name.txt")
-        tracked, untracked = checkpoint._status(self.tmp)
+        tracked, untracked = checkpoint_release._status(self.tmp)
         self.assertIn("café.txt", tracked)
         self.assertIn("new name.txt", tracked)
         self.assertNotIn("old name.txt", tracked)
         self.write("scratØ.txt", "x")
-        tracked, untracked = checkpoint._status(self.tmp)
+        tracked, untracked = checkpoint_release._status(self.tmp)
         self.assertIn("scratØ.txt", untracked)
 
     def test_hygiene_output_is_capped_for_big_mistakes(self):

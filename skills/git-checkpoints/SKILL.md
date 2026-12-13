@@ -27,6 +27,13 @@ completions, not for savepoints. See §4.
 | `references/other-agents.md` | Using the skill from agents without a skill loader (AGENTS.md, Cursor, Copilot, …) |
 | `agents/portable-rules.md` | The short rule block that `checkpoint.py agent-rules` writes |
 
+The subcommands live in small modules next to the entry point:
+`scripts/checkpoint.py` only parses arguments and dispatches, `checkpoint_commit.py`
+gates a commit, `checkpoint_gates.py` discovers project commands,
+`checkpoint_release.py` checks a release, `checkpoint_secrets.py` wraps gitleaks,
+`checkpoint_agents.py` holds the setup commands, and `checkpoint_common.py` has
+the shared git and report helpers. Read just the module for the command at hand.
+
 Everything ships in this folder: standard-library Python 3.8+ and git, no network. The
 helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2` usage
 or environment error. On a first run in a repository, `checkpoint.py doctor` shows

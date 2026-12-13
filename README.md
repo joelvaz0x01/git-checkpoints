@@ -64,8 +64,16 @@ python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage
 ## Layout
 
 ```text
-skills/git-checkpoints/   the installable skill (SKILL.md, scripts, references, agents)
-tests/                    the skill's test suite; not copied by --vendor
+skills/git-checkpoints/           the installable skill (SKILL.md, scripts, references, agents)
+  scripts/checkpoint.py           the command line: parses arguments and dispatches
+  scripts/checkpoint_commit.py    commit: message gate, hygiene, secret scan, then git
+  scripts/checkpoint_gates.py     gates: find candidate project commands (read-only)
+  scripts/checkpoint_release.py   release-check: version sources, changelog, stages
+  scripts/checkpoint_secrets.py   secrets: gitleaks selection, cache and redaction
+  scripts/checkpoint_agents.py    doctor, draft-path, install-hook, agent-rules
+  scripts/checkpoint_common.py    shared git, file and report helpers
+  scripts/commit_lint.py          the commit message linter
+tests/                            the suite; one file per command or concern
 ```
 
 ## Tests
