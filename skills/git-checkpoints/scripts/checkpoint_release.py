@@ -95,19 +95,21 @@ def find_sources(root: str) -> List[Source]:
     t = rd("package.json")
     if t is not None:
         try:
-            v = json.loads(t).get("version")
-            if isinstance(v, str):
-                out.append(Source("package.json", "node", v))
+            data = json.loads(t)
         except ValueError:
-            pass
+            data = {}
+        v = data.get("version") if isinstance(data, dict) else None
+        if isinstance(v, str):
+            out.append(Source("package.json", "node", v))
         lock = rd("package-lock.json")
         if lock is not None:
             try:
-                v = json.loads(lock).get("version")
-                if isinstance(v, str):
-                    out.append(Source("package-lock.json", "node-lock", v))
+                data = json.loads(lock)
             except ValueError:
-                pass
+                data = {}
+            v = data.get("version") if isinstance(data, dict) else None
+            if isinstance(v, str):
+                out.append(Source("package-lock.json", "node-lock", v))
     t = rd("pyproject.toml")
     if t is not None:
         v = _toml_value(t, ("project", "tool.poetry"), "version")
@@ -144,12 +146,13 @@ def find_sources(root: str) -> List[Source]:
     if t is not None:
         try:
             data = json.loads(t)
+        except ValueError:
+            data = {}
+        if isinstance(data, dict):
             for key in ("version", "version-semver", "version-string"):
                 if isinstance(data.get(key), str):
                     out.append(Source("vcpkg.json", "vcpkg", data[key]))
                     break
-        except ValueError:
-            pass
     t = rd("conanfile.py")
     if t is not None:
         m = re.search(r"(?m)^\s*version\s*=\s*[\"']([^\"']+)[\"']", t)

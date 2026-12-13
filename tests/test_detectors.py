@@ -2,11 +2,16 @@
 """Every ecosystem the docs advertise: version sources and gate commands."""
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 
-import checkpoint_gates
-import checkpoint_release
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints", "scripts"))
+sys.dont_write_bytecode = True
+
+import checkpoint_gates  # noqa: E402
+import checkpoint_release  # noqa: E402
 
 
 class Detectors(unittest.TestCase):

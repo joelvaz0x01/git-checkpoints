@@ -178,8 +178,11 @@ def discover_gates(root: str, omitted: Optional[Dict[str, int]] = None) -> Tuple
     pkg = os.path.join(root, "package.json")
     if os.path.isfile(pkg):
         try:
-            scripts = json.loads(read_text(pkg) or "{}").get("scripts", {}) or {}
+            data = json.loads(read_text(pkg) or "{}")
         except ValueError:
+            data = {}
+        scripts = data.get("scripts", {}) if isinstance(data, dict) else {}
+        if not isinstance(scripts, dict):
             scripts = {}
         pm = "npm"
         for lock, name in (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lockb", "bun"), ("bun.lock", "bun")):
@@ -211,16 +214,21 @@ def discover_gates(root: str, omitted: Optional[Dict[str, int]] = None) -> Tuple
             data = json.loads(text)
         except ValueError:
             continue
+        if not isinstance(data, dict):
+            continue
         presets_seen = True
-        for p in data.get("configurePresets", []):
-            if not p.get("hidden"):
-                add("build", "cmake --preset %s" % p["name"], pf)
-        for p in data.get("buildPresets", []):
-            if not p.get("hidden"):
-                add("build", "cmake --build --preset %s" % p["name"], pf)
-        for p in data.get("testPresets", []):
-            if not p.get("hidden"):
-                add("test", "ctest --preset %s" % p["name"], pf)
+        for key, kind, label in (("configurePresets", "build", "cmake --preset %s"),
+                                 ("buildPresets", "build", "cmake --build --preset %s"),
+                                 ("testPresets", "test", "ctest --preset %s")):
+            presets = data.get(key)
+            if not isinstance(presets, list):
+                continue
+            for p in presets:
+                if not isinstance(p, dict) or p.get("hidden"):
+                    continue
+                name = p.get("name")
+                if isinstance(name, str) and name.strip():
+                    add(kind, label % name, pf)
     cm = read_text(os.path.join(root, "CMakeLists.txt"))
     if cm is not None:
         if not presets_seen:

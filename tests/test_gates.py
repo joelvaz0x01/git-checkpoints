@@ -29,6 +29,19 @@ class Gates(Repo):
         self.assertEqual(cmds["pnpm run typecheck"], "types")
         self.assertNotIn("npx tsc --noEmit", cmds)
 
+    def test_malformed_manifests_do_not_crash(self):
+        self.write("package.json", "[]")
+        r = cp(self.tmp, "gates")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.write("package.json", '{"scripts": ["not", "a", "mapping"]}')
+        self.assertEqual(cp(self.tmp, "gates").returncode, 0)
+        self.write("CMakePresets.json", json.dumps({"configurePresets": [
+            1, {"hidden": True}, {"name": ""}, {"name": "dev"}]}))
+        cmds = self.commands()
+        self.assertIn("cmake --preset dev", cmds)
+        self.assertNotIn("cmake --preset ", cmds)
+
     def test_cmake_presets_and_tools(self):
         self.write("CMakeLists.txt", "project(x)\nenable_testing()\n")
         self.write("CMakePresets.json", json.dumps({"version": 6,

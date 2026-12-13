@@ -5,8 +5,9 @@ import shutil
 import sys
 import tempfile
 
-import checkpoint_release
-from support import STUB, OK_MSG, Repo, SCRIPTS, cp, git, run
+from support import STUB, OK_MSG, Repo, SCRIPTS, cp, git, run  # first: adds the scripts directory
+
+import checkpoint_release  # noqa: E402
 
 
 class EdgePaths(Repo):

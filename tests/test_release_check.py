@@ -4,8 +4,9 @@ import json
 import os
 import shutil
 
-import checkpoint_release
-from support import Repo, cp, git
+from support import Repo, cp, git  # first: adds the skill's scripts directory to sys.path
+
+import checkpoint_release  # noqa: E402
 
 
 class ReleaseCheck(Repo):
@@ -160,6 +161,16 @@ class ReleaseCheck(Repo):
         self.assertEqual(r.returncode, 0, r.stdout)          # stale lockfile is only a warning
         self.assertIn("package-lock.json", r.stdout)
         self.assertIn("warn", r.stdout)
+
+    def test_malformed_manifests_do_not_crash(self):
+        for name, body in (("package.json", "[]"), ("package-lock.json", "[]"), ("vcpkg.json", "[]")):
+            self.write(name, body)
+        self.write("package.json", '{"version": 1}')
+        self.commit_all()
+        r = self.check("1.4.0")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("none detected", r.stdout)
 
     def test_python_prerelease_spelling_and_dynamic(self):
         self.write("pyproject.toml", '[project]\nname = "x"\nversion = "1.0.0"\n')
