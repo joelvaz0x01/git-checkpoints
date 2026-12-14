@@ -15,7 +15,7 @@ decide which to run, guided by CI and the project's own docs.
 | `pyproject.toml`, `tox.ini`, `noxfile.py`, `tests/` | pytest, ruff, black, mypy, pyright, tox, nox |
 | `Cargo.toml`, `go.mod`, `pom.xml`, `gradlew`, `*.sln`/`*.csproj` | the standard cargo / go / maven / gradle / dotnet commands |
 | `.pre-commit-config.yaml` | `pre-commit run --all-files` |
-| gitleaks on `PATH` (or `GITLEAKS_BIN`) | a `secrets` candidate: `checkpoint.py secrets` (see `references/secrets.md`) |
+| gitleaks 8.x+ on `PATH` (or `GITLEAKS_BIN`) | a `secrets` candidate: `checkpoint.py secrets` (see `references/secrets.md`); older releases are not offered |
 | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `README.md` … | not parsed — listed so you read them |
 
 ## How CI commands are filtered

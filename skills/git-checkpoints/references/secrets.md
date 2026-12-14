@@ -58,6 +58,10 @@ gitleaks itself exits 1 on errors, so the skill asks it to use exit code 99 for
 "leaks found" to tell the two apart. `--require` makes a missing scanner a hard
 error (exit 2) instead of a skip.
 
+If a pre-commit hook changes the staged tree during the commit, `commit` re-scans
+the resulting commit; a hook that adds a secret (or content the hygiene rules
+refuse) leaves a commit that exists but is reported untrusted — do not push it.
+
 ## When the scan finds something
 
 1. **Do not commit it.** `git restore --staged <file>`, then remove the secret from
