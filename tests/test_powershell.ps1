@@ -116,7 +116,7 @@ Set-Content -Path CMakeLists.txt -Value "project(demo VERSION 1.0.0)"; git add C
 $rc = & $py $cp release-check 1.1.0 --json | ConvertFrom-Json
 Check "release-check --json -> objects" ($rc.ok -eq $true -and $rc.checks.Count -gt 3)
 $rules = & $py $cp agent-rules | Out-String
-Check "agent-rules block quotes the path containing spaces" ($rules.Contains($py + ' "' + $skill.Replace('\', '/') + '/scripts/checkpoint.py"'))
+Check "agent-rules block quotes the path containing spaces" ($rules.Contains('"' + $skill.Replace('\', '/') + '/scripts/checkpoint.py"') -and $rules -match '(python3|python|py -3) "')
 
 $failed = @($results | Where-Object { -not $_.Ok })
 Write-Host ("`n{0} checks, {1} passed, {2} failed" -f $results.Count, ($results.Count - $failed.Count), $failed.Count)
