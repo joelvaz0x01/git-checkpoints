@@ -10,7 +10,7 @@ import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from checkpoint_common import read_text, toplevel
-from checkpoint_secrets import find_gitleaks
+from checkpoint_secrets import find_gitleaks, gitleaks_style, gitleaks_version
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +286,7 @@ def discover_gates(root: str, omitted: Optional[Dict[str, int]] = None) -> Tuple
         add("check", "pre-commit run --all-files", ".pre-commit-config.yaml")
 
     gl = find_gitleaks()
-    if gl:
+    if gl and gitleaks_style(gitleaks_version(gl)) is not None:
         add("secrets", "checkpoint.py secrets   (gitleaks: staged changes; --since-last-tag for releases)",
             "gitleaks installed" + (", .gitleaks.toml" if _exists(root, ".gitleaks.toml") else ""))
 
