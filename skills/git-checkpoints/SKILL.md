@@ -163,9 +163,11 @@ a series that is still local.
    --check-fixes`, plus `.commit-lint.json` if present), checks **hygiene** (refuses
    staged `node_modules/`-style directories, caches, `.env` and key/keystore files,
    and files over 5 MB), scans the staged changes with gitleaks when it is installed,
-   runs `git commit -F`, re-lints `HEAD` and prints the stat. Exit `1` means a check
-   failed or the commit failed (e.g. a hook) and **nothing was committed**: fix the
-   cause and run it again. Nothing staged is exit `1` too, unless you pass
+   runs `git commit -F`, re-lints `HEAD` and prints the stat. Exit `1` before the
+   commit means a check failed and **nothing was committed**: fix the cause and run
+   it again. A hook that rewrites the staged tree or the stored message is caught
+   after the commit; exit `1` then means the commit **exists but must not be pushed**
+   — fix or revert it as the user decides. Nothing staged is exit `1` too, unless you pass
    `--if-changes` (then it is a quiet exit `0`, for automatic checkpoints). A secret is never
    committed and the scan is never bypassed — remove the secret, tell the user to
    rotate it, and leave false positives to the user (`references/secrets.md`). Extra

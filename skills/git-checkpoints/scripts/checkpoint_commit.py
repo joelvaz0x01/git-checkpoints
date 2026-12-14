@@ -118,26 +118,12 @@ HYGIENE_ALLOW_NAMES = (".env.example", ".env.sample", ".env.template", ".env.dis
 DEFAULT_MAX_FILE_MB = 5
 
 
-def _staged_sizes(root: str, paths: Sequence[str]) -> Dict[str, int]:
-    """Sizes of the staged blobs, from one `git cat-file --batch-check` process.
+def _sizes_from_blobs(root: str, paths: Sequence[str], blobs: Dict[str, str]) -> Dict[str, int]:
+    """Sizes for the blobs named by `paths`, from one `git cat-file --batch-check` process.
 
     Blob ids, not paths, are fed to cat-file: a path may contain a newline or a tab, and this must still
     enforce the size limit for it.
     """
-    if not paths:
-        return {}
-    wanted = set(paths)
-    rc, out, _ = git(["ls-files", "-s", "-z"], root)
-    if rc != 0:
-        return {}
-    blobs: Dict[str, str] = {}
-    for rec in out.split("\0"):
-        if not rec:
-            continue
-        meta, sep, path = rec.partition("\t")
-        parts = meta.split()
-        if sep and path in wanted and len(parts) >= 2:
-            blobs[path] = parts[1]
     order = [p for p in paths if p in blobs]
     if not order:
         return {}
@@ -154,16 +140,50 @@ def _staged_sizes(root: str, paths: Sequence[str]) -> Dict[str, int]:
     return sizes
 
 
-def hygiene_problems(root: str, conf: Optional[dict] = None) -> List[Tuple[str, str]]:
-    """Staged files that should not be committed: [(path, reason)]. Deletions are always fine."""
+def _staged_sizes(root: str, paths: Sequence[str]) -> Dict[str, int]:
+    """Sizes of the staged blobs."""
+    if not paths:
+        return {}
+    wanted = set(paths)
+    rc, out, _ = git(["ls-files", "-s", "-z"], root)
+    if rc != 0:
+        return {}
+    blobs: Dict[str, str] = {}
+    for rec in out.split("\0"):
+        if not rec:
+            continue
+        meta, sep, path = rec.partition("\t")
+        parts = meta.split()
+        if sep and path in wanted and len(parts) >= 2:
+            blobs[path] = parts[1]
+    return _sizes_from_blobs(root, paths, blobs)
+
+
+def _tree_sizes(root: str, rev: str, paths: Sequence[str]) -> Dict[str, int]:
+    """Sizes of the blobs under `rev` for the given paths."""
+    if not paths:
+        return {}
+    wanted = set(paths)
+    rc, out, _ = git(["ls-tree", "-r", "-z", "--full-tree", rev], root)
+    if rc != 0:
+        return {}
+    blobs: Dict[str, str] = {}
+    for rec in out.split("\0"):
+        if not rec:
+            continue
+        meta, sep, path = rec.partition("\t")
+        parts = meta.split()
+        if sep and path in wanted and len(parts) >= 3 and parts[1] == "blob":
+            blobs[path] = parts[2]
+    return _sizes_from_blobs(root, paths, blobs)
+
+
+def _hygiene_reasons(paths: Sequence[str], sizes: Dict[str, int], conf: dict) -> List[Tuple[str, str]]:
+    """Apply the hygiene rules to already-resolved paths and blob sizes."""
     import fnmatch
-    conf = conf or {}
     allow = list(conf.get("allow_paths", []))
     block = list(conf.get("block_paths", []))
     limit = int(conf.get("max_file_mb", DEFAULT_MAX_FILE_MB)) * 1024 * 1024
-    rc, out, _ = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"], root)
-    paths = [x for x in out.split("\0") if x]
-    sizes = _staged_sizes(root, paths)
     problems: List[Tuple[str, str]] = []
     for path in paths:
         name = path.rsplit("/", 1)[-1]
@@ -188,8 +208,36 @@ def hygiene_problems(root: str, conf: Optional[dict] = None) -> List[Tuple[str, 
     return problems
 
 
-def _render_hygiene(problems: List[Tuple[str, str]]) -> str:
-    lines = ["hygiene: %d staged file%s should not be checkpointed:" % (len(problems), "" if len(problems) == 1 else "s")]
+def hygiene_problems(root: str, conf: Optional[dict] = None) -> List[Tuple[str, str]]:
+    """Staged files that should not be committed: [(path, reason)]. Deletions are always fine."""
+    conf = conf or {}
+    rc, out, _ = git(["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"], root)
+    paths = [x for x in out.split("\0") if x]
+    return _hygiene_reasons(paths, _staged_sizes(root, paths), conf)
+
+
+def committed_hygiene_problems(root: str, rev: str, parent: str, conf: Optional[dict] = None
+                               ) -> List[Tuple[str, str]]:
+    """Files a commit added or changed that the hygiene rules refuse: [(path, reason)].
+
+    Used after `git commit`: a pre-commit hook can stage content after the staged
+    check but before the commit is created, so the resulting commit must be checked
+    in its own right.
+    """
+    conf = conf or {}
+    if parent:
+        rc, out, _ = git(["diff", "--name-only", "--diff-filter=ACMR", "-z", parent, rev], root)
+    else:
+        rc, out, _ = git(["ls-tree", "-r", "--name-only", "-z", "--full-tree", rev], root)
+    if rc != 0:
+        return []
+    paths = [x for x in out.split("\0") if x]
+    return _hygiene_reasons(paths, _tree_sizes(root, rev, paths), conf)
+
+
+def _render_hygiene(problems: List[Tuple[str, str]], noun: str = "staged") -> str:
+    lines = ["hygiene: %d %s file%s should not be checkpointed:" % (
+        len(problems), noun, "" if len(problems) == 1 else "s")]
     for path, why in problems[:15]:
         lines.append("  %-44s %s" % (path if len(path) <= 44 else "..." + path[-41:], why))
     if len(problems) > 15:
@@ -354,6 +402,12 @@ def cmd_commit(a: argparse.Namespace, extra: List[str]) -> int:
         if rc == 0 and committed_tree.strip() != scanned_tree:
             print("checkpoint: the commit was created, but a hook changed the staged content during the commit. "
                   "Re-scanning the new commit before trusting it...")
+            hproblems = committed_hygiene_problems(root, "HEAD", old_head, conf)
+            if hproblems:
+                print(_render_hygiene(hproblems, noun="committed"))
+                print("checkpoint: the commit EXISTS but a hook added content the hygiene rules refuse; "
+                      "do not push it. Fix the content and amend or revert it as the user decides.")
+                return 1
             rescan = run_secrets(root, "range", (old_head + "..HEAD") if old_head else "HEAD", use_cache=False)
             print(_render_secrets(rescan))
             if rescan.status in ("leaks", "error"):

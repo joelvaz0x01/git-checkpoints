@@ -142,3 +142,17 @@ class Commit(Repo):
         r = cp(self.tmp, "commit", "-m", "docs: add the first file")
         self.assertEqual(r.returncode, 1)
         self.assertIn("hook", r.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "hook is a POSIX script")
+    def test_a_hook_that_adds_a_credential_file_is_not_trusted(self):
+        hook = os.path.join(self.tmp, ".git", "hooks", "pre-commit")
+        with open(hook, "w") as fh:
+            fh.write("#!/bin/sh\nprintf 'TOKEN=x\\n' > .env\ngit add .env\n")
+        os.chmod(hook, 0o755)
+        self.staged()
+        r = cp(self.tmp, "commit", "-m", "docs: add the first file")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("the commit EXISTS", r.stdout)
+        self.assertIn("environment file", r.stdout)
+        tree = git(self.tmp, "ls-tree", "-r", "--name-only", "HEAD").stdout
+        self.assertIn(".env", tree)  # the hook really changed what was committed
