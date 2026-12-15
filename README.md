@@ -65,6 +65,16 @@ python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
 ```
 
+## Releases
+
+Publishing a GitHub release for a tag such as `v1.0.0` runs
+[`.github/workflows/release.yml`](.github/workflows/release.yml). The job checks
+the annotated tag with `release-check`, builds `git-checkpoints-v1.0.0.zip` from
+`skills/` only, writes a SHA-256 checksum, and attaches both to the release.
+Repository files outside `skills/` (tests, workflows, this README) are never
+packaged. The release commit still follows the skill's own procedure in
+[`references/release.md`](skills/git-checkpoints/references/release.md).
+
 ## Security audits
 
 Gen Agent Trust Hub, Socket and Snyk results for this skill are published by
@@ -88,6 +98,7 @@ skills/git-checkpoints/           the installable skill (SKILL.md, scripts, refe
   scripts/checkpoint_agents.py    doctor, draft-path, install-hook, agent-rules
   scripts/checkpoint_common.py    shared git, file and report helpers
   scripts/commit_lint.py          the commit message linter
+tools/                            release packaging and audit badge helpers
 tests/                            the suite; one file per command or concern, fixtures in support.py
 ```
 

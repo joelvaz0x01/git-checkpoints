@@ -22,6 +22,8 @@ First public release.
 - Portable instructions for Claude, OpenCode, Codex, Cursor, Copilot, Gemini,
   aider and plain scripts.
 - Unit suite, PowerShell 7 end-to-end flow and Linux CI on Python 3.8 and 3.14.
+- A release workflow that packages only `skills/` from the published tag and
+  attaches a deterministic zip plus a SHA-256 checksum to the GitHub release.
 - Gen Agent Trust Hub, Socket and Snyk audit badges refreshed from the skills.sh
   pipeline, with details in the workflow summary instead of the README.
 

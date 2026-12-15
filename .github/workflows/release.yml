@@ -1,0 +1,41 @@
+name: Release assets
+
+"on":
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Package the skills
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Verify the release commit
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          version="${tag#[vV]}"
+          python skills/git-checkpoints/scripts/checkpoint.py release-check "$version" --stage final --tag-only
+      - name: Unit suite
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - name: Build the skills archive
+        run: python tools/package_skills.py --tag "$GITHUB_REF_NAME" --output dist
+      - name: Upload the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/*.sha256 --clobber
