@@ -35,6 +35,14 @@ def _exists(root: str, *parts: str) -> bool:
     return os.path.exists(os.path.join(root, *parts))
 
 
+def _unquote(text: str) -> str:
+    """Strip one matching pair of surrounding quotes, leaving quotes inside the command alone."""
+    text = text.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return text[1:-1]
+    return text
+
+
 def _ci_raw_commands(text: str, keys: Sequence[str] = ("run", "script", "command")) -> List[str]:
     """Pull shell lines out of `run:` / `script:` / `command:` keys (line-based heuristic, not a YAML parser)."""
     lines = text.splitlines()
@@ -52,7 +60,7 @@ def _ci_raw_commands(text: str, keys: Sequence[str] = ("run", "script", "command
             continue
         if rest and rest[0] not in "|>":
             if not rest.startswith("#"):
-                cmds.append(rest.strip("\"'"))
+                cmds.append(_unquote(rest))
             continue
         if rest:  # block scalar: every line indented deeper than the key belongs to it
             while i < len(lines):
@@ -72,7 +80,7 @@ def _ci_raw_commands(text: str, keys: Sequence[str] = ("run", "script", "command
                     i += 1
                     continue
                 if body.startswith("- ") and len(ln) - len(ln.lstrip()) >= key_col:
-                    cmds.append(body[2:].strip())
+                    cmds.append(_unquote(body[2:]))
                     i += 1
                     continue
                 break
@@ -94,6 +102,8 @@ _DEPLOY_RE = re.compile(
     r"vercel|netlify|firebase deploy|mkdocs (?:gh-)?deploy|semantic-release|mvn deploy|gradle(?:w)? publish|"
     r"rsync|scp |ssh |sftp )")
 _SYSTEM_SETUP_RE = re.compile(r"^(?:sudo\s+)?(?:apt(?:-get)?|brew|choco|yum|dnf|apk|pacman|zypper|snap)\b")
+_DOWNLOAD_RE = re.compile(r"^(?:sudo\s+)?(?:curl|wget)\b")
+_TOOL_VERSION_RE = re.compile(r"^\S+\s+(?:--version|-V|version)$")
 _LANG_SETUP_RE = re.compile(
     r"\b(npm (?:ci|install|i)|pnpm (?:install|i)|yarn(?: install)?$|pip3? install|python3? -m pip install|"
     r"uv (?:sync|pip install)|poetry install|bundle install|composer install|go mod download|cargo fetch)\b")
@@ -106,7 +116,7 @@ _CI_CLASSES = (
     ("lint", re.compile(r"(?<![\w.-])(eslint|flake8|pylint|ruff check|ruff(?! format)|cargo clippy|golangci-lint|go vet|"
                         r"clang-tidy(?:-\d+)?|shellcheck|hadolint|rubocop|markdownlint|yamllint|actionlint|gitleaks|"
                         r"npm run lint|pnpm (?:run )?lint|yarn lint|pre-commit)" + _END)),
-    ("test", re.compile(r"(?<![\w.-])(ctest|pytest|tox|nox|cargo (?:test|nextest|miri test)|go test|dotnet test|"
+    ("test", re.compile(r"(?<![\w.-])(ctest|pytest|tox|nox|python3? -m unittest|cargo (?:test|nextest|miri test)|go test|dotnet test|"
                         r"npm (?:run )?test|npm t|pnpm (?:run )?test|yarn test|jest|vitest|mocha|rspec|rake test|"
                         r"phpunit|bazel test|swift test|mvn\b.*\btest|gradlew?\b.*\btest|bun test|deno test)" + _END)),
     ("build", re.compile(r"(?<![\w.-])(cmake(?! +-[EP]\b)|ninja|meson|make|cargo (?:build|check|doc|clean)|go build|mvn|"
@@ -122,6 +132,8 @@ def classify_ci(cmd: str) -> str:
     if _DEPLOY_RE.search(c):
         return "deploy"
     if _SYSTEM_SETUP_RE.match(c) or c.startswith(("echo ", "cd ", "mkdir ", "export ", "set ", "cat ", "ls ", "rm ")):
+        return "other"
+    if _DOWNLOAD_RE.match(c) or _TOOL_VERSION_RE.match(c):
         return "other"
     if _LANG_SETUP_RE.search(c):
         return "setup"

@@ -100,6 +100,19 @@ class Gates(Repo):
         self.assertNotIn("# comment", cmds)
         self.assertTrue(self.sources()["make lint"].startswith("CI: "))
 
+    def test_tool_installs_and_version_checks_are_not_gates(self):
+        self.write(".github/workflows/ci.yml",
+                   "jobs:\n  t:\n    steps:\n"
+                   "      - run: curl -fsSL https://example.com/tool.tar.gz | tar -xz -C /tmp tool\n"
+                   "      - run: /tmp/tool version\n"
+                   "      - run: gitleaks git --staged .\n"
+                   "      - run: python -m unittest discover -s tests -p \"test_*.py\"\n")
+        cmds = self.commands()
+        self.assertNotIn("curl -fsSL https://example.com/tool.tar.gz | tar -xz -C /tmp tool", cmds)
+        self.assertNotIn("/tmp/tool version", cmds)
+        self.assertEqual(cmds["gitleaks git --staged ."], "lint")
+        self.assertEqual(cmds['python -m unittest discover -s tests -p "test_*.py"'], "test")
+
     def test_ci_first_within_a_kind(self):
         self.write("Makefile", "test:\n\t./run\n")
         self.write(".github/workflows/ci.yml", "jobs:\n  t:\n    steps:\n      - run: pytest -x\n")
