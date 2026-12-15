@@ -1,5 +1,9 @@
 # git-checkpoints
 
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
+
 An agent-neutral skill for recording work as small, reviewable Git commits.
 
 The skill teaches an agent to plan a commit series, stage only the change that
@@ -60,6 +64,17 @@ python3 skills/git-checkpoints/scripts/checkpoint.py commit -F <draft>
 python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
 ```
+
+## Security audits
+
+Gen Agent Trust Hub, Socket and Snyk results for this skill are published by
+[skills.sh](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints).
+[`.github/workflows/security.yml`](.github/workflows/security.yml) refreshes the
+three badges above after changes under `skills/`, weekly, and on demand; the
+provider details stay in the workflow summary rather than in this file.
+skills.sh runs the scans, so the badges show the latest published report and can
+lag a new commit. A `fail` verdict is a result, not a CI error: it turns the
+badge red and the workflow still succeeds.
 
 ## Layout
 

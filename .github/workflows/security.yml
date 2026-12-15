@@ -1,0 +1,88 @@
+name: Security audits
+
+"on":
+  push:
+    branches: [master]
+    paths:
+      - "skills/**"
+      - "tools/security_audit.py"
+      - ".github/workflows/security.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-audits
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Gen Agent Trust Hub, Socket and Snyk
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Collect audit results and write badges
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          python tools/security_audit.py
+          --source "$GITHUB_REPOSITORY"
+          --skill git-checkpoints
+          --request
+          --badges "$RUNNER_TEMP/badges"
+          --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: security-badges
+          path: ${{ runner.temp }}/badges
+          if-no-files-found: error
+
+  publish:
+    name: Publish the badges branch
+    needs: audit
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: security-badges
+          path: ${{ runner.temp }}/badges
+      - name: Publish the badges branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
+            git fetch origin badges
+            git checkout -B badges FETCH_HEAD
+          else
+            git checkout --orphan badges
+            git rm -rf .
+          fi
+          mkdir -p security/badges
+          cp "$RUNNER_TEMP/badges/"*.json security/badges/
+          git add security/badges
+          if git diff --cached --quiet; then
+            echo "badges unchanged"
+            exit 0
+          fi
+          git commit -m "chore(badges): refresh security audits"
+          git push origin badges
