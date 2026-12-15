@@ -330,6 +330,7 @@ class Secrets(Repo):
             os.chmod(gitdir, 0o755)
 
 
+@unittest.skipUnless(REAL_GITLEAKS, "gitleaks is not installed")
 class RealGitleaks(Repo):
     def setUp(self):
         super().setUp()
@@ -374,3 +375,9 @@ class RealGitleaks(Repo):
         r = cp(self.tmp, "secrets", "--since-last-tag", env=self.env)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("commit ", r.stdout)
+
+
+class ScannerAvailability(unittest.TestCase):
+    def test_real_scanner_tests_skip_when_gitleaks_is_missing(self):
+        skipped = bool(getattr(RealGitleaks, "__unittest_skip__", False))
+        self.assertEqual(skipped, REAL_GITLEAKS is None)
