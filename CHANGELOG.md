@@ -16,6 +16,10 @@ First public release.
 - A read-only conflict preview built on `git merge-tree --write-tree`, so a
   merge can be inspected before the worktree or index are touched, plus
   conflict-kind classification from the index stages.
+- The `git-rebase` skill: which shape to use, a read-only plan of the commits
+  that will be replayed, a conflict gate around `continue` and `skip`, and a
+  `verify` that checks containment, count, duplicate patches and leftover
+  state. `doctor` reports the rebase config and the features this Git lacks.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and

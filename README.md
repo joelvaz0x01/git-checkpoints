@@ -1,9 +1,10 @@
 # git-checkpoints
 
 Agent-neutral skills for Git work that has to be reviewable afterwards:
-recording changes as small commits, integrating branches deliberately, and
-getting work back when a command removes it. They are standard-library Python
-plus core Git; none of them needs a forge account, an API token or the network.
+recording changes as small commits, integrating branches deliberately,
+rewriting a branch without losing commits, and getting work back when a
+command removes it. They are standard-library Python plus core Git; none of
+them needs a forge account, an API token or the network.
 
 ## Skills
 
@@ -11,6 +12,7 @@ plus core Git; none of them needs a forge account, an API token or the network.
 |---|---|
 | [`git-checkpoints`](skills/git-checkpoints/SKILL.md) | Plans a commit series, stages only the change that belongs in each commit, writes a Conventional Commits 1.0.0 message, runs the project's gates, scans staged content for secrets, and tags a release only when asked. |
 | [`git-merge`](skills/git-merge/SKILL.md) | Chooses the merge shape, previews conflicts with `git merge-tree`, resolves them path by path, refuses to commit leftover markers, and verifies that the branch is actually integrated. |
+| [`git-rebase`](skills/git-rebase/SKILL.md) | Chooses the rebase shape (`--onto`, `--keep-base`, `--rebase-merges`, `--update-refs`), plans which commits are replayed, gates the conflicts, and proves with `range-diff` and a duplicate check that every commit survived. |
 | [`git-recover`](skills/git-recover/SKILL.md) | Finds work that no branch points at after a reset, amend, rebase, deleted branch or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores single files or staged blobs, and verifies that the rescue matches the source. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
@@ -34,8 +36,9 @@ which is why a checkout is usable without installing anything.
 ## Requirements
 
 - Python 3.8+ (standard library only; no network)
-- Git 2.38+ for the merge conflict preview (`git merge-tree --write-tree`); the
-  rest of `git-merge` works on older Git and says what it skipped
+- Git 2.38+ for the merge conflict preview (`git merge-tree --write-tree`) and
+  for `rebase --update-refs`; both skills work on older Git for everything else
+  and report the features it lacks
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret scans
 
 The helpers never prompt and never modify anything outside the repository and
@@ -102,6 +105,25 @@ python3 skills/git-merge/scripts/merge_guard.py verify <ref>
 `preflight` is read-only: it reports the merge base, the divergence and every
 path whose merge would conflict, without touching the worktree or the index.
 
+### git-rebase
+
+Ask the agent to rebase a branch, tidy a commit series, squash fixups or
+resolve a rebase conflict; it follows
+[`skills/git-rebase/SKILL.md`](skills/git-rebase/SKILL.md).
+
+```sh
+python3 skills/git-rebase/scripts/rebase_guard.py doctor
+python3 skills/git-rebase/scripts/rebase_guard.py plan
+python3 skills/git-rebase/scripts/rebase_guard.py status
+python3 skills/git-rebase/scripts/rebase_guard.py check
+python3 skills/git-rebase/scripts/rebase_guard.py continue
+python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
+```
+
+`plan` is read-only: it names the merge base, lists the commits that would be
+replayed, flags the ones already upstream, and points at paths changed on both
+sides. That last list is a hint, not a dry run, and the report says so.
+
 ### git-recover
 
 Ask the agent what to do after a bad reset, a lost branch or a dropped stash;
@@ -149,11 +171,36 @@ its own report.
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/socket.md)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/snyk.md)
 
+### git-rebase
+
+Ask the agent to rebase a branch, tidy a commit series, squash fixups or
+resolve a rebase conflict; it follows
+[`skills/git-rebase/SKILL.md`](skills/git-rebase/SKILL.md).
+
+```sh
+python3 skills/git-rebase/scripts/rebase_guard.py doctor
+python3 skills/git-rebase/scripts/rebase_guard.py plan
+python3 skills/git-rebase/scripts/rebase_guard.py status
+python3 skills/git-rebase/scripts/rebase_guard.py check
+python3 skills/git-rebase/scripts/rebase_guard.py continue
+python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
+```
+
+`plan` is read-only: it names the merge base, lists the commits that would be
+replayed, flags the ones already upstream, and points at paths changed on both
+sides. That last list is a hint, not a dry run, and the report says so.
+
 ### git-recover
 
 [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/gen.md)
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/socket.md)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/snyk.md)
+
+### git-rebase
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/gen.md)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/socket.md)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/snyk.md)
 
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
@@ -183,6 +230,11 @@ skills/git-recover/               find and rescue work that no branch points at
   scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
   references/reflog.md            how reflogs are stored, expire and undo each command
   references/lost-objects.md      fsck reports, dangling blobs and trees, stashes, the index
+skills/git-rebase/                rewrite a branch and prove the commits survived
+  scripts/rebase_guard.py         doctor, plan, status, check, continue, skip, abort, quit, verify
+  references/shapes.md            --onto, --keep-base, --rebase-merges, --update-refs, todo commands
+  references/conflicts.md         why rebase conflicts repeat, rerere, empty commits, skip vs abort
+  references/safety.md            published history, --force-with-lease, range-diff, ORIG_HEAD
 tools/                            skill listing and audit badge helpers
 tests/                            the suite; one file per command or concern, fixtures in support.py
 ```
