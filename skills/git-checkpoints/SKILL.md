@@ -232,7 +232,22 @@ squash a commit that carries a tag.
   with topic branches `feat/<slug>`, `fix/<slug>`, `docs/<slug>` merged by
   fast-forward or squash (squash only *within* topic branches, never across a
   release tag).
-- No force-push on mainline. No history rewriting after a release tag exists.
+- No automatic force-push on mainline, and no history rewriting after a release
+  tag is published. A local branch that deliberately replaces an *unpublished*
+  commit already on the remote (for example a fixed `chore(release)` commit)
+  may be rewritten only when the user explicitly asks, with
+  `git push --force-with-lease` after `git log origin/<branch>..<branch>` shows
+  exactly what the push removes.
+- **Local commits stay local.** The user pushes. Never run `git push`, a forge
+  API call, or create a release unless the user asked for that exact action.
+- **Never create a merge commit by accident.** Do not run `git pull` or
+  `git merge` as part of a checkpoint. When the branch and its upstream have
+  diverged - the upstream has commits you lack while you have local commits it
+  lacks - stop and report. The user chooses: `git pull --rebase` for ordinary
+  divergence, or the force-with-lease above when the local branch is a
+  deliberate replacement. A `Merge branch '<branch>' of <url>` commit is the
+  symptom of a pull over such a divergence; it is not a checkpoint, and it
+  silently reintroduces the commits the rewrite removed.
 - Keep commits buildable: every commit in history should pass its gates (this
   is what makes bisection useful).
 - **Revert to green.** When breakage on mainline is discovered *after* commit

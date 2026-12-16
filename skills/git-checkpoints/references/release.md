@@ -139,6 +139,15 @@ command.
 Leave pushing to the user unless they asked for it. Report the result and give
 them: `git push origin <branch> v1.4.0`.
 
+If that push is rejected, the remote already has a commit the local branch
+does not - often an earlier version of the same `chore(release)` commit pushed
+before a last-minute fix. Do not `git pull` or `git merge` it back: that creates
+a merge commit and resurrects the very commit the rewrite removed. Report the
+divergence with `git log --oneline origin/<branch>..<branch>` and, once the
+user approves and the release is still unpublished, replace it with
+`git push --force-with-lease origin <branch> v1.4.0`. Never force-push over
+other people's commits or after the release is published.
+
 ## Tag rules
 
 - Tags are immutable once published: never delete, move or re-create a

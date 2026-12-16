@@ -26,6 +26,9 @@ First public release.
   attaches a deterministic zip plus a SHA-256 checksum to the GitHub release.
 - Gen Agent Trust Hub, Socket and Snyk audit badges refreshed from the skills.sh
   pipeline, with details in the workflow summary instead of the README.
+- Repository agent rules that keep commits local and refuse accidental merge
+  commits, and release guidance for replacing an unpublished remote commit
+  without a `git pull`.
 
 ### Security
 
