@@ -13,8 +13,22 @@ an API token or the network.
 | [`git-merge`](skills/git-merge/SKILL.md) | Chooses the merge shape, previews conflicts with `git merge-tree`, resolves them path by path, refuses to commit leftover markers, and verifies that the branch is actually integrated. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
-script. Each skill is self-contained: copy or symlink its folder into your
-agent's skills directory.
+script.
+
+## Install
+
+The skills are published on
+[skills.sh](https://skills.sh/joelvaz0x01/git-checkpoints), which installs them
+into `.agents/skills/` for any supported agent:
+
+```sh
+npx skills add joelvaz0x01/git-checkpoints
+npx skills add joelvaz0x01/git-checkpoints --skill git-merge
+```
+
+Each skill is a self-contained folder, so copying or symlinking
+`skills/<name>/` works too. This repository does that in `.agents/skills/`,
+which is why a checkout is usable without installing anything.
 
 ## Requirements
 
@@ -89,13 +103,9 @@ path whose merge would conflict, without touching the worktree or the index.
 
 ## Releases
 
-Publishing a GitHub release for a tag such as `v1.0.0` runs
-[`.github/workflows/release.yml`](.github/workflows/release.yml). The job checks
-the annotated tag with `release-check`, builds `git-checkpoints-v1.0.0.zip` from
-`skills/` only (both skill folders sit at the archive root), writes a SHA-256
-checksum, and attaches both to the release. Repository files outside `skills/`
-(tests, workflows, this README) are never packaged. The release commit still
-follows the skill's own procedure in
+A release is an annotated tag on a release commit. There is no archive asset:
+the skill folders are the distribution, and skills.sh serves them. The release
+commit still follows the skill's own procedure in
 [`references/release.md`](skills/git-checkpoints/references/release.md).
 
 ## Security audits
@@ -126,19 +136,6 @@ badge for a minute or two while the job waits for the result. A `fail` verdict
 is a result, not a CI error: it turns the badge red and the workflow still
 succeeds.
 
-### Renaming the repository or adding skills
-
-skills.sh indexes a skill by `owner/repo` plus its `skills/<slug>/SKILL.md`. The
-workflow, the audit matrix and the badges all take the source from
-`GITHUB_REPOSITORY` and the folder list from `tools/package_skills.py
---list-skills`, so a rename only needs the badge URLs in this README updated;
-skills.sh may keep the old listing and install counts until it reindexes. Author
-requests to hide, redirect or correct a listing go through a pull request to
-[`vercel-labs/skills`](https://github.com/vercel-labs/skills), as described on
-[skills.sh/contact](https://skills.sh/contact). A new skill under
-`skills/<slug>/` is audited automatically; add a subsection with its three
-badges above so readers can find the reports.
-
 ## Layout
 
 ```text
@@ -156,7 +153,7 @@ skills/git-merge/                 integrate branches deliberately and verify it
   references/conflicts.md         conflict kinds, markers, rerere, merge drivers
   references/strategies.md        fast-forward, --no-ff, squash and strategy options
   references/verification.md      what to run on a merged tree, and how to read it
-tools/                            release packaging and audit badge helpers
+tools/                            skill listing and audit badge helpers
 tests/                            the suite; one file per command or concern, fixtures in support.py
 ```
 

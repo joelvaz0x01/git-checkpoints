@@ -24,7 +24,8 @@ First public release.
 - The security workflow discovers every skill under `skills/` and audits each
   one in its own matrix job, publishing badges and reports under
   `security/badges/<skill>/` and `security/audits/<skill>/`.
-- `tools/package_skills.py --list-skills` prints the skill folders as JSON.
+- `tools/list_skills.py` prints the skill folders as JSON for the audit
+  matrix.
 - Agent-neutral checkpoint workflow for Conventional Commits 1.0.0 with
   Linux-kernel-style message rules.
 - `checkpoint.py` helpers: `commit`, `gates`, `secrets`, `release-check`,
@@ -37,8 +38,6 @@ First public release.
 - Portable instructions for Claude, OpenCode, Codex, Cursor, Copilot, Gemini,
   aider and plain scripts.
 - Unit suite, PowerShell 7 end-to-end flow and Linux CI on Python 3.8 and 3.14.
-- A release workflow that packages only `skills/` from the published tag and
-  attaches a deterministic zip plus a SHA-256 checksum to the GitHub release.
 - Gen Agent Trust Hub, Socket and Snyk badges refreshed from the skills.sh
   pipeline, one per provider and each linking to its own Markdown report on the
   `badges` branch.
@@ -50,6 +49,8 @@ First public release.
 ### Changed
 
 - The README documents both skills and gives each one its own audit badges.
+- Distribution is skills.sh and plain folders: the release workflow, the archive
+  and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old
   flat layout and the badges of a removed skill do not linger.
 

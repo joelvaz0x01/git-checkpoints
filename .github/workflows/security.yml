@@ -36,7 +36,7 @@ jobs:
           python-version: "3.8"
       - name: List the skill folders
         id: find
-        run: echo "list=$(python3 tools/package_skills.py --list-skills)" >> "$GITHUB_OUTPUT"
+        run: echo "list=$(python3 tools/list_skills.py)" >> "$GITHUB_OUTPUT"
 
   audit:
     name: Audit ${{ matrix.skill }}
