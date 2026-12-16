@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Commit hygiene for automatic checkpoints: size, dependency directories and credentials."""
 import os
 import shutil

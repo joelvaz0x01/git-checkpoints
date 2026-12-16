@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 # -*- coding: utf-8 -*-
 """`checkpoint.py commit`: guarded message, hygiene and secrets checks, then git commit.
 

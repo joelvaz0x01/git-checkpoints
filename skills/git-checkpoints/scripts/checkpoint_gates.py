@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 # -*- coding: utf-8 -*-
 """`checkpoint.py gates`: discover candidate build/test/lint commands (read-only)."""
 from __future__ import annotations

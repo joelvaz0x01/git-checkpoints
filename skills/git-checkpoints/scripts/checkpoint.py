@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 # -*- coding: utf-8 -*-
 """checkpoint.py - cross-platform helpers for the git-checkpoints skill.
 

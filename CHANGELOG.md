@@ -30,6 +30,7 @@ First public release.
 - Repository agent rules that keep commits local and refuse accidental merge
   commits, and release guidance for replacing an unpublished remote commit
   without a `git pull`.
+- Copyright and SPDX (MIT) headers on every source file.
 
 ### Security
 

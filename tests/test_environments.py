@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Realistic setups: odd paths, subdirectories, worktrees, hooks, signing and encodings."""
 import os
 import shutil

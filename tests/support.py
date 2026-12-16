@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Shared fixtures for the checkpoint helper tests.
 
 Each test module imports the pieces it needs from here; the modules themselves

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Runs test_powershell.ps1 under real PowerShell 7+ when it is installed (skipped otherwise).
 
 Run from the repository root:  python3 -m unittest discover -s tests -p "test_*.py"

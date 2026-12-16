@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """`checkpoint.py secrets`: gitleaks command selection, caching and redacted output."""
 import json
 import os

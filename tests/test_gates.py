@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """`checkpoint.py gates`: candidate build/test/lint commands from manifests, CI and docs."""
 import json
 import os

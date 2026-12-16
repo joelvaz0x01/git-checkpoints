@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Self-tests for commit_lint.py and the commit-msg hook.
 
 Run from the repository root:  python3 -m unittest discover -s tests -p "test_*.py"

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """`checkpoint.py doctor`, `install-hook` and `agent-rules`."""
 import json
 import os

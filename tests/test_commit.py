@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """`checkpoint.py commit`: message gate, hygiene, passthrough options and repository config."""
 import os
 import shutil

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Build the GitHub release archive from the skills/ folder only.
 
 The archive root contains the skill folders, so `skills/git-checkpoints/...`

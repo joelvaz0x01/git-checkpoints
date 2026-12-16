@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Release packaging: only skills/ content, deterministic archives and checksums."""
 import contextlib
 import hashlib
@@ -119,6 +123,24 @@ class PackageSkills(unittest.TestCase):
         self.assertIn("skills/git-checkpoints/scripts/checkpoint.py", text)
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
+
+    def test_every_code_file_starts_with_the_shebang_and_licence_header(self):
+        licence = ["# Copyright 2026 Joel Vaz", "# SPDX-License-Identifier: MIT", ""]
+        checked = 0
+        for base, dirs, files in os.walk(ROOT):
+            dirs[:] = [name for name in dirs if name not in (".git", "__pycache__")]
+            for name in files:
+                if not name.endswith((".py", ".ps1", ".sh")):
+                    continue
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8") as fh:
+                    lines = [next(fh, "").rstrip("\n") for _ in range(5)]
+                if lines[0].startswith("#!"):
+                    self.assertEqual([lines[0], ""] + licence, lines[:5], path)
+                else:
+                    self.assertEqual(licence, lines[:3], path)
+                checked += 1
+        self.assertGreaterEqual(checked, 20)
 
     def test_readme_badges_are_compact_and_after_the_title(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:

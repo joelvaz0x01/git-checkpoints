@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """`checkpoint.py release-check`: preconditions, the version bump and the final tag."""
 import json
 import os

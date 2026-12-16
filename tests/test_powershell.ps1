@@ -1,3 +1,6 @@
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 # PowerShell end-to-end test of the skill, written the way a PowerShell-driven agent would use it.
 # Run with PowerShell 7+ (Linux, macOS or Windows) from the repository root:
 #   pwsh -NoProfile -File tests/test_powershell.ps1

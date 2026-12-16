@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 # -*- coding: utf-8 -*-
 """Setup helpers: draft-path, doctor, install-hook and agent-rules."""
 from __future__ import annotations

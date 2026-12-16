@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Refresh the README security badges from the skills.sh audit pipeline.
 
 skills.sh runs Gen Agent Trust Hub, Socket and Snyk against public GitHub

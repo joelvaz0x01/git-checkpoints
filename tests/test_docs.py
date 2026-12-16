@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Documentation <-> code consistency tests.
 
 Keeps SKILL.md, references/*.md and agents/*.md honest: every documented command is accepted by the real

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+
+# Copyright 2026 Joel Vaz
+# SPDX-License-Identifier: MIT
+
 """Every ecosystem the docs advertise: version sources and gate commands."""
 import os
 import shutil
