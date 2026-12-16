@@ -393,17 +393,15 @@ def cmd_blob(args: argparse.Namespace) -> int:
         print("error: blob is %d bytes, over the %d byte limit; read it with "
               "git cat-file blob %s" % (size, MAX_BLOB_BYTES, sha), file=sys.stderr)
         return 1
-    dest = args.to
-    if not os.path.isabs(dest):
-        dest = os.path.join(toplevel(), dest)
-    if not inside_repo(dest):
-        print("error: %s is outside the repository" % clean(dest), file=sys.stderr)
+    try:
+        dest = prepare_destination(args.to)
+    except RecoverError as e:
+        print("error: " + clean(str(e)), file=sys.stderr)
         return 2
     if os.path.exists(dest):
         print("error: %s already exists; refusing to overwrite it" % clean(dest), file=sys.stderr)
         return 1
     payload = run_bytes(["cat-file", "blob", sha])
-    os.makedirs(os.path.dirname(os.path.abspath(dest)), exist_ok=True)
     with open(dest, "wb") as fh:
         fh.write(payload)
     print("wrote %s (%d bytes) from blob %s" % (dest, len(payload), sha[:12]))
@@ -452,7 +450,10 @@ def cmd_show(args: argparse.Namespace) -> int:
     reflog = reflog_mentions(sha)
     print("  refs: " + (", ".join(refs) if refs else "none"))
     print("  reflog: " + ("an entry still names it" if reflog else "no entry names it"))
-    stat = run(["show", "--stat", "--oneline", "--no-color", "--format=", sha])
+    # --no-textconv keeps a `.gitattributes` textconv driver from running a
+    # command of the repository's choosing just to print a diffstat.
+    stat = run(["show", "--stat", "--oneline", "--no-color", "--no-textconv",
+                "--format=", sha])
     lines = [line for line in stat.splitlines() if line.strip()]
     print("  changes:")
     for line in lines[:15]:
@@ -488,12 +489,35 @@ def cmd_rescue(args: argparse.Namespace) -> int:
     return 0
 
 
-def inside_repo(path: str) -> bool:
-    root = toplevel()
-    try:
-        return os.path.commonpath([root, os.path.abspath(path)]) == root
-    except ValueError:
-        return False
+def prepare_destination(dest: str) -> str:
+    """Create the parent directories of a restore target, refusing symlinks.
+
+    A tracked symlink named like the default destination directory would
+    otherwise redirect a write outside the repository, so every component is
+    walked from the repository root and a symlink anywhere in the path stops
+    the restore.
+    """
+    root = os.path.realpath(toplevel())
+    path = dest if os.path.isabs(dest) else os.path.join(root, dest)
+    parent = os.path.dirname(os.path.abspath(path))
+    rel = os.path.relpath(parent, root)
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+        raise RecoverError("%s is outside the repository; pass --to inside it" % dest)
+    current = root
+    for part in rel.split(os.sep):
+        if part in ("", os.curdir):
+            continue
+        current = os.path.join(current, part)
+        if os.path.islink(current):
+            raise RecoverError("%s is a symlink; refusing to write through it" % current)
+        if os.path.exists(current):
+            if not os.path.isdir(current):
+                raise RecoverError("%s is not a directory" % current)
+        else:
+            os.mkdir(current)
+    if os.path.islink(path):
+        raise RecoverError("%s is a symlink; refusing to write through it" % path)
+    return path
 
 
 def cmd_file(args: argparse.Namespace) -> int:
@@ -524,20 +548,17 @@ def cmd_file(args: argparse.Namespace) -> int:
         print("error: %s is a symlink; restore it by hand so it points where you intend"
               % clean(name), file=sys.stderr)
         return 1
-    dest = args.to or os.path.join("recovered", os.path.basename(name))
-    if not os.path.isabs(dest):
-        dest = os.path.join(toplevel(), dest)
-    if not inside_repo(dest):
-        print("error: %s is outside the repository; pass --to inside it" % clean(dest),
-              file=sys.stderr)
+    try:
+        dest = prepare_destination(args.to or os.path.join("recovered",
+                                                           os.path.basename(name)))
+    except RecoverError as e:
+        print("error: " + clean(str(e)), file=sys.stderr)
         return 2
     if os.path.exists(dest):
         print("error: %s already exists; refusing to overwrite it" % clean(dest), file=sys.stderr)
         print("pick another path with --to", file=sys.stderr)
         return 1
     payload = run_bytes(["cat-file", "blob", blob])
-    parent = os.path.dirname(os.path.abspath(dest))
-    os.makedirs(parent, exist_ok=True)
     with open(dest, "wb") as fh:
         fh.write(payload)
     print("wrote %s (%d bytes) from %s:%s" % (dest, len(payload), short(sha), name))

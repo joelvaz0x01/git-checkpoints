@@ -94,6 +94,16 @@ class Find(Base):
 
 
 class Show(Base):
+    def test_show_does_not_run_a_textconv_helper(self):
+        self.commit("a.txt", "a\n")
+        self.write(".gitattributes", "* diff=foo\n")
+        self.commit(".gitattributes", "* diff=foo\n", "chore: add attributes")
+        marker = os.path.join(self.tmp, "textconv-ran")
+        git(self.tmp, "config", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
+        r = rec(self.tmp, "show", "HEAD")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(os.path.exists(marker), "show ran the repository's textconv helper")
+
     def test_show_reports_refs_and_the_reflog(self):
         sha = self.commit("a.txt", "a\n")
         r = rec(self.tmp, "show", sha[:8])
@@ -168,6 +178,18 @@ class Files(Base):
         self.assertEqual(1, r.returncode)
         self.assertIn("symlink", r.stderr)
 
+    def test_file_refuses_to_write_through_a_symlinked_directory(self):
+        self.commit("a.txt", "a\n")
+        outside = tempfile.mkdtemp()
+        try:
+            os.symlink(outside, os.path.join(self.tmp, "out"))
+            r = rec(self.tmp, "file", "HEAD", "a.txt", "--to", "out/a.txt")
+            self.assertEqual(2, r.returncode)
+            self.assertIn("symlink", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(outside, "a.txt")))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
     def test_file_rejects_a_destination_outside_the_repository(self):
         self.commit("a.txt", "a\n")
         r = rec(self.tmp, "file", "HEAD", "a.txt", "--to", "../escape.txt")
@@ -200,6 +222,23 @@ class Blobs(Base):
         again = rec(self.tmp, "blob", full, "--to", "recovered/scratch.txt")
         self.assertEqual(1, again.returncode)
         self.assertIn("refusing to overwrite", again.stderr)
+
+    def test_blob_refuses_to_write_through_a_symlinked_directory(self):
+        self.commit("a.txt", "a\n")
+        self.write("scratch.txt", "staged\n")
+        git(self.tmp, "add", "scratch.txt")
+        self.reset_hard("HEAD")
+        sha = rec(self.tmp, "blobs").stdout.splitlines()[1].split()[0]
+        full = git(self.tmp, "rev-parse", sha).stdout.strip()
+        outside = tempfile.mkdtemp()
+        try:
+            os.symlink(outside, os.path.join(self.tmp, "out"))
+            r = rec(self.tmp, "blob", full, "--to", "out/scratch.txt")
+            self.assertEqual(2, r.returncode)
+            self.assertIn("symlink", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(outside, "scratch.txt")))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
 
     def test_blob_rejects_an_object_over_the_size_limit(self):
         big = os.path.join(self.tmp, "big.bin")

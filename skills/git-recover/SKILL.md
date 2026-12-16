@@ -115,6 +115,9 @@ stop. Inventing a plausible sha is worse than an honest dead end.
 
 - Read before writing. `recover.py` reports are all read-only; only `rescue`,
   `file` and `blob` write, and none of them overwrite or reset.
+- A restore refuses to write through a symlink. A tracked `recovered` symlink
+  pointing elsewhere would otherwise turn a restore into a write outside the
+  repository, so the destination is walked from the repository root.
 - Never `git reset --hard` to "try" a candidate. Rescue to a branch.
 - Never run `git gc --prune=now`, `git reflog expire --expire=now --all`, or
   `git prune` while recovering.
