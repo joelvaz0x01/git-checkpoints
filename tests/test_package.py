@@ -136,6 +136,14 @@ class PackageSkills(unittest.TestCase):
         self.assertIn("security/badges/${{ matrix.skill }}", text)
         self.assertIn("merge-multiple: true", text)
 
+    def test_security_workflow_prunes_stale_badges(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "security.yml"), encoding="utf-8") as fh:
+            text = fh.read()
+        # The badges branch is generated, so a file this run did not produce is
+        # deleted instead of lingering under the old flat layout.
+        self.assertIn("git ls-files security/badges security/audits", text)
+        self.assertIn('git rm -q -- "$path"', text)
+
     def test_repository_rules_use_the_local_skill(self):
         with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as fh:
             text = fh.read()

@@ -50,6 +50,8 @@ First public release.
 ### Changed
 
 - The README documents both skills and gives each one its own audit badges.
+- The `badges` branch is pruned to what the current audit produced, so the old
+  flat layout and the badges of a removed skill do not linger.
 
 ### Security
 
