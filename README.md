@@ -1,9 +1,9 @@
 # git-checkpoints
 
-Agent-neutral skills for Git work that has to be reviewable afterwards: one for
-recording changes as small commits, one for integrating branches deliberately.
-Both are standard-library Python plus core Git; neither needs a forge account,
-an API token or the network.
+Agent-neutral skills for Git work that has to be reviewable afterwards:
+recording changes as small commits, integrating branches deliberately, and
+getting work back when a command removes it. They are standard-library Python
+plus core Git; none of them needs a forge account, an API token or the network.
 
 ## Skills
 
@@ -11,6 +11,7 @@ an API token or the network.
 |---|---|
 | [`git-checkpoints`](skills/git-checkpoints/SKILL.md) | Plans a commit series, stages only the change that belongs in each commit, writes a Conventional Commits 1.0.0 message, runs the project's gates, scans staged content for secrets, and tags a release only when asked. |
 | [`git-merge`](skills/git-merge/SKILL.md) | Chooses the merge shape, previews conflicts with `git merge-tree`, resolves them path by path, refuses to commit leftover markers, and verifies that the branch is actually integrated. |
+| [`git-recover`](skills/git-recover/SKILL.md) | Finds work that no branch points at after a reset, amend, rebase, deleted branch or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores single files or staged blobs, and verifies that the rescue matches the source. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
 script.
@@ -101,6 +102,25 @@ python3 skills/git-merge/scripts/merge_guard.py verify <ref>
 `preflight` is read-only: it reports the merge base, the divergence and every
 path whose merge would conflict, without touching the worktree or the index.
 
+### git-recover
+
+Ask the agent what to do after a bad reset, a lost branch or a dropped stash;
+it follows [`skills/git-recover/SKILL.md`](skills/git-recover/SKILL.md).
+
+```sh
+python3 skills/git-recover/scripts/recover.py doctor
+python3 skills/git-recover/scripts/recover.py lost --limit 10
+python3 skills/git-recover/scripts/recover.py show <sha>
+python3 skills/git-recover/scripts/recover.py rescue <sha>
+python3 skills/git-recover/scripts/recover.py blobs
+python3 skills/git-recover/scripts/recover.py file <sha> <path> --to recovered/<name>
+python3 skills/git-recover/scripts/recover.py verify recover/<sha> --matches <sha>
+```
+
+`lost` reads the reflog as well as `fsck`, because a reset-away commit is still
+named by the reflog and fsck does not call it unreachable. Nothing in the
+helper moves `HEAD` or overwrites a file.
+
 ## Releases
 
 A release is an annotated tag on a release commit. There is no archive asset:
@@ -129,6 +149,12 @@ its own report.
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/socket.md)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/snyk.md)
 
+### git-recover
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/gen.md)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/socket.md)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/snyk.md)
+
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
 scan engine. Audits are asynchronous, so a new skill can show a grey `pending`
@@ -153,6 +179,10 @@ skills/git-merge/                 integrate branches deliberately and verify it
   references/conflicts.md         conflict kinds, markers, rerere, merge drivers
   references/strategies.md        fast-forward, --no-ff, squash and strategy options
   references/verification.md      what to run on a merged tree, and how to read it
+skills/git-recover/               find and rescue work that no branch points at
+  scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
+  references/reflog.md            how reflogs are stored, expire and undo each command
+  references/lost-objects.md      fsck reports, dangling blobs and trees, stashes, the index
 tools/                            skill listing and audit badge helpers
 tests/                            the suite; one file per command or concern, fixtures in support.py
 ```

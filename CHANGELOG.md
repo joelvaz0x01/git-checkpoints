@@ -16,6 +16,10 @@ First public release.
 - A read-only conflict preview built on `git merge-tree --write-tree`, so a
   merge can be inspected before the worktree or index are touched, plus
   conflict-kind classification from the index stages.
+- The `git-recover` skill: lost commits, deleted branches, staged blobs and
+  deleted files, found through the reflog and `fsck`. `recover.py` provides
+  `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
+  `verify`, and none of them moves `HEAD` or overwrites a file.
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.
