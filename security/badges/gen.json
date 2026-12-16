@@ -1,6 +1,6 @@
 {
-  "color": "lightgrey",
-  "label": "Gen",
-  "message": "pending",
+  "color": "brightgreen",
+  "label": "Gen Agent Trust Hub",
+  "message": "pass",
   "schemaVersion": 1
 }
