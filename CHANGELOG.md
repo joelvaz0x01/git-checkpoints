@@ -10,6 +10,21 @@ First public release.
 
 ### Added
 
+- The `git-merge` skill: deliberate integration of branches with core Git only
+  (no forge, no API, no network). `merge_guard.py` provides `doctor`,
+  `preflight`, `conflicts`, `check`, `continue`, `abort` and `verify`.
+- A read-only conflict preview built on `git merge-tree --write-tree`, so a
+  merge can be inspected before the worktree or index are touched, plus
+  conflict-kind classification from the index stages.
+- A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
+  and `|||||||` lines remain, and a verification step that proves the merged
+  branch is an ancestor of `HEAD`.
+- Merge references for conflicts, merge shapes and post-merge verification, and
+  portable merge rules for agents that cannot load skills.
+- The security workflow discovers every skill under `skills/` and audits each
+  one in its own matrix job, publishing badges and reports under
+  `security/badges/<skill>/` and `security/audits/<skill>/`.
+- `tools/package_skills.py --list-skills` prints the skill folders as JSON.
 - Agent-neutral checkpoint workflow for Conventional Commits 1.0.0 with
   Linux-kernel-style message rules.
 - `checkpoint.py` helpers: `commit`, `gates`, `secrets`, `release-check`,
@@ -31,6 +46,10 @@ First public release.
   commits, and release guidance for replacing an unpublished remote commit
   without a `git pull`.
 - Copyright and SPDX (MIT) headers on every source file.
+
+### Changed
+
+- The README documents both skills and gives each one its own audit badges.
 
 ### Security
 

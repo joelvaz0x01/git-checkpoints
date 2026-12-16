@@ -7,7 +7,9 @@
 import contextlib
 import hashlib
 import io
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -80,6 +82,16 @@ class PackageSkills(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.build(name="../../escape")
 
+    def test_list_skills_is_machine_readable(self):
+        self.write("skills/zeta/SKILL.md", "body\n")
+        self.write("skills/alpha/SKILL.md", "body\n")
+        self.write("skills/alpha/references/notes.md", "notes\n")
+        self.write("skills/skip/notes.md", "not a skill\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, package_skills.main(["--root", self.tmp, "--list-skills"]))
+        self.assertEqual(["alpha", "zeta"], json.loads(out.getvalue()))
+
     def test_missing_skills_is_an_error(self):
         self.write("README.md", "nothing to package\n")
         with contextlib.redirect_stderr(io.StringIO()):
@@ -116,6 +128,13 @@ class PackageSkills(unittest.TestCase):
         self.assertIn("security/audits", text)
         self.assertIn("contents: write", text)
         self.assertIn("branches: [master]", text)
+        # one audit per skill folder, discovered rather than hard-coded
+        self.assertIn("tools/package_skills.py --list-skills", text)
+        self.assertIn("matrix:", text)
+        self.assertIn("fromJSON(needs.skills.outputs.list)", text)
+        self.assertIn('--skill "${{ matrix.skill }}"', text)
+        self.assertIn("security/badges/${{ matrix.skill }}", text)
+        self.assertIn("merge-multiple: true", text)
 
     def test_repository_rules_use_the_local_skill(self):
         with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as fh:
@@ -142,22 +161,24 @@ class PackageSkills(unittest.TestCase):
                 checked += 1
         self.assertGreaterEqual(checked, 20)
 
-    def test_readme_badges_are_compact_and_after_the_title(self):
+    def test_readme_shows_badges_for_every_skill(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-            lines = fh.read().splitlines()
-        self.assertEqual("# git-checkpoints", lines[0])
+            readme = fh.read()
+        self.assertEqual("# git-checkpoints", readme.splitlines()[0])
 
-        badges = []
-        for line in lines[1:]:
-            if line.startswith("## "):
-                break
-            if line.startswith("[!["):
-                badges.append(line)
-        self.assertEqual(3, len(badges), "\n".join(badges))
-        joined = "\n".join(badges)
-        for name in ("gen", "socket", "snyk"):
-            self.assertIn("badges/security/badges/%s.json" % name, joined)
-            self.assertIn("blob/badges/security/audits/%s.md" % name, joined)
+        skills = package_skills.find_skills(ROOT)
+        self.assertGreaterEqual(len(skills), 2)
+        for skill in skills:
+            self.assertIn("skills/%s/SKILL.md" % skill, readme, "the README never links %s" % skill)
+            self.assertIn("### %s" % skill, readme)
+            for name in ("gen", "socket", "snyk"):
+                self.assertIn("badges/security/badges/%s/%s.json" % (skill, name), readme)
+                self.assertIn("blob/badges/security/audits/%s/%s.md" % (skill, name), readme)
+
+    def test_every_skill_folder_has_a_skill_md(self):
+        for skill in package_skills.find_skills(ROOT):
+            with open(os.path.join(ROOT, "skills", skill, "SKILL.md"), encoding="utf-8") as fh:
+                self.assertRegex(fh.read(), r"^---\nname: %s\n" % re.escape(skill))
 
 
 if __name__ == "__main__":

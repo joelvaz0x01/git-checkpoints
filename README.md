@@ -1,23 +1,26 @@
 # git-checkpoints
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/gen.md)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/socket.md)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/snyk.md)
+Agent-neutral skills for Git work that has to be reviewable afterwards: one for
+recording changes as small commits, one for integrating branches deliberately.
+Both are standard-library Python plus core Git; neither needs a forge account,
+an API token or the network.
 
-An agent-neutral skill for recording work as small, reviewable Git commits.
+## Skills
 
-The skill teaches an agent to plan a commit series, stage only the change that
-belongs in each commit (whole files, selected hunks, or selected lines), write a
-Conventional Commits 1.0.0 message with Linux-kernel-style details, run the
-project's gates, scan staged changes for secrets with gitleaks when it is
-installed, and create annotated version tags only for releases the user asked for.
-It works the same from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or
-a plain script.
+| Skill | What it does |
+|---|---|
+| [`git-checkpoints`](skills/git-checkpoints/SKILL.md) | Plans a commit series, stages only the change that belongs in each commit, writes a Conventional Commits 1.0.0 message, runs the project's gates, scans staged content for secrets, and tags a release only when asked. |
+| [`git-merge`](skills/git-merge/SKILL.md) | Chooses the merge shape, previews conflicts with `git merge-tree`, resolves them path by path, refuses to commit leftover markers, and verifies that the branch is actually integrated. |
+
+They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
+script. Each skill is self-contained: copy or symlink its folder into your
+agent's skills directory.
 
 ## Requirements
 
 - Python 3.8+ (standard library only; no network)
-- Git
+- Git 2.38+ for the merge conflict preview (`git merge-tree --write-tree`); the
+  rest of `git-merge` works on older Git and says what it skipped
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret scans
 
 The helpers never prompt and never modify anything outside the repository and
@@ -27,7 +30,7 @@ its git directory. They print plain text and exit `0` ok, `1` check failed, or
 ## Platform support
 
 The helpers are standard-library Python plus git and do not depend on a POSIX
-shell. The workflow uses one command per step, so it works in bash, zsh,
+shell. The workflows use one command per step, so they work in bash, zsh,
 PowerShell and cmd.
 
 | Platform | What has been verified |
@@ -42,15 +45,16 @@ scanning.
 
 ## Use
 
-Copy or symlink `skills/git-checkpoints/` into your agent's skills directory, or
-make a repository self-sufficient:
+### git-checkpoints
+
+Make a repository self-sufficient, then ask the agent to checkpoint, commit,
+save progress, or make a release:
 
 ```sh
 python3 skills/git-checkpoints/scripts/checkpoint.py agent-rules --vendor tools/git-checkpoints --target agents
 ```
 
-Then ask the agent to checkpoint, commit, save progress, or make a release. The
-full procedure is in [`skills/git-checkpoints/SKILL.md`](skills/git-checkpoints/SKILL.md).
+The full procedure is in [`skills/git-checkpoints/SKILL.md`](skills/git-checkpoints/SKILL.md).
 For an agent without a skill loader, see
 [`references/other-agents.md`](skills/git-checkpoints/references/other-agents.md).
 
@@ -65,23 +69,55 @@ python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
 ```
 
+### git-merge
+
+Ask the agent to merge a branch, land a topic branch, bring `main` into the
+current branch, or resolve a conflict; it follows
+[`skills/git-merge/SKILL.md`](skills/git-merge/SKILL.md).
+
+```sh
+python3 skills/git-merge/scripts/merge_guard.py doctor
+python3 skills/git-merge/scripts/merge_guard.py preflight <ref>
+python3 skills/git-merge/scripts/merge_guard.py conflicts
+python3 skills/git-merge/scripts/merge_guard.py check
+python3 skills/git-merge/scripts/merge_guard.py continue
+python3 skills/git-merge/scripts/merge_guard.py verify <ref>
+```
+
+`preflight` is read-only: it reports the merge base, the divergence and every
+path whose merge would conflict, without touching the worktree or the index.
+
 ## Releases
 
 Publishing a GitHub release for a tag such as `v1.0.0` runs
 [`.github/workflows/release.yml`](.github/workflows/release.yml). The job checks
 the annotated tag with `release-check`, builds `git-checkpoints-v1.0.0.zip` from
-`skills/` only, writes a SHA-256 checksum, and attaches both to the release.
-Repository files outside `skills/` (tests, workflows, this README) are never
-packaged. The release commit still follows the skill's own procedure in
+`skills/` only (both skill folders sit at the archive root), writes a SHA-256
+checksum, and attaches both to the release. Repository files outside `skills/`
+(tests, workflows, this README) are never packaged. The release commit still
+follows the skill's own procedure in
 [`references/release.md`](skills/git-checkpoints/references/release.md).
 
 ## Security audits
 
 [`.github/workflows/security.yml`](.github/workflows/security.yml) runs after
-changes under `skills/`, weekly, and on demand. It reads the Gen Agent Trust
-Hub, Socket and Snyk results published by [skills.sh](https://www.skills.sh)
-and writes one badge and one Markdown report per provider to the `badges`
-branch; each badge above links to its report.
+changes under `skills/`, weekly, and on demand. It finds every folder under
+`skills/` that has a `SKILL.md`, audits each one separately, and writes one
+badge and one Markdown report per provider to the `badges` branch, under
+`security/badges/<skill>/` and `security/audits/<skill>/`. Each badge links to
+its own report.
+
+### git-checkpoints
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/gen.md)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/socket.md)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/snyk.md)
+
+### git-merge
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/gen.md)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/socket.md)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/snyk.md)
 
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
@@ -92,20 +128,21 @@ succeeds.
 
 ### Renaming the repository or adding skills
 
-skills.sh indexes a skill by `owner/repo` plus its `skills/<slug>/SKILL.md`.
-The workflow and the badges take the source from `GITHUB_REPOSITORY`, so a
-rename only needs the badge URLs in this README updated; skills.sh may keep the
-old listing and install counts until it reindexes. Author requests to hide,
-redirect or correct a listing go through a pull request to
+skills.sh indexes a skill by `owner/repo` plus its `skills/<slug>/SKILL.md`. The
+workflow, the audit matrix and the badges all take the source from
+`GITHUB_REPOSITORY` and the folder list from `tools/package_skills.py
+--list-skills`, so a rename only needs the badge URLs in this README updated;
+skills.sh may keep the old listing and install counts until it reindexes. Author
+requests to hide, redirect or correct a listing go through a pull request to
 [`vercel-labs/skills`](https://github.com/vercel-labs/skills), as described on
-[skills.sh/contact](https://skills.sh/contact). A second skill under
-`skills/<slug>/` is indexed separately, so it needs its own badges and its own
-security job run.
+[skills.sh/contact](https://skills.sh/contact). A new skill under
+`skills/<slug>/` is audited automatically; add a subsection with its three
+badges above so readers can find the reports.
 
 ## Layout
 
 ```text
-skills/git-checkpoints/           the installable skill (SKILL.md, scripts, references, agents)
+skills/git-checkpoints/           record work as small, reviewable commits
   scripts/checkpoint.py           the command line: parses arguments and dispatches
   scripts/checkpoint_commit.py    commit: message gate, hygiene, secret scan, then git
   scripts/checkpoint_gates.py     gates: find candidate project commands (read-only)
@@ -114,6 +151,11 @@ skills/git-checkpoints/           the installable skill (SKILL.md, scripts, refe
   scripts/checkpoint_agents.py    doctor, draft-path, install-hook, agent-rules
   scripts/checkpoint_common.py    shared git, file and report helpers
   scripts/commit_lint.py          the commit message linter
+skills/git-merge/                 integrate branches deliberately and verify it
+  scripts/merge_guard.py          doctor, preflight, conflicts, check, continue, abort, verify
+  references/conflicts.md         conflict kinds, markers, rerere, merge drivers
+  references/strategies.md        fast-forward, --no-ff, squash and strategy options
+  references/verification.md      what to run on a merged tree, and how to read it
 tools/                            release packaging and audit badge helpers
 tests/                            the suite; one file per command or concern, fixtures in support.py
 ```

@@ -10,11 +10,16 @@ becomes `git-checkpoints/...`. Nothing outside `skills/` is packaged.
 
 Usage:
     python3 tools/package_skills.py --tag v1.0.0 --output dist
+    python3 tools/package_skills.py --list-skills
+
+`--list-skills` prints the skill folder names as a JSON array, which is how the
+security workflow builds its per-skill audit matrix.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import sys
@@ -124,10 +129,18 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=os.getcwd(), help="repository root (default: current directory)")
     parser.add_argument("--output", default="dist", help="output directory (default: dist)")
-    parser.add_argument("--tag", required=True, help="release tag, e.g. v1.0.0")
+    parser.add_argument("--tag", help="release tag, e.g. v1.0.0")
     parser.add_argument("--name", default=DEFAULT_NAME, help="archive base name (default: %(default)s)")
+    parser.add_argument("--list-skills", action="store_true",
+                        help="print the skill folder names as JSON and exit")
     args = parser.parse_args(argv)
-    zip_path = build(os.path.abspath(args.root), os.path.abspath(args.output), args.tag, args.name)
+    root = os.path.abspath(args.root)
+    if args.list_skills:
+        print(json.dumps(find_skills(root)))
+        return 0
+    if not args.tag:
+        fail("--tag is required (or use --list-skills)")
+    zip_path = build(root, os.path.abspath(args.output), args.tag, args.name)
     print(zip_path)
     print(zip_path + ".sha256")
     return 0

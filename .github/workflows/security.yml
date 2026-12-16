@@ -6,6 +6,7 @@ name: Security audits
     paths:
       - "skills/**"
       - "tools/security_audit.py"
+      - "tools/package_skills.py"
       - ".github/workflows/security.yml"
   schedule:
     - cron: "17 4 * * 1"
@@ -19,11 +20,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  audit:
-    name: Gen Agent Trust Hub, Socket and Snyk
+  skills:
+    name: Find the skills to audit
     runs-on: ubuntu-22.04
     permissions:
       contents: read
+    outputs:
+      list: ${{ steps.find.outputs.list }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.8"
+      - name: List the skill folders
+        id: find
+        run: echo "list=$(python3 tools/package_skills.py --list-skills)" >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: Audit ${{ matrix.skill }}
+    needs: skills
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJSON(needs.skills.outputs.list) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,22 +58,22 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.8"
-      - name: Collect the audit results
+      - name: Collect the audit results for ${{ matrix.skill }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
           python tools/security_audit.py
           --source "$GITHUB_REPOSITORY"
-          --skill git-checkpoints
+          --skill "${{ matrix.skill }}"
           --request
           --timeout 900
           --interval 20
-          --badges "$RUNNER_TEMP/security/badges"
-          --reports "$RUNNER_TEMP/security/audits"
+          --badges "$RUNNER_TEMP/security/badges/${{ matrix.skill }}"
+          --reports "$RUNNER_TEMP/security/audits/${{ matrix.skill }}"
           --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
-          name: security-results
+          name: security-results-${{ matrix.skill }}
           path: ${{ runner.temp }}/security
           if-no-files-found: error
 
@@ -65,8 +89,9 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v7
         with:
-          name: security-results
+          pattern: security-results-*
           path: ${{ runner.temp }}/security
+          merge-multiple: true
       - name: Publish the badges branch
         shell: bash
         run: |
@@ -81,8 +106,8 @@ jobs:
             git rm -rf --ignore-unmatch . >/dev/null
           fi
           mkdir -p security/badges security/audits
-          cp "$RUNNER_TEMP/security/badges/"*.json security/badges/
-          cp "$RUNNER_TEMP/security/audits/"*.md security/audits/
+          cp -R "$RUNNER_TEMP/security/badges/." security/badges/
+          cp -R "$RUNNER_TEMP/security/audits/." security/audits/
           git add security/badges security/audits
           if git diff --cached --quiet; then
             echo "badges unchanged"
