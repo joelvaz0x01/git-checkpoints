@@ -39,6 +39,13 @@ COMPACT = {
 
 
 class AuditParsing(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.reports = os.path.join(self.tmp, "audits")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
     def test_detail_maps_the_three_providers(self):
         found = sa.parse_detail(DETAIL)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
@@ -51,6 +58,11 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("pass", sa.derive_status(found["socket"]))
         self.assertEqual("warn", sa.derive_status(found["snyk"]))
 
+    def test_badges_use_the_full_provider_name(self):
+        self.assertEqual("Gen Agent Trust Hub", sa.badge("gen", None)["label"])
+        self.assertEqual("Socket", sa.badge("socket", None)["label"])
+        self.assertEqual("Snyk", sa.badge("snyk", None)["label"])
+
     def test_badges_show_pass_warn_and_pending(self):
         self.assertEqual("pass", sa.badge("gen", {"status": "pass"})["message"])
         self.assertEqual("brightgreen", sa.badge("gen", {"status": "pass"})["color"])
@@ -58,18 +70,28 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("yellow", sa.badge("snyk", {"riskLevel": "MEDIUM"})["color"])
         self.assertEqual("fail", sa.badge("snyk", {"riskLevel": "HIGH"})["message"])
         self.assertEqual("red", sa.badge("snyk", {"riskLevel": "HIGH"})["color"])
-        self.assertEqual({"schemaVersion": 1, "label": "Gen", "message": "pending", "color": "lightgrey"},
-                         sa.badge("gen", None))
+        self.assertEqual({"schemaVersion": 1, "label": "Gen Agent Trust Hub", "message": "pending",
+                          "color": "lightgrey"}, sa.badge("gen", None))
 
-    def test_socket_badge_counts_alerts(self):
-        self.assertEqual("0 alerts", sa.badge("socket", {"status": "pass"})["message"])
-        self.assertEqual("2 alerts", sa.badge("socket", {"status": "warn", "alerts": 2})["message"])
+    def test_badge_message_is_the_reported_status(self):
+        self.assertEqual("pass", sa.badge("socket", {"status": "pass", "alerts": 0})["message"])
+        self.assertEqual("warn", sa.badge("socket", {"status": "warn", "alerts": 2})["message"])
 
-    def test_staleness_uses_every_provider(self):
-        found = sa.parse_detail(DETAIL)
-        self.assertFalse(sa.is_stale(found, "2026-11-30T00:00:00Z"))
-        self.assertTrue(sa.is_stale(found, "2026-12-02T00:00:00Z"))
-        self.assertTrue(sa.is_stale({"gen": found["gen"]}, None))
+    def test_pending_report_says_so(self):
+        text = sa.audit_markdown("owner/repo", "demo", "socket", None)
+        self.assertIn("# Socket", text)
+        self.assertIn("- Result: **pending**", text)
+
+    def test_reports_describe_each_provider(self):
+        paths = sa.write_reports(self.reports, "owner/repo", "demo", sa.parse_detail(DETAIL))
+        self.assertEqual(["gen.md", "socket.md", "snyk.md"],
+                         [os.path.basename(path) for path in paths])
+        with open(paths[2], encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("# Snyk", text)
+        self.assertIn("- Result: **warn**", text)
+        self.assertIn("- Risk level: MEDIUM", text)
+        self.assertIn("Risk: MEDIUM", text)
 
     def test_fetch_merges_detail_and_compact(self):
         calls = []
@@ -149,6 +171,7 @@ class AuditMain(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.badges = os.path.join(self.tmp, "badges")
+        self.reports = os.path.join(self.tmp, "audits")
         self.summary = os.path.join(self.tmp, "summary.md")
 
     def tearDown(self):
@@ -157,7 +180,8 @@ class AuditMain(unittest.TestCase):
     def main(self, *args):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
-            code = sa.main(list(args) + ["--badges", self.badges, "--summary", self.summary])
+            code = sa.main(list(args) + ["--badges", self.badges, "--reports", self.reports,
+                                         "--summary", self.summary])
         return code, stream.getvalue()
 
     def test_failed_audit_is_a_result_not_an_error(self):
@@ -174,6 +198,8 @@ class AuditMain(unittest.TestCase):
             badge = json.load(fh)
         self.assertEqual("fail", badge["message"])
         self.assertEqual("red", badge["color"])
+        with open(os.path.join(self.reports, "snyk.md"), encoding="utf-8") as fh:
+            self.assertIn("- Result: **fail**", fh.read())
         with open(self.summary, encoding="utf-8") as fh:
             self.assertIn("**fail**", fh.read())
 
@@ -182,7 +208,7 @@ class AuditMain(unittest.TestCase):
         self.assertEqual(3, len(changed))
         self.assertEqual([], sa.write_badges(self.badges, sa.parse_detail(DETAIL)))
         with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
-            self.assertEqual("Gen", json.load(fh)["label"])
+            self.assertEqual("Gen Agent Trust Hub", json.load(fh)["label"])
 
     def test_source_is_required(self):
         code, output = self.main("--source", "")

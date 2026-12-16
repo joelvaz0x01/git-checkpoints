@@ -107,9 +107,18 @@ class PackageSkills(unittest.TestCase):
             text = fh.read()
         self.assertIn("tools/security_audit.py", text)
         self.assertIn("--request", text)
+        self.assertIn("--reports", text)
         self.assertIn("security/badges", text)
+        self.assertIn("security/audits", text)
         self.assertIn("contents: write", text)
         self.assertIn("branches: [master]", text)
+
+    def test_repository_rules_use_the_local_skill(self):
+        with open(os.path.join(ROOT, "AGENTS.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertIn("skills/git-checkpoints/scripts/checkpoint.py", text)
+        self.assertIn("Commit locally only", text)
+        self.assertIn("Never create a merge commit", text)
 
     def test_readme_badges_are_compact_and_after_the_title(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
@@ -126,7 +135,7 @@ class PackageSkills(unittest.TestCase):
         joined = "\n".join(badges)
         for name in ("gen", "socket", "snyk"):
             self.assertIn("badges/security/badges/%s.json" % name, joined)
-            self.assertIn("https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints", joined)
+            self.assertIn("blob/badges/security/audits/%s.md" % name, joined)
 
 
 if __name__ == "__main__":

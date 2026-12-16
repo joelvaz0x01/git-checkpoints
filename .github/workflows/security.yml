@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.8"
-      - name: Collect audit results and write badges
+      - name: Collect the audit results
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: >-
@@ -42,12 +42,15 @@ jobs:
           --source "$GITHUB_REPOSITORY"
           --skill git-checkpoints
           --request
-          --badges "$RUNNER_TEMP/badges"
+          --timeout 900
+          --interval 20
+          --badges "$RUNNER_TEMP/security/badges"
+          --reports "$RUNNER_TEMP/security/audits"
           --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
-          name: security-badges
-          path: ${{ runner.temp }}/badges
+          name: security-results
+          path: ${{ runner.temp }}/security
           if-no-files-found: error
 
   publish:
@@ -62,8 +65,8 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v7
         with:
-          name: security-badges
-          path: ${{ runner.temp }}/badges
+          name: security-results
+          path: ${{ runner.temp }}/security
       - name: Publish the badges branch
         shell: bash
         run: |
@@ -75,11 +78,12 @@ jobs:
             git checkout -B badges FETCH_HEAD
           else
             git checkout --orphan badges
-            git rm -rf .
+            git rm -rf --ignore-unmatch . >/dev/null
           fi
-          mkdir -p security/badges
-          cp "$RUNNER_TEMP/badges/"*.json security/badges/
-          git add security/badges
+          mkdir -p security/badges security/audits
+          cp "$RUNNER_TEMP/security/badges/"*.json security/badges/
+          cp "$RUNNER_TEMP/security/audits/"*.md security/audits/
+          git add security/badges security/audits
           if git diff --cached --quiet; then
             echo "badges unchanged"
             exit 0

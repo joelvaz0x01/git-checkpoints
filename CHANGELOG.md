@@ -24,8 +24,9 @@ First public release.
 - Unit suite, PowerShell 7 end-to-end flow and Linux CI on Python 3.8 and 3.14.
 - A release workflow that packages only `skills/` from the published tag and
   attaches a deterministic zip plus a SHA-256 checksum to the GitHub release.
-- Gen Agent Trust Hub, Socket and Snyk audit badges refreshed from the skills.sh
-  pipeline, with details in the workflow summary instead of the README.
+- Gen Agent Trust Hub, Socket and Snyk badges refreshed from the skills.sh
+  pipeline, one per provider and each linking to its own Markdown report on the
+  `badges` branch.
 - Repository agent rules that keep commits local and refuse accidental merge
   commits, and release guidance for replacing an unpublished remote commit
   without a `git pull`.

@@ -1,8 +1,8 @@
 # git-checkpoints
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints)
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/gen.md)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/socket.md)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/snyk.md)
 
 An agent-neutral skill for recording work as small, reviewable Git commits.
 
@@ -77,14 +77,30 @@ packaged. The release commit still follows the skill's own procedure in
 
 ## Security audits
 
-Gen Agent Trust Hub, Socket and Snyk results for this skill are published by
-[skills.sh](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints).
-[`.github/workflows/security.yml`](.github/workflows/security.yml) refreshes the
-three badges above after changes under `skills/`, weekly, and on demand; the
-provider details stay in the workflow summary rather than in this file.
-skills.sh runs the scans, so the badges show the latest published report and can
-lag a new commit. A `fail` verdict is a result, not a CI error: it turns the
-badge red and the workflow still succeeds.
+[`.github/workflows/security.yml`](.github/workflows/security.yml) runs after
+changes under `skills/`, weekly, and on demand. It reads the Gen Agent Trust
+Hub, Socket and Snyk results published by [skills.sh](https://www.skills.sh)
+and writes one badge and one Markdown report per provider to the `badges`
+branch; each badge above links to its report.
+
+The three providers cannot be run locally: Gen Agent Trust Hub only scans its
+own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
+scan engine. Audits are asynchronous, so a new skill can show a grey `pending`
+badge for a minute or two while the job waits for the result. A `fail` verdict
+is a result, not a CI error: it turns the badge red and the workflow still
+succeeds.
+
+### Renaming the repository or adding skills
+
+skills.sh indexes a skill by `owner/repo` plus its `skills/<slug>/SKILL.md`.
+The workflow and the badges take the source from `GITHUB_REPOSITORY`, so a
+rename only needs the badge URLs in this README updated; skills.sh may keep the
+old listing and install counts until it reindexes. Author requests to hide,
+redirect or correct a listing go through a pull request to
+[`vercel-labs/skills`](https://github.com/vercel-labs/skills), as described on
+[skills.sh/contact](https://skills.sh/contact). A second skill under
+`skills/<slug>/` is indexed separately, so it needs its own badges and its own
+security job run.
 
 ## Layout
 
