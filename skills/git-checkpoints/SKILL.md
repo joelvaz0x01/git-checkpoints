@@ -254,7 +254,8 @@ squash a commit that carries a tag.
   and a correct fix is not quick, revert the offending commit first —
   restoring the known-good state and any verification evidence — then fix
   forward on a topic branch with a reproducer test. Regression fixes always
-  land with a reproducer test.
+  land with a reproducer test. This is the kernel's regression policy
+  (`Documentation/process/handling-regressions.rst`).
 
 - **Undoing a checkpoint.** A wrong commit that is still local (not pushed, no tag):
   `git reset --soft HEAD~1` keeps the changes staged so you can fix and re-commit;

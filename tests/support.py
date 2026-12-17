@@ -3,10 +3,11 @@
 # Copyright 2026 Joel Vaz
 # SPDX-License-Identifier: MIT
 
-"""Shared fixtures for the checkpoint helper tests.
+"""Shared fixtures for the skill test suites.
 
 Each test module imports the pieces it needs from here; the modules themselves
-stay small and focused on one command or concern.
+stay small and focused on one command or concern. Tests are grouped in one
+package per skill under tests/, and repo-wide contracts stay at the top.
 
 Run from the repository root:  python3 -m unittest discover -s tests -p "test_*.py"
 Needs Python 3.8+ and git; writes only to temp dirs.
@@ -22,7 +23,18 @@ import textwrap
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SKILL = os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints")
+ROOT = os.path.dirname(HERE)
+SKILLS = os.path.join(ROOT, "skills")
+AGENTS = os.path.join(ROOT, ".agents")
+TOOLS = os.path.join(ROOT, "tools")
+
+
+def skill(name):
+    """The folder of one published skill under skills/."""
+    return os.path.join(SKILLS, name)
+
+
+SKILL = skill("git-checkpoints")
 SCRIPTS = os.path.join(SKILL, "scripts")
 CP = os.path.join(SCRIPTS, "checkpoint.py")
 sys.dont_write_bytecode = True
