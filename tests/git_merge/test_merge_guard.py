@@ -15,15 +15,13 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-SKILL = os.path.join(ROOT, "skills", "git-merge")
+from support import git, run, skill  # adds the skill's scripts directory to sys.path
+
+SKILL = skill("git-merge")
 SCRIPT = os.path.join(SKILL, "scripts", "merge_guard.py")
 sys.dont_write_bytecode = True
-sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 
-from support import git, run  # noqa: E402
 import merge_guard  # noqa: E402
 
 

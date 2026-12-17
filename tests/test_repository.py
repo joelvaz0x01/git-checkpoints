@@ -62,6 +62,35 @@ class ListSkills(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 list_skills.find_skills(self.tmp)
 
+    def test_internal_skills_under_agents_are_not_listed(self):
+        self.write("skills/demo/SKILL.md", "body\n")
+        self.write(".agents/skills/internal/SKILL.md", "body\n")
+        self.write(".agents/skills/git-upstream/SKILL.md", "body\n")
+        self.assertEqual(["demo"], list_skills.find_skills(self.tmp))
+
+
+class AgentDirectory(unittest.TestCase):
+    def test_published_skills_are_symlinked_into_the_agents_directory(self):
+        agents = os.path.join(ROOT, ".agents", "skills")
+        published = list_skills.find_skills(ROOT)
+        links = sorted(name for name in os.listdir(agents) if os.path.islink(os.path.join(agents, name)))
+        self.assertEqual(sorted(published), links)
+        for name in published:
+            link = os.path.join(agents, name)
+            self.assertEqual(os.path.join("..", "..", "skills", name), os.readlink(link))
+            self.assertTrue(os.path.isfile(os.path.join(link, "SKILL.md")), link)
+        # the only real folder there is the internal skill, and it is not published
+        real = sorted(name for name in os.listdir(agents) if not os.path.islink(os.path.join(agents, name)))
+        self.assertEqual(["git-upstream"], real)
+
+    def test_internal_skills_live_under_agents_only(self):
+        internal = os.path.join(ROOT, ".agents", "skills", "git-upstream")
+        self.assertTrue(os.path.isfile(os.path.join(internal, "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(internal, "scripts", "upstream.py")))
+        self.assertFalse(os.path.islink(internal))
+        self.assertFalse(os.path.lexists(os.path.join(ROOT, "skills", "git-upstream")))
+        self.assertNotIn("git-upstream", list_skills.find_skills(ROOT))
+
 
 class Repository(unittest.TestCase):
     def read(self, rel):

@@ -19,8 +19,9 @@ import sys
 import textwrap
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SKILL = os.path.join(os.path.dirname(HERE), "skills", "git-merge")
+from support import skill  # adds the shared scripts directory to sys.path
+
+SKILL = skill("git-merge")
 SCRIPTS = os.path.join(SKILL, "scripts")
 sys.dont_write_bytecode = True
 sys.path.insert(0, SCRIPTS)

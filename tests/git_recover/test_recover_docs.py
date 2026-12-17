@@ -9,10 +9,9 @@ import re
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-SKILLS = os.path.join(ROOT, "skills")
-SKILL = os.path.join(SKILLS, "git-recover")
+from support import skill  # adds the shared scripts directory to sys.path
+
+SKILL = skill("git-recover")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 

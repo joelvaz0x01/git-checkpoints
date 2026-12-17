@@ -14,8 +14,9 @@ import subprocess
 import sys
 import unittest
 
+from support import SKILL
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-SKILL = os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints")
 PWSH = os.environ.get("PWSH_BIN") or shutil.which("pwsh")
 
 

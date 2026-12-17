@@ -6,13 +6,10 @@
 """Every ecosystem the docs advertise: version sources and gate commands."""
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints", "scripts"))
-sys.dont_write_bytecode = True
+import support  # noqa: F401  (adds the skill's scripts directory to sys.path)
 
 import checkpoint_gates  # noqa: E402
 import checkpoint_release  # noqa: E402

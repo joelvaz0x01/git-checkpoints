@@ -21,17 +21,13 @@ import sys
 import textwrap
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints")
-SCRIPTS = os.path.join(ROOT, "scripts")
-sys.path.insert(0, SCRIPTS)
-sys.dont_write_bytecode = True
+from support import SKILL, SCRIPTS  # adds the skill's scripts directory to sys.path
 
 import checkpoint  # noqa: E402
 import commit_lint  # noqa: E402
 
-DOC_FILES = ([os.path.join(ROOT, "SKILL.md")] + sorted(glob.glob(os.path.join(ROOT, "references", "*.md")))
-             + sorted(glob.glob(os.path.join(ROOT, "agents", "*.md"))))
+DOC_FILES = ([os.path.join(SKILL, "SKILL.md")] + sorted(glob.glob(os.path.join(SKILL, "references", "*.md")))
+             + sorted(glob.glob(os.path.join(SKILL, "agents", "*.md"))))
 
 
 def read(path):
@@ -78,7 +74,7 @@ def documented_commands():
                 argv = shlex.split(rest)
             except ValueError:
                 continue
-            found.append((os.path.relpath(path, ROOT), m.group(2), tuple(argv), bool(m.group(1))))
+            found.append((os.path.relpath(path, SKILL), m.group(2), tuple(argv), bool(m.group(1))))
     return sorted(set(found))
 
 
@@ -153,7 +149,7 @@ class Commands(unittest.TestCase):
 
 class Files(unittest.TestCase):
     def test_front_matter(self):
-        text = read(os.path.join(ROOT, "SKILL.md"))
+        text = read(os.path.join(SKILL, "SKILL.md"))
         m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
         self.assertIsNotNone(m)
         fm = m.group(1)
@@ -166,17 +162,17 @@ class Files(unittest.TestCase):
         for path in DOC_FILES:
             for ref in re.findall(r"`((?:references|agents|scripts)/[\w./-]+)`", read(path)):
                 ref = ref.rstrip(".")
-                self.assertTrue(os.path.exists(os.path.join(ROOT, ref)), "%s mentions missing %s" % (
+                self.assertTrue(os.path.exists(os.path.join(SKILL, ref)), "%s mentions missing %s" % (
                     os.path.basename(path), ref))
 
     def test_every_reference_and_agent_file_is_linked_from_skill_md(self):
-        skill = read(os.path.join(ROOT, "SKILL.md"))
+        skill = read(os.path.join(SKILL, "SKILL.md"))
         for sub in ("references", "agents"):
-            for f in glob.glob(os.path.join(ROOT, sub, "*.md")):
+            for f in glob.glob(os.path.join(SKILL, sub, "*.md")):
                 self.assertIn("%s/%s" % (sub, os.path.basename(f)), skill, "SKILL.md never mentions %s" % f)
 
     def test_skill_md_stays_lean(self):
-        self.assertLess(len(read(os.path.join(ROOT, "SKILL.md")).splitlines()), 300)
+        self.assertLess(len(read(os.path.join(SKILL, "SKILL.md")).splitlines()), 300)
 
     def test_no_stale_names(self):
         for path in DOC_FILES:
@@ -185,8 +181,8 @@ class Files(unittest.TestCase):
                 self.assertNotIn(stale, text, "%s still mentions %s" % (os.path.basename(path), stale))
 
     def test_portable_rules_template_has_the_placeholder(self):
-        self.assertIn("{{SKILL}}", read(os.path.join(ROOT, "agents", "portable-rules.md")))
-        self.assertLess(len(read(os.path.join(ROOT, "agents", "portable-rules.md")).splitlines()), 60)
+        self.assertIn("{{SKILL}}", read(os.path.join(SKILL, "agents", "portable-rules.md")))
+        self.assertLess(len(read(os.path.join(SKILL, "agents", "portable-rules.md")).splitlines()), 60)
 
 
 class Examples(unittest.TestCase):
@@ -205,7 +201,7 @@ class Examples(unittest.TestCase):
         self.assertGreaterEqual(checked, 2)
 
     def test_json_config_example_loads(self):
-        text = read(os.path.join(ROOT, "references", "commit-rules.md"))
+        text = read(os.path.join(SKILL, "references", "commit-rules.md"))
         import tempfile
         for lang, body in fenced_blocks(text):
             if lang == "json":

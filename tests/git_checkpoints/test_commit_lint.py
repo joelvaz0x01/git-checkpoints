@@ -16,10 +16,7 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = os.path.join(os.path.dirname(HERE), "skills", "git-checkpoints", "scripts")
-sys.path.insert(0, SCRIPTS)
-sys.dont_write_bytecode = True
+from support import SCRIPTS  # adds the skill's scripts directory to sys.path
 
 import commit_lint as cl  # noqa: E402
 

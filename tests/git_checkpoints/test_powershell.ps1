@@ -5,7 +5,7 @@
 # Run with PowerShell 7+ (Linux, macOS or Windows) from the repository root:
 #   pwsh -NoProfile -File tests/test_powershell.ps1
 # Optional: $env:GITLEAKS_TEST_BIN = path to a gitleaks binary enables the secrets-scan check.
-param([string]$SkillSrc = (Join-Path (Split-Path -Parent $PSScriptRoot) "skills/git-checkpoints"))
+param([string]$SkillSrc = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "skills/git-checkpoints"))
 $ErrorActionPreference = 'Stop'
 $results = @()
 function Check($name, [bool]$ok, $detail = '') {

@@ -15,15 +15,13 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-SKILL = os.path.join(ROOT, "skills", "git-recover")
+from support import Repo, git, run, skill  # adds the skill's scripts directory to sys.path
+
+SKILL = skill("git-recover")
 SCRIPT = os.path.join(SKILL, "scripts", "recover.py")
 sys.dont_write_bytecode = True
-sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 
-from support import Repo, git, run  # noqa: E402
 import recover  # noqa: E402
 
 

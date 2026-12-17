@@ -15,15 +15,13 @@ import sys
 import tempfile
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-SKILL = os.path.join(ROOT, "skills", "git-rebase")
+from support import Repo, git, run, skill  # adds the skill's scripts directory to sys.path
+
+SKILL = skill("git-rebase")
 SCRIPT = os.path.join(SKILL, "scripts", "rebase_guard.py")
 sys.dont_write_bytecode = True
-sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 
-from support import Repo, git, run  # noqa: E402
 import rebase_guard  # noqa: E402
 
 
