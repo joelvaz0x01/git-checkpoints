@@ -30,8 +30,9 @@ npx skills add joelvaz0x01/git-checkpoints --skill git-merge
 ```
 
 Each skill is a self-contained folder, so copying or symlinking
-`skills/<name>/` works too. This repository does that in `.agents/skills/`,
-which is why a checkout is usable without installing anything.
+`skills/<name>/` works too. This repository symlinks every published skill into
+`.agents/skills/`, which is why a checkout is usable without installing
+anything.
 
 ## Requirements
 
@@ -171,25 +172,6 @@ its own report.
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/socket.md)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/snyk.md)
 
-### git-rebase
-
-Ask the agent to rebase a branch, tidy a commit series, squash fixups or
-resolve a rebase conflict; it follows
-[`skills/git-rebase/SKILL.md`](skills/git-rebase/SKILL.md).
-
-```sh
-python3 skills/git-rebase/scripts/rebase_guard.py doctor
-python3 skills/git-rebase/scripts/rebase_guard.py plan
-python3 skills/git-rebase/scripts/rebase_guard.py status
-python3 skills/git-rebase/scripts/rebase_guard.py check
-python3 skills/git-rebase/scripts/rebase_guard.py continue
-python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
-```
-
-`plan` is read-only: it names the merge base, lists the commits that would be
-replayed, flags the ones already upstream, and points at paths changed on both
-sides. That last list is a hint, not a dry run, and the report says so.
-
 ### git-recover
 
 [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/gen.md)
@@ -226,18 +208,32 @@ skills/git-merge/                 integrate branches deliberately and verify it
   references/conflicts.md         conflict kinds, markers, rerere, merge drivers
   references/strategies.md        fast-forward, --no-ff, squash and strategy options
   references/verification.md      what to run on a merged tree, and how to read it
-skills/git-recover/               find and rescue work that no branch points at
-  scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
-  references/reflog.md            how reflogs are stored, expire and undo each command
-  references/lost-objects.md      fsck reports, dangling blobs and trees, stashes, the index
 skills/git-rebase/                rewrite a branch and prove the commits survived
   scripts/rebase_guard.py         doctor, plan, status, check, continue, skip, abort, quit, verify
   references/shapes.md            --onto, --keep-base, --rebase-merges, --update-refs, todo commands
   references/conflicts.md         why rebase conflicts repeat, rerere, empty commits, skip vs abort
   references/safety.md            published history, --force-with-lease, range-diff, ORIG_HEAD
+skills/git-recover/               find and rescue work that no branch points at
+  scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
+  references/reflog.md            how reflogs are stored, expire and undo each command
+  references/lost-objects.md      fsck reports, dangling blobs and trees, stashes, the index
+.agents/skills/<name>             symlink to skills/<name> for each published skill
+.agents/skills/git-upstream/      internal skill, not published: tracks Git and the Linux docs the skills cite
+  scripts/upstream.py             doctor, latest, notes, check, linux
+  references/release-notes.md     where RelNotes live, what the sections mean, reading deprecations
+  references/linux-docs.md        the kernel Documentation files the skills paraphrase, and snapshots
+  references/updating-skills.md   the checklist after a Git release or a kernel doc change
 tools/                            skill listing and audit badge helpers
-tests/                            the suite; one file per command or concern, fixtures in support.py
+tests/                            one package per skill, repo-wide contracts at the top, fixtures in support.py
 ```
+
+`.agents/skills/` exists so the agent working in this repository finds the
+skills without installing them; `skills/` is still the set that skills.sh
+publishes. The published skills are symlinks there, and `git-upstream` is a
+real folder in the same list, so an agent sees it too. It is not published by
+skills.sh and the security workflow does not audit it. It is the only helper
+that reaches the network: `latest`, an uncached `notes`, and `linux` without a
+local clone, all against `git.kernel.org`.
 
 ## Tests
 
@@ -247,10 +243,14 @@ From the repository root:
 python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
-The suite is hermetic: it writes only to temporary directories, disables the
-user's git config, and skips the real-gitleaks tests unless `GITLEAKS_TEST_BIN`
-is set or `gitleaks` is on `PATH`. The PowerShell end-to-end test runs when
-`pwsh` 7+ is installed (set `PWSH_BIN` to choose one).
+The tests are grouped by skill (`tests/git_checkpoints/`, `tests/git_merge/`,
+`tests/git_rebase/`, `tests/git_recover/`, `tests/git_upstream/`), with the
+repository-wide contracts in `tests/test_repository.py` and
+`tests/test_security_audit.py`. The suite is hermetic: it writes only to
+temporary directories, disables the user's git config, and skips the
+real-gitleaks tests unless `GITLEAKS_TEST_BIN` is set or `gitleaks` is on
+`PATH`. The PowerShell end-to-end test runs when `pwsh` 7+ is installed (set
+`PWSH_BIN` to choose one).
 
 ## License
 

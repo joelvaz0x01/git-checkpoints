@@ -20,6 +20,8 @@ First public release.
   that will be replayed, a conflict gate around `continue` and `skip`, and a
   `verify` that checks containment, count, duplicate patches and leftover
   state. `doctor` reports the rebase config and the features this Git lacks.
+- `git-checkpoints` cites the kernel's `Documentation/process/handling-regressions.rst`
+  for its revert-to-green rule.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
@@ -27,6 +29,15 @@ First public release.
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.
+- `.agents/skills/<name>` symlinks for every published skill, so an agent
+  working in a checkout loads the same files without installing anything.
+- An internal `git-upstream` skill under `.agents/skills/git-upstream/` (not
+  published by skills.sh): `upstream.py` lists Git's release tags, fetches and
+  caches one release's notes from the tag, checks the documented flags and
+  `Git X.Y` gates in the skills, and compares the Linux kernel `Documentation`
+  files the skills paraphrase against cached snapshots. Release notes and kernel
+  docs are treated as untrusted text and never executed; only `latest`, an
+  uncached `notes` and `linux` without a local clone reach the network.
 - Merge references for conflicts, merge shapes and post-merge verification, and
   portable merge rules for agents that cannot load skills.
 - The security workflow discovers every skill under `skills/` and audits each
@@ -56,11 +67,13 @@ First public release.
 
 ### Changed
 
-- The README documents both skills and gives each one its own audit badges.
+- The README documents all four skills and gives each one its own audit badges.
 - Distribution is skills.sh and plain folders: the release workflow, the archive
   and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old
   flat layout and the badges of a removed skill do not linger.
+- The test suite is grouped in one package per skill, with shared repository
+  paths in `tests/support.py`.
 
 ### Security
 
