@@ -193,15 +193,26 @@ class Repository(unittest.TestCase):
             description = fields.get("description", "")
             self.assertGreater(len(description), 100)
             self.assertLessEqual(len(description), 1024)
-            if description.startswith("'") and description.endswith("'"):
+            if description.startswith("'"):
+                self.assertTrue(description.endswith("'"), skill)
                 body = description[1:-1].replace("''", "")
                 self.assertNotIn("'", body, skill)
-            elif description.startswith('"') and description.endswith('"'):
-                pass
+            elif description.startswith('"'):
+                self.assertTrue(description.endswith('"'), skill)
+                body = description[1:-1]
+                index = 0
+                while index < len(body):
+                    if body[index] == "\\":
+                        index += 2
+                        continue
+                    self.assertNotEqual('"', body[index], skill)
+                    index += 1
             else:
                 # skills.sh parses the frontmatter as YAML; a plain scalar cannot
                 # contain ": " or a skill silently fails to publish.
                 self.assertNotIn(": ", description, skill)
+                self.assertNotIn(":\t", description, skill)
+                self.assertNotIn(" #", description, skill)
 
 
 if __name__ == "__main__":
