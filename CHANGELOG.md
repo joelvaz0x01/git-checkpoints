@@ -59,6 +59,17 @@ First public release.
   repository and rejects symlinked or non-regular paths. The helper never
   creates, clones, fetches or unbundles a bundle. References cover the bundle
   header and prerequisites, offline workflows and untrusted-bundle safety.
+- The `git-patch` skill: export, inspect and apply local patch series with
+  core Git (`git format-patch`, `git am`, `git apply`, raw diffs and
+  `range-diff`). `patch_guard.py` provides `doctor`, `plan`, `verify` and
+  `check`: a read-only plan of the commits a format-patch run would export,
+  with merge, empty-commit, dirty-worktree and shallow warnings; a verifier
+  that distinguishes mailbox patches from raw diffs, reports cover letters,
+  binary files, symlinks and diffstat, checks a whole series in order with
+  `git apply --check`, and detects already-applied patches with the reverse
+  check; and a conflict gate for `git am --continue`. The helper never runs
+  `format-patch`, `am` or `apply` and never reaches the network. References
+  cover patch formats, local workflows, and untrusted-patch safety.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and

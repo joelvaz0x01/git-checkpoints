@@ -5,9 +5,9 @@ recording changes as small commits, integrating branches deliberately,
 rewriting a branch without losing commits, carrying a commit onto another
 branch or undoing a published one, working in linked worktrees, finding the
 first bad commit in a regression range, moving history offline in a verifiable
-bundle, and getting work back when a command removes it. They are
-standard-library Python plus
-core Git; none of them needs a forge account, an API token or the network.
+bundle, exchanging commits as local patch files, and getting work back when a
+command removes it. They are standard-library Python plus core Git; none of
+them needs a forge account, an API token or the network.
 
 ## Skills
 
@@ -20,6 +20,7 @@ core Git; none of them needs a forge account, an API token or the network.
 | [`git-worktree`](skills/git-worktree/SKILL.md) | Creates and removes linked worktrees safely with core Git (parallel branches from one clone, detached probes, orphan and no-checkout adds), plans the add, gates locks, dirty trees, in-progress operations and unreachable detached commits, and previews stale-entry pruning before applying it. |
 | [`git-bisect`](skills/git-bisect/SKILL.md) | Finds the first bad commit in a good..bad regression range with `git bisect` (binary search, `--first-parent`, custom terms, `git bisect run` exit codes, `skip`, `log` and `replay`). Plans the range, gates dirty trees and unexpected checkouts, and verifies the result before `git bisect reset`. |
 | [`git-bundle`](skills/git-bundle/SKILL.md) | Packs refs and their history into one verifiable file for offline transfer or backup (`git bundle create`, `verify`, `list-heads`, `unbundle`, clone and fetch from a file). Plans which refs would be exported, warns about `--all` hidden refs and missing prerequisites, and treats every bundle as untrusted data. |
+| [`git-patch`](skills/git-patch/SKILL.md) | Exchanges commits as local patch files with core Git (`git format-patch`, `git am`, `git apply`, raw diffs and `range-diff`). Plans which commits would be exported, verifies mailbox and raw-diff files in apply order, warns about cover letters, binary files, symlinks and merges, detects already-applied patches, and gates `git am --continue` on conflicts and markers. |
 | [`git-recover`](skills/git-recover/SKILL.md) | Finds work that no branch points at after a reset, amend, rebase, deleted branch or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores single files or staged blobs, and verifies that the rescue matches the source. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
@@ -49,6 +50,9 @@ anything.
   `--orphan` on Git 2.42+, and relative paths on Git 2.48+; the helpers report
   the features an older Git lacks. Git 2.45+ adds `--empty=drop|keep|stop` for
   cherry-pick and revert; older Git uses `--allow-empty`
+- `git-patch` uses `git format-patch`, `git am` and `git apply`; the helper
+  reports when this Git lacks `git am --empty`, where empty patches need
+  `--allow-empty` or `--skip`
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret scans
 
 The helpers never prompt and never modify anything outside the repository and
@@ -223,6 +227,32 @@ current repository, and refuses symlinked or non-regular paths. The helper never
 creates or imports a bundle; use `git bundle create`, `git clone`, `git fetch`
 and `git bundle unbundle` directly.
 
+### git-patch
+
+Ask the agent to export commits as patch files, apply a patch series, check a
+patch before applying it, resolve a `git am` conflict, or check whether a
+patch is already applied; it follows
+[`skills/git-patch/SKILL.md`](skills/git-patch/SKILL.md).
+
+```sh
+python3 skills/git-patch/scripts/patch_guard.py doctor
+python3 skills/git-patch/scripts/patch_guard.py plan HEAD~2
+python3 skills/git-patch/scripts/patch_guard.py plan base..topic
+python3 skills/git-patch/scripts/patch_guard.py plan --root --limit 10
+python3 skills/git-patch/scripts/patch_guard.py verify patches/0001-feat-one.patch
+python3 skills/git-patch/scripts/patch_guard.py verify patches/0001-feat-one.patch patches/0002-feat-two.patch
+python3 skills/git-patch/scripts/patch_guard.py check
+```
+
+`plan` is read-only: it names the commits `git format-patch` would export and
+flags merges, empty commits, a dirty worktree and shallow history. `verify`
+inspects mailbox patches and raw diffs, warns about cover letters, binary
+files and symlinks, checks a whole series in order with `git apply --check`
+and reports when the reverse check says it is already applied. `check` gates
+`git am --continue` while unmerged paths or conflict markers remain. The
+helper never runs `format-patch`, `am` or `apply` and never reaches the
+network.
+
 ### git-recover
 
 Ask the agent what to do after a bad reset, a lost branch or a dropped stash;
@@ -269,6 +299,12 @@ on skills.sh; the workflow keeps the audited skills listed there current.
 [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/agent-trust-hub)
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/socket)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/snyk)
+
+### git-patch
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/snyk)
 
 ### git-recover
 
@@ -354,6 +390,11 @@ skills/git-bundle/                move history offline in one verifiable file
   references/format.md            header, prerequisites, refs and HEAD, hash algorithms
   references/workflows.md         create, clone, fetch, unbundle, incremental, backup rotation
   references/safety.md            untrusted bundles, --all hidden refs, shallow repos, limits
+skills/git-patch/                 exchange commits as local patch files
+  scripts/patch_guard.py          doctor, plan, verify, check
+  references/format.md            mailbox versus raw diff, headers, cover letters, binary and empty patches
+  references/workflows.md         export and apply, raw diffs, am conflicts, range-diff, troubleshooting
+  references/safety.md            untrusted patches, paths, hooks and identity, limits
 skills/git-recover/               find and rescue work that no branch points at
   scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
   references/reflog.md            how reflogs are stored, expire and undo each command
@@ -386,8 +427,8 @@ python3 -m unittest discover -s tests -p "test_*.py"
 
 The tests are grouped by skill (`tests/git_checkpoints/`, `tests/git_merge/`,
 `tests/git_rebase/`, `tests/git_cherry_pick/`, `tests/git_worktree/`,
-`tests/git_bisect/`, `tests/git_bundle/`, `tests/git_recover/`,
-`tests/git_upstream/`), with the
+`tests/git_bisect/`, `tests/git_bundle/`, `tests/git_patch/`,
+`tests/git_recover/`, `tests/git_upstream/`), with the
 repository-wide contracts in `tests/test_repository.py` and
 `tests/test_security_audit.py`. The suite is hermetic: it writes only to
 temporary directories, disables the user's git config, and skips the
