@@ -1,7 +1,8 @@
 # Agent rules for this repository
 
 This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
-`git-cherry-pick`, `git-worktree` and `git-recover` skills and uses the
+`git-cherry-pick`, `git-worktree`, `git-bisect` and `git-recover` skills and
+uses the
 `git-checkpoints` copy on itself. Do not call a globally installed `checkpoint`
 or a bare `git commit`.
 
@@ -37,6 +38,7 @@ The rest of the procedure, including release and secret handling, is in
 `skills/git-checkpoints/references/`. Merge procedure: `skills/git-merge/SKILL.md`.
 Rebase procedure: `skills/git-rebase/SKILL.md`. Cherry-pick and revert
 procedure: `skills/git-cherry-pick/SKILL.md`. Worktree procedure:
-`skills/git-worktree/SKILL.md`. Recovery procedure:
+`skills/git-worktree/SKILL.md`. Bisect procedure:
+`skills/git-bisect/SKILL.md`. Recovery procedure:
 `skills/git-recover/SKILL.md`. Checking upstream Git releases and the version
 gates in these skills: `.agents/skills/git-upstream/SKILL.md`.

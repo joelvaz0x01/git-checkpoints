@@ -38,6 +38,17 @@ First public release.
   dirty trees, in-progress operations and detached reachability; and a dry-run
   prune preview. References cover shared and per-worktree state, creation and
   repair, and safe removal and pruning.
+- The `git-bisect` skill: find the first bad commit in a good..bad range with
+  core Git `git bisect` (binary search, `--first-parent`, custom terms,
+  `git bisect run` exit codes, `skip`, `log` and `replay`). `bisect_guard.py`
+  provides `doctor`, `plan`, `check` and `verify`: a read-only range plan that
+  flags bad/good ancestry mismatches, merge commits, dirty trees and active
+  state; a gate around each candidate that checks `BISECT_EXPECTED_REV`,
+  tracked/unmerged paths and per-worktree state; and a result check before
+  `git bisect reset`. The helper never starts or resets a bisect and never runs
+  a test command. References cover per-worktree `BISECT_*` files and
+  `refs/bisect`, automation exit codes and replay, and dirty-tree, merge,
+  detached-HEAD and untrusted-history safety.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
