@@ -1,9 +1,9 @@
 # Agent rules for this repository
 
 This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
-`git-cherry-pick` and `git-recover` skills and uses the `git-checkpoints` copy
-on itself. Do not call a globally installed `checkpoint` or a bare
-`git commit`.
+`git-cherry-pick`, `git-worktree` and `git-recover` skills and uses the
+`git-checkpoints` copy on itself. Do not call a globally installed `checkpoint`
+or a bare `git commit`.
 
 - `skills/` is the published set. `.agents/skills/<name>` symlinks each published
   skill so an agent working in this checkout loads the same files without
@@ -36,6 +36,7 @@ on itself. Do not call a globally installed `checkpoint` or a bare
 The rest of the procedure, including release and secret handling, is in
 `skills/git-checkpoints/references/`. Merge procedure: `skills/git-merge/SKILL.md`.
 Rebase procedure: `skills/git-rebase/SKILL.md`. Cherry-pick and revert
-procedure: `skills/git-cherry-pick/SKILL.md`. Recovery procedure:
+procedure: `skills/git-cherry-pick/SKILL.md`. Worktree procedure:
+`skills/git-worktree/SKILL.md`. Recovery procedure:
 `skills/git-recover/SKILL.md`. Checking upstream Git releases and the version
 gates in these skills: `.agents/skills/git-upstream/SKILL.md`.

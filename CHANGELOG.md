@@ -30,6 +30,14 @@ First public release.
   conflict marker gate before `--continue`; and patch-id verification of the
   forward or reversed patch. References cover sequencer state, conflicts and
   reverting merges.
+- The `git-worktree` skill: create, inspect, lock, repair and remove linked
+  worktrees with core Git only. `worktree_guard.py` provides `doctor`, `plan`,
+  `verify`, `remove` and `prune`: a read-only plan for `git worktree add` that
+  flags path, branch, detached and orphan risks; registry checks for locks,
+  prunable entries and unreachable detached commits; removal gated on locks,
+  dirty trees, in-progress operations and detached reachability; and a dry-run
+  prune preview. References cover shared and per-worktree state, creation and
+  repair, and safe removal and pruning.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
@@ -75,7 +83,8 @@ First public release.
 
 ### Changed
 
-- The README documents all four skills and gives each one its own audit badges.
+- The README documents all published skills and gives each one its own audit
+  badges.
 - Distribution is skills.sh and plain folders: the release workflow, the archive
   and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old

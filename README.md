@@ -3,9 +3,9 @@
 Agent-neutral skills for Git work that has to be reviewable afterwards:
 recording changes as small commits, integrating branches deliberately,
 rewriting a branch without losing commits, carrying a commit onto another
-branch or undoing a published one, and getting work back when a command
-removes it. They are standard-library Python plus core Git; none of
-them needs a forge account, an API token or the network.
+branch or undoing a published one, working in linked worktrees, and getting
+work back when a command removes it. They are standard-library Python plus
+core Git; none of them needs a forge account, an API token or the network.
 
 ## Skills
 
@@ -15,6 +15,7 @@ them needs a forge account, an API token or the network.
 | [`git-merge`](skills/git-merge/SKILL.md) | Chooses the merge shape, previews conflicts with `git merge-tree`, resolves them path by path, refuses to commit leftover markers, and verifies that the branch is actually integrated. |
 | [`git-rebase`](skills/git-rebase/SKILL.md) | Chooses the rebase shape (`--onto`, `--keep-base`, `--rebase-merges`, `--update-refs`), plans which commits are replayed, gates the conflicts, and proves with `range-diff` and a duplicate check that every commit survived. |
 | [`git-cherry-pick`](skills/git-cherry-pick/SKILL.md) | Carries a commit onto another branch for a backport (`git cherry-pick`, with `-x` provenance and ranges), or undoes a published commit with `git revert` including merge commits (`-m`). Plans the sequence, gates conflicts before `--continue`, and proves with patch-id that the patch (or its inverse) is in `HEAD`. |
+| [`git-worktree`](skills/git-worktree/SKILL.md) | Creates and removes linked worktrees safely with core Git (parallel branches from one clone, detached probes, orphan and no-checkout adds), plans the add, gates locks, dirty trees, in-progress operations and unreachable detached commits, and previews stale-entry pruning before applying it. |
 | [`git-recover`](skills/git-recover/SKILL.md) | Finds work that no branch points at after a reset, amend, rebase, deleted branch or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores single files or staged blobs, and verifies that the rescue matches the source. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
@@ -40,8 +41,9 @@ anything.
 
 - Python 3.8+ (standard library only; no network)
 - Git 2.38+ for the merge conflict preview (`git merge-tree --write-tree`) and
-  for `rebase --update-refs`; both skills work on older Git for everything else
-  and report the features it lacks. Git 2.45+ adds `--empty=drop|keep|stop` for
+  for `rebase --update-refs`. `git-worktree` uses `repair` on Git 2.29+,
+  `--orphan` on Git 2.42+, and relative paths on Git 2.48+; the helpers report
+  the features an older Git lacks. Git 2.45+ adds `--empty=drop|keep|stop` for
   cherry-pick and revert; older Git uses `--allow-empty`
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret scans
 
@@ -148,6 +150,27 @@ empty patches, patches already in `HEAD`, and uncommitted paths the pick would
 touch. `check` gates `--continue` while conflicts or markers remain, and
 `verify` proves each patch is in `HEAD` by patch-id.
 
+### git-worktree
+
+Ask the agent to add a linked worktree, work on a branch in a separate
+directory, remove or prune a worktree, or repair one that was moved; it follows
+[`skills/git-worktree/SKILL.md`](skills/git-worktree/SKILL.md).
+
+```sh
+python3 skills/git-worktree/scripts/worktree_guard.py doctor
+python3 skills/git-worktree/scripts/worktree_guard.py plan <path>
+python3 skills/git-worktree/scripts/worktree_guard.py plan -b <branch> <path> <commit-ish>
+python3 skills/git-worktree/scripts/worktree_guard.py verify
+python3 skills/git-worktree/scripts/worktree_guard.py remove <path>
+python3 skills/git-worktree/scripts/worktree_guard.py prune
+python3 skills/git-worktree/scripts/worktree_guard.py prune --apply
+```
+
+`plan` is read-only: it mirrors `git worktree add` and flags path, branch,
+detached and orphan risks before anything is created. `verify` checks the
+registry and reachability of detached commits; `remove` and `prune` gate locks,
+dirty trees, in-progress operations and stale entries.
+
 ### git-recover
 
 Ask the agent what to do after a bad reset, a lost branch or a dropped stash;
@@ -213,6 +236,12 @@ on skills.sh; the workflow keeps the audited skills listed there current.
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/socket)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/snyk)
 
+### git-worktree
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/snyk)
+
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
 scan engine. Audits are asynchronous, so a new skill can show a grey `pending`
@@ -246,6 +275,11 @@ skills/git-cherry-pick/           carry a commit forward or undo a published one
   scripts/pick_guard.py           doctor, plan, check, verify
   references/conflicts.md         sequencer state, continue/skip/abort/quit, markers, rerere, --empty
   references/reverts.md           reverting merges with -m, reverting a revert, published history
+skills/git-worktree/              work in parallel branches with linked worktrees
+  scripts/worktree_guard.py       doctor, plan, verify, remove, prune
+  references/layout.md            shared vs per-worktree state, locks, relative paths, bare repos, submodules
+  references/creation.md          add forms, detached/orphan, branches checked out elsewhere, move, repair
+  references/removal.md           remove vs prune, locks/dirty/detached gates, --expire, gc.worktreePruneExpire
 skills/git-recover/               find and rescue work that no branch points at
   scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
   references/reflog.md            how reflogs are stored, expire and undo each command
@@ -277,8 +311,8 @@ python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
 The tests are grouped by skill (`tests/git_checkpoints/`, `tests/git_merge/`,
-`tests/git_rebase/`, `tests/git_cherry_pick/`, `tests/git_recover/`,
-`tests/git_upstream/`), with the
+`tests/git_rebase/`, `tests/git_cherry_pick/`, `tests/git_worktree/`,
+`tests/git_recover/`, `tests/git_upstream/`), with the
 repository-wide contracts in `tests/test_repository.py` and
 `tests/test_security_audit.py`. The suite is hermetic: it writes only to
 temporary directories, disables the user's git config, and skips the
