@@ -49,6 +49,16 @@ First public release.
   a test command. References cover per-worktree `BISECT_*` files and
   `refs/bisect`, automation exit codes and replay, and dirty-tree, merge,
   detached-HEAD and untrusted-history safety.
+- The `git-bundle` skill: move history offline in a single verifiable file
+  with core Git (`git bundle create`, `verify`, `list-heads`, `unbundle`,
+  cloning and fetching from a file, and incremental `old..new` updates).
+  `bundle_guard.py` provides `doctor`, `plan` and `verify`: a read-only plan
+  that lists every exported ref, counts commits, objects and prerequisites,
+  and warns about `--all` hidden refs, bare commits and shallow repositories;
+  and a verification step that lists tips, checks prerequisites in the current
+  repository and rejects symlinked or non-regular paths. The helper never
+  creates, clones, fetches or unbundles a bundle. References cover the bundle
+  header and prerequisites, offline workflows and untrusted-bundle safety.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
