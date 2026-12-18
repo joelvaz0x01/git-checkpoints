@@ -22,6 +22,14 @@ First public release.
   state. `doctor` reports the rebase config and the features this Git lacks.
 - `git-checkpoints` cites the kernel's `Documentation/process/handling-regressions.rst`
   for its revert-to-green rule.
+- The `git-cherry-pick` skill: carry a commit forward (`git cherry-pick`,
+  including `-x` backport provenance and ranges) or undo a published commit
+  (`git revert`, including merge commits with `-m`). `pick_guard.py` provides
+  `doctor`, `plan`, `check` and `verify`: a read-only plan that flags merge
+  commits, empty patches, patches already in `HEAD` and local overlap; a
+  conflict marker gate before `--continue`; and patch-id verification of the
+  forward or reversed patch. References cover sequencer state, conflicts and
+  reverting merges.
 - The `git-recover` skill: lost commits, deleted branches, staged blobs and
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
