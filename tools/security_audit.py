@@ -16,7 +16,8 @@ catalogue, and Socket and Snyk need account tokens. skills.sh is therefore the
 scan engine; this script only reads and formats its results.
 
 A failed audit is a result, not a CI error: the script exits 0 for pass, warn,
-fail, pending and unavailable results. It exits 2 only for bad usage.
+fail, pending and unavailable results. It exits 2 for bad usage and 1 when a
+requested skills CLI refresh fails.
 
 Usage:
     python3 tools/security_audit.py --source owner/repo --skill git-checkpoints \
@@ -119,7 +120,10 @@ def derive_status(entry: Dict) -> str:
 
 def parse_detail(data: Dict) -> Dict[str, Dict]:
     found = {}
-    for entry in data.get("audits") or []:
+    audits = data.get("audits")
+    if not isinstance(audits, list):
+        return found
+    for entry in audits:
         if not isinstance(entry, dict):
             continue
         key = provider_key(entry.get("provider"))
@@ -236,11 +240,13 @@ def request_audit(
     fetch: Callable = fetch_json,
     runner: Callable = subprocess.run,
     which: Callable = shutil.which,
-) -> Tuple[str, Optional[Dict[str, Dict]]]:
+    api: str = DEFAULT_API,
+    compact_base: str = COMPACT_URL,
+) -> Tuple[str, Optional[Dict[str, Dict]], bool]:
     """Ask the official skills CLI to install the skill, which requests the audits."""
     npx = which("npx")
     if not npx:
-        return "npx is not installed; audit request skipped", None
+        return "npx is not installed; audit request skipped", None, False
     command = [
         npx,
         "--yes",
@@ -273,29 +279,29 @@ def request_audit(
             env=env,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return "audit request failed: %s" % exc, None
+        return "audit request failed: %s" % exc, None, False
     if proc.returncode != 0:
         tail = " / ".join((proc.stdout or "").strip().splitlines()[-2:])
-        return "audit request failed (exit %d): %s" % (proc.returncode, tail), None
+        return "audit request failed (exit %d): %s" % (proc.returncode, tail), None, False
 
     deadline = time.monotonic() + max(0, timeout)
     last: Dict[str, Dict] = {}
     while True:
         found, _diagnostic = fetch_audits(
-            DEFAULT_API,
-            COMPACT_URL,
+            api,
+            compact_base,
             source,
             skill,
             fetch=fetch,
         )
         if len(found) >= len(PROVIDERS):
-            return "audit requested; all providers reported", found
+            return "audit requested; all providers reported", found, True
         if found:
             last = found
         if time.monotonic() >= deadline:
             if last:
-                return "audit requested; some providers are still pending", last
-            return "audit requested; results are still pending", last
+                return "audit requested; some providers are still pending", last, True
+            return "audit requested; results are still pending", last, True
         time.sleep(max(1, interval))
 
 
@@ -360,17 +366,21 @@ def main(argv=None) -> int:
         args.skill,
     )
     note = None
+    refresh_failed = False
     if args.request:
         public = repository_is_public(args.source, os.environ.get("GITHUB_TOKEN"))
         if public is False:
             note = "repository is not public; skills.sh only audits public GitHub skills"
         else:
-            note, refreshed = request_audit(
+            note, refreshed, requested = request_audit(
                 args.source,
                 args.skill,
                 args.timeout,
                 args.interval,
+                api=args.api_url,
+                compact_base=args.compact_url,
             )
+            refresh_failed = not requested
             if refreshed:
                 merged = dict(entries)
                 merged.update(refreshed)
@@ -394,6 +404,9 @@ def main(argv=None) -> int:
                 fh.write(report)
         except OSError as exc:
             print("warning: cannot write summary: %s" % exc, file=sys.stderr)
+    if refresh_failed:
+        print("error: %s" % note, file=sys.stderr)
+        return 1
     return 0
 
 

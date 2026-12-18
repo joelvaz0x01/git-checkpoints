@@ -77,7 +77,15 @@ class AuditParsing(unittest.TestCase):
     def test_reports_are_not_written(self):
         self.assertFalse(hasattr(sa, "write_reports"))
         self.assertFalse(hasattr(sa, "audit_markdown"))
-        self.assertNotIn("--reports", sa.main.__doc__ or "")
+        self.assertNotIn("--reports", sa.__doc__ or "")
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                sa.main(["--source", "owner/repo", "--reports", "unused"])
+        self.assertEqual(2, raised.exception.code)
+
+    def test_detail_tolerates_a_malformed_audits_field(self):
+        self.assertEqual({}, sa.parse_detail({"audits": "not a list"}))
+        self.assertEqual({}, sa.parse_detail({"audits": {"provider": "Snyk"}}))
 
     def test_fetch_merges_detail_and_compact(self):
         calls = []
@@ -133,10 +141,11 @@ class AuditParsing(unittest.TestCase):
             seen.update(kwargs)
             return Result()
 
-        note, found = sa.request_audit(
+        note, found, requested = sa.request_audit(
             "owner/repo", "demo", 0, 1,
             fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
         )
+        self.assertTrue(requested)
         self.assertIn("all providers reported", note)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
         self.assertEqual(1, len(calls))
@@ -147,10 +156,34 @@ class AuditParsing(unittest.TestCase):
         self.assertIn("--metadata", command)
         self.assertEqual("true", seen["env"]["npm_config_ignore_scripts"])
 
-    def test_missing_npx_is_not_an_error(self):
-        note, found = sa.request_audit("owner/repo", "demo", 0, 1, which=lambda name: None)
+    def test_request_audit_polls_the_configured_endpoints(self):
+        seen = []
+
+        def fake_fetch(url, timeout=15, headers=None):
+            seen.append(url)
+            return (200, DETAIL) if url.startswith("https://api.test/") else (200, COMPACT)
+
+        class Result:
+            returncode = 0
+            stdout = "installed"
+
+        note, found, requested = sa.request_audit(
+            "owner/repo", "demo", 0, 1,
+            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
+            api="https://api.test", compact_base="https://compact.test/audit",
+        )
+        self.assertTrue(requested)
+        self.assertIn("all providers reported", note)
+        self.assertEqual({"gen", "socket", "snyk"}, set(found))
+        self.assertEqual(2, len(seen))
+        self.assertTrue(seen[0].startswith("https://api.test/"), seen)
+        self.assertTrue(seen[1].startswith("https://compact.test/audit?"), seen)
+
+    def test_missing_npx_is_reported_as_a_failed_request(self):
+        note, found, requested = sa.request_audit("owner/repo", "demo", 0, 1, which=lambda name: None)
         self.assertIn("npx is not installed", note)
         self.assertIsNone(found)
+        self.assertFalse(requested)
 
 
 class AuditMain(unittest.TestCase):
@@ -191,11 +224,24 @@ class AuditMain(unittest.TestCase):
         with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
                 mock.patch.object(sa, "repository_is_public", return_value=True), \
                 mock.patch.object(sa, "request_audit", return_value=("audit requested; all providers reported",
-                                                                     sa.parse_detail(DETAIL))) as request:
-            code, output = self.main("--source", "owner/repo", "--request")
+                                                                     sa.parse_detail(DETAIL), True)) as request:
+            code, output = self.main("--source", "owner/repo", "--request",
+                                     "--api-url", "https://api.test",
+                                     "--compact-url", "https://compact.test/audit")
         self.assertEqual(0, code)
         request.assert_called_once()
+        self.assertEqual("https://api.test", request.call_args.kwargs["api"])
+        self.assertEqual("https://compact.test/audit", request.call_args.kwargs["compact_base"])
         self.assertIn("Audit request: audit requested; all providers reported.", output)
+
+    def test_failed_refresh_fails_the_run(self):
+        with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
+                mock.patch.object(sa, "repository_is_public", return_value=True), \
+                mock.patch.object(sa, "request_audit",
+                                  return_value=("audit request failed: npx missing", None, False)):
+            code, output = self.main("--source", "owner/repo", "--request")
+        self.assertEqual(1, code)
+        self.assertIn("error: audit request failed: npx missing", output)
 
     def test_badges_are_idempotent(self):
         changed = sa.write_badges(self.badges, sa.parse_detail(DETAIL))

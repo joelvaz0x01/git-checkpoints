@@ -80,6 +80,9 @@ First public release.
 
 ### Fixed
 
+- The security audit refresh polls the configured API endpoints and fails the
+  run when the skills CLI request fails, instead of publishing stale badges
+  behind a green workflow.
 - The skill frontmatter descriptions are quoted as valid YAML, so skills.sh
   publishes `git-rebase` and `git-recover` instead of rejecting them.
 
