@@ -44,6 +44,15 @@ def toplevel(cwd: Optional[str] = None) -> str:
     return os.path.normpath(out.strip())
 
 
+def draft_path(root: str) -> str:
+    """The absolute path of the commit-message draft for the worktree rooted at `root`."""
+    rc, out, _ = git(["rev-parse", "--git-path", "CHECKPOINT_MSG"], root)  # relative to `root` because of cwd=root
+    if rc != 0 or not out.strip():
+        raise CheckpointError("cannot locate the git directory")
+    path = out.strip()
+    return os.path.normpath(path if os.path.isabs(path) else os.path.join(root, path))
+
+
 def read_text(path: str) -> Optional[str]:
     try:
         with open(path, "rb") as fh:

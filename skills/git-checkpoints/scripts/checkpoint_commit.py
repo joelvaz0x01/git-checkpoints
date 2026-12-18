@@ -19,7 +19,7 @@ import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import commit_lint
-from checkpoint_common import CheckpointError, git, toplevel
+from checkpoint_common import CheckpointError, draft_path, git, toplevel
 from checkpoint_secrets import _render_secrets, run_secrets
 
 
@@ -301,6 +301,11 @@ def _review_staged(root: str, conf: dict) -> None:
                  "%d changed lines" % (added + deleted) if over_lines else ""))
 
 
+def _same_path(left: str, right: str) -> bool:
+    return os.path.normcase(os.path.realpath(os.path.abspath(left))) == os.path.normcase(
+        os.path.realpath(os.path.abspath(right)))
+
+
 def add_parser(sub) -> None:
     c = sub.add_parser("commit", help="lint the message, then git commit -F it",
                        description="Checks, in order: staged changes exist, message lint (--strict --check-fixes, "
@@ -309,7 +314,8 @@ def add_parser(sub) -> None:
                                    "go after `--`, e.g. `-- -S`. Refuses --no-verify, -s/--signoff, --trailer and "
                                    "amending a tagged commit.")
     g = c.add_mutually_exclusive_group(required=True)
-    g.add_argument("-F", "--file", help="message file ('-' reads stdin)")
+    g.add_argument("-F", "--file", help="message file, preferably the draft-path ('-' reads stdin); "
+                                        "warns when it is not the draft path")
     g.add_argument("-m", "--message", help="message text")
     c.add_argument("--if-changes", action="store_true",
                    help="exit 0 without committing when nothing is staged (for automatic checkpoints)")
@@ -346,6 +352,11 @@ def cmd_commit(a: argparse.Namespace, extra: List[str]) -> int:
         return 1
 
     print("== staged change ==")
+    expected_draft = draft_path(root)
+    if msg_file and msg_file != "-" and not _same_path(msg_file, expected_draft):
+        print("warning: message file %s is not the draft path from `checkpoint.py draft-path` (%s). "
+              "Write agent drafts there; this file was read and is left in place."
+              % (msg_file, expected_draft))
     try:
         conf = _repo_config(root)
     except CheckpointError:
@@ -426,14 +437,12 @@ def cmd_commit(a: argparse.Namespace, extra: List[str]) -> int:
               "(a hook may have rewritten it). Do not push it; fix the message before continuing.")
         return 1
 
-    if msg_file and msg_file != "-":  # tidy the draft only after the checkpoint is fully verified
-        rc, gitdir, _ = git(["rev-parse", "--absolute-git-dir"])
-        if rc == 0 and os.path.normcase(os.path.abspath(msg_file)).startswith(
-                os.path.normcase(os.path.normpath(gitdir.strip())) + os.sep):
-            try:
-                os.remove(msg_file)
-            except OSError:
-                pass
+    if msg_file and msg_file != "-" and _same_path(msg_file, expected_draft):
+        # Remove only the skill's own draft, and only after the checkpoint is fully verified.
+        try:
+            os.remove(msg_file)
+        except OSError:
+            pass
 
     sys.stdout.flush()
     subprocess.run(["git", "show", "--stat", "--oneline", "HEAD"])

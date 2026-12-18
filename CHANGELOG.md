@@ -118,6 +118,9 @@ First public release.
 
 ### Fixed
 
+- `checkpoint.py commit -F` warns when the message file is not the absolute draft
+  path printed by `draft-path`, and only removes that exact draft file after a
+  successful commit; any other message file is read and left in place.
 - The security audit refresh polls the configured API endpoints and fails the
   run when the skills CLI request fails, instead of publishing stale badges
   behind a green workflow.

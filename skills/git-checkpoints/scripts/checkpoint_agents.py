@@ -14,19 +14,14 @@ import shutil
 import sys
 
 import commit_lint
-from checkpoint_common import DOC_FILES, CheckpointError, Report, finish, git, read_text, toplevel
+from checkpoint_common import DOC_FILES, CheckpointError, Report, draft_path, finish, git, read_text, toplevel
 from checkpoint_secrets import find_gitleaks, gitleaks_style, gitleaks_version
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def cmd_draft_path(a: argparse.Namespace) -> int:
-    root = toplevel()
-    rc, out, _ = git(["rev-parse", "--git-path", "CHECKPOINT_MSG"], root)  # relative to `root` because of cwd=root
-    if rc != 0 or not out.strip():
-        raise CheckpointError("cannot locate the git directory")
-    path = out.strip()
-    print(os.path.normpath(path if os.path.isabs(path) else os.path.join(root, path)))
+    print(draft_path(toplevel()))
     return 0
 
 

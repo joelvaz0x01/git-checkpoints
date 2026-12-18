@@ -31,6 +31,27 @@ class Commit(Repo):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, path)))
         self.assertIn("a.txt", r.stdout)
 
+    def test_message_file_outside_draft_path_warns_and_is_preserved(self):
+        self.staged()
+        path = os.path.join(self.tmp, "draft-outside.txt")
+        self.write("draft-outside.txt", "docs: add the first file\n\nWhy: outside draft path.\n")
+        r = cp(self.tmp, "commit", "-F", path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("not the draft path", r.stdout)
+        self.assertIn("checkpoint.py draft-path", r.stdout)
+        self.assertIn("left in place", r.stdout)
+        self.assertTrue(os.path.isfile(path))
+
+    def test_message_file_inside_git_but_not_the_draft_path_is_preserved(self):
+        self.staged()
+        path = os.path.join(self.tmp, ".git", "USER_MESSAGE")
+        with open(path, "w") as fh:
+            fh.write("docs: add the first file\n\nWhy: user file inside git dir.\n")
+        r = cp(self.tmp, "commit", "-F", path)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("not the draft path", r.stdout)
+        self.assertTrue(os.path.isfile(path))
+
     def test_bad_message_commits_nothing(self):
         self.staged()
         r = cp(self.tmp, "commit", "-m", "Added a file.")

@@ -79,7 +79,8 @@ inline `-m` with quotes and non-ASCII text, `$LASTEXITCODE` (0 ok, 1 refused, 2 
   cmdlet. It is absolute on purpose: .NET APIs such as `[IO.File]::WriteAllText` resolve
   relative paths against the *process* directory, not PowerShell's current location
   (`Set-Location` does not change it), so the relative path that `git rev-parse --git-path`
-  prints can land in the wrong directory, or in another repository's `.git`.
+  prints can land in the wrong directory, or in another repository's `.git`. `commit -F`
+  warns if the file is not that draft path and leaves the other file in place.
 - **Check `$LASTEXITCODE`.** `checkpoint.py commit` exits 1 when a check refuses the commit
   (lint, hygiene, secrets, hook). With `$PSNativeCommandUseErrorActionPreference = $true`
   (PowerShell 7.4+) that becomes a terminating error: catch it or switch the preference off.

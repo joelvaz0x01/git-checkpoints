@@ -97,6 +97,9 @@ python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
 ```
 
+Write the commit message to the path printed by `draft-path`; `commit -F` warns
+when it is another file and leaves that file in place.
+
 ### git-merge
 
 Ask the agent to merge a branch, land a topic branch, bring `main` into the

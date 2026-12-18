@@ -152,9 +152,9 @@ a series that is still local.
    Adds fixture with nested quotes; full suite green.
    ```
 3. Save it as a draft with your file-writing tool. Get the path from
-   `python3 <skill>/scripts/checkpoint.py draft-path`: it is **absolute** (many file
-   tools and .NET/PowerShell APIs resolve relative paths against the wrong directory),
-   per worktree, and inside the git dir, so it never shows up in `git status`.
+   `python3 <skill>/scripts/checkpoint.py draft-path`: **absolute**, per worktree and
+   inside the git dir (many file tools resolve relative paths wrongly), so it never
+   shows in `git status`. Write there; `commit -F` warns on any other file and keeps it.
 4. Commit through the helper:
    ```sh
    python3 <skill>/scripts/checkpoint.py commit -F <draft path>
@@ -270,9 +270,9 @@ before a risky change) and nobody is watching:
 1. Checkpoint only at **meaningful, verified points** — never on a timer or after every
    edit, and never a broken state. The gates (§2) are run by you, not by the helper.
 2. Stage the files that belong to this change **by path**; one logical change per commit.
-3. Write the message from what you actually did and ran, then
-   `checkpoint.py commit -F <draft> --if-changes` — "nothing to checkpoint" is then a
-   harmless exit `0`.
+3. Get the draft path from `checkpoint.py draft-path`, write the message there from
+   what you actually did and ran, then `checkpoint.py commit -F <draft> --if-changes`
+   ("nothing to checkpoint" is then a harmless exit `0`).
 4. Treat exit `1` as **stop and fix**, never retry around it: a hygiene or secrets
    refusal means the change is not safe to record; unstage or remove the offending
    files and tell the user about secrets. Do not use `--no-verify`, `-a`, or plain

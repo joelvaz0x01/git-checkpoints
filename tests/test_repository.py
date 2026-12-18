@@ -134,6 +134,7 @@ class Repository(unittest.TestCase):
     def test_repository_rules_use_the_local_skill(self):
         text = self.read("AGENTS.md")
         self.assertIn("skills/git-checkpoints/scripts/checkpoint.py", text)
+        self.assertIn("draft-path", text)
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
 

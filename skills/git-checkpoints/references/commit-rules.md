@@ -152,6 +152,8 @@ Exit status: `0` pass, `1` lint failure, `2` usage, input or config error.
 
 For the agent flow prefer `python3 scripts/checkpoint.py commit -F <draft>`, which
 lints and commits in one call and refuses unsafe git options (see `SKILL.md` §3).
+Write the draft to the absolute path from `python3 scripts/checkpoint.py draft-path`;
+`commit` warns if `-F` points elsewhere and does not remove that other file.
 
 Optional enforcement for everyone who commits in a repository:
 

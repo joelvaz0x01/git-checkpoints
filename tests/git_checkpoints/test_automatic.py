@@ -158,6 +158,7 @@ class AutomaticCheckpoints(Repo):
             fh.write(OK_MSG)
         r = cp(sub, "commit", "-F", path)                                # absolute path works from anywhere
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("not the draft path", r.stdout)
         self.assertFalse(os.path.exists(path))
 
     def test_draft_path_differs_per_linked_worktree(self):

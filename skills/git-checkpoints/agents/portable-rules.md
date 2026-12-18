@@ -12,7 +12,8 @@ prompt and print plain text. `CP` below is `python3 "{{SKILL}}/scripts/checkpoin
 - `CP gates` — lists how this project is verified (CI first). Run those checks before committing.
 - `CP commit -F <draft>` — checks the message, refuses dependency dirs, `.env`/key files
   and big files, scans the staged changes with gitleaks when installed, then commits.
-  Write the draft to the absolute path printed by `CP draft-path`. Exit 1 means nothing
+  Write the draft to the absolute path printed by `CP draft-path`; `commit` warns if
+  `-F` points at any other file and leaves that file in place. Exit 1 means nothing
   was committed; add `--if-changes` to make "nothing staged" a harmless exit 0.
 - `CP secrets [--since-last-tag]` — gitleaks scan (skipped when not installed).
 - `CP release-check X.Y.Z --stage pre|bump|final` — release verification.

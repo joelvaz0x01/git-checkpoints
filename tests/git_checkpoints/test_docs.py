@@ -174,6 +174,15 @@ class Files(unittest.TestCase):
     def test_skill_md_stays_lean(self):
         self.assertLess(len(read(os.path.join(SKILL, "SKILL.md")).splitlines()), 300)
 
+    def test_skill_mandates_the_draft_path_and_warns_otherwise(self):
+        skill = read(os.path.join(SKILL, "SKILL.md"))
+        for phrase in ("checkpoint.py draft-path", "commit -F", "warns on any other file",
+                       "keeps it"):
+            self.assertIn(phrase, skill)
+        rules = read(os.path.join(SKILL, "agents", "portable-rules.md"))
+        self.assertIn("draft-path", rules)
+        self.assertIn("warns", rules)
+
     def test_no_stale_names(self):
         for path in DOC_FILES:
             text = read(path)
