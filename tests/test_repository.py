@@ -137,6 +137,10 @@ class Repository(unittest.TestCase):
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
 
+    def test_graphify_output_is_ignored(self):
+        self.assertIn("graphify-out/", self.read(".gitignore"))
+        self.assertNotIn("graphify-out", self.read(".gitattributes"))
+
     def test_every_code_file_starts_with_the_shebang_and_licence_header(self):
         licence = ["# Copyright 2026 Joel Vaz", "# SPDX-License-Identifier: MIT", ""]
         checked = 0
