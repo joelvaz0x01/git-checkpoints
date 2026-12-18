@@ -1,6 +1,6 @@
 ---
 name: git-recover
-description: Recover Git work that a reset, amend, rebase, branch delete or dropped stash removed - lost commits, deleted branches, staged files, deleted files. Use whenever someone says they lost commits, undid too much, deleted a branch, dropped a stash, or asks "can I get it back" in a Git repository. Core Git only: read reflog and fsck evidence first, then rescue to a branch and verify, never move HEAD.
+description: 'Recover Git work that a reset, amend, rebase, branch delete or dropped stash removed - lost commits, deleted branches, staged files, deleted files. Use whenever someone says they lost commits, undid too much, deleted a branch, dropped a stash, or asks "can I get it back" in a Git repository. Core Git only: read reflog and fsck evidence first, then rescue to a branch and verify, never move HEAD.'
 ---
 
 # Recover lost work

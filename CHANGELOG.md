@@ -78,6 +78,11 @@ First public release.
 - The test suite is grouped in one package per skill, with shared repository
   paths in `tests/support.py`.
 
+### Fixed
+
+- The skill frontmatter descriptions are quoted as valid YAML, so skills.sh
+  publishes `git-rebase` and `git-recover` instead of rejecting them.
+
 ### Security
 
 - A pre-commit hook that changes the staged tree is detected after the commit;

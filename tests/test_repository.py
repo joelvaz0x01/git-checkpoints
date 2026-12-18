@@ -175,6 +175,30 @@ class Repository(unittest.TestCase):
             text = self.read(os.path.join("skills", skill, "SKILL.md"))
             self.assertRegex(text, r"^---\nname: %s\n" % re.escape(skill))
 
+    def test_skill_frontmatter_is_valid_yaml(self):
+        for skill in list_skills.find_skills(ROOT):
+            text = self.read(os.path.join("skills", skill, "SKILL.md"))
+            match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+            self.assertIsNotNone(match, skill)
+            fields = {}
+            for line in match.group(1).splitlines():
+                key, sep, value = line.partition(":")
+                self.assertTrue(sep, "%s frontmatter line has no colon: %r" % (skill, line))
+                fields[key] = value.strip()
+            self.assertEqual(skill, fields.get("name"))
+            description = fields.get("description", "")
+            self.assertGreater(len(description), 100)
+            self.assertLessEqual(len(description), 1024)
+            if description.startswith("'") and description.endswith("'"):
+                body = description[1:-1].replace("''", "")
+                self.assertNotIn("'", body, skill)
+            elif description.startswith('"') and description.endswith('"'):
+                pass
+            else:
+                # skills.sh parses the frontmatter as YAML; a plain scalar cannot
+                # contain ": " or a skill silently fails to publish.
+                self.assertNotIn(": ", description, skill)
+
 
 if __name__ == "__main__":
     unittest.main()

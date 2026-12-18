@@ -1,6 +1,6 @@
 ---
 name: git-rebase
-description: Rebase a branch deliberately - reparent it onto a new base, reorder, squash or drop its commits, replay merges, and prove afterwards that every commit survived. Use whenever someone asks to rebase, update a branch onto main, clean up a commit series, squash fixups, resolve rebase conflicts, or asks whether rebasing is safe. Core Git only: decide the shape, plan the replay, gate the conflicts, verify with range-diff.
+description: 'Rebase a branch deliberately - reparent it onto a new base, reorder, squash or drop its commits, replay merges, and prove afterwards that every commit survived. Use whenever someone asks to rebase, update a branch onto main, clean up a commit series, squash fixups, resolve rebase conflicts, or asks whether rebasing is safe. Core Git only: decide the shape, plan the replay, gate the conflicts, verify with range-diff.'
 ---
 
 # Rebase without guessing
