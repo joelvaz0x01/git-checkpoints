@@ -43,13 +43,6 @@ COMPACT = {
 
 
 class AuditParsing(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp()
-        self.reports = os.path.join(self.tmp, "audits")
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
     def test_detail_maps_the_three_providers(self):
         found = sa.parse_detail(DETAIL)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
@@ -81,21 +74,10 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("pass", sa.badge("socket", {"status": "pass", "alerts": 0})["message"])
         self.assertEqual("warn", sa.badge("socket", {"status": "warn", "alerts": 2})["message"])
 
-    def test_pending_report_says_so(self):
-        text = sa.audit_markdown("owner/repo", "demo", "socket", None)
-        self.assertIn("# Socket", text)
-        self.assertIn("- Result: **pending**", text)
-
-    def test_reports_describe_each_provider(self):
-        paths = sa.write_reports(self.reports, "owner/repo", "demo", sa.parse_detail(DETAIL))
-        self.assertEqual(["gen.md", "socket.md", "snyk.md"],
-                         [os.path.basename(path) for path in paths])
-        with open(paths[2], encoding="utf-8") as fh:
-            text = fh.read()
-        self.assertIn("# Snyk", text)
-        self.assertIn("- Result: **warn**", text)
-        self.assertIn("- Risk level: MEDIUM", text)
-        self.assertIn("Risk: MEDIUM", text)
+    def test_reports_are_not_written(self):
+        self.assertFalse(hasattr(sa, "write_reports"))
+        self.assertFalse(hasattr(sa, "audit_markdown"))
+        self.assertNotIn("--reports", sa.main.__doc__ or "")
 
     def test_fetch_merges_detail_and_compact(self):
         calls = []
@@ -175,7 +157,6 @@ class AuditMain(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.badges = os.path.join(self.tmp, "badges")
-        self.reports = os.path.join(self.tmp, "audits")
         self.summary = os.path.join(self.tmp, "summary.md")
 
     def tearDown(self):
@@ -184,7 +165,7 @@ class AuditMain(unittest.TestCase):
     def main(self, *args):
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
-            code = sa.main(list(args) + ["--badges", self.badges, "--reports", self.reports,
+            code = sa.main(list(args) + ["--badges", self.badges,
                                          "--summary", self.summary])
         return code, stream.getvalue()
 
@@ -202,10 +183,19 @@ class AuditMain(unittest.TestCase):
             badge = json.load(fh)
         self.assertEqual("fail", badge["message"])
         self.assertEqual("red", badge["color"])
-        with open(os.path.join(self.reports, "snyk.md"), encoding="utf-8") as fh:
-            self.assertIn("- Result: **fail**", fh.read())
+        self.assertFalse(os.path.exists(os.path.join(self.badges, "snyk.md")))
         with open(self.summary, encoding="utf-8") as fh:
             self.assertIn("**fail**", fh.read())
+
+    def test_request_refreshes_even_when_results_exist(self):
+        with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
+                mock.patch.object(sa, "repository_is_public", return_value=True), \
+                mock.patch.object(sa, "request_audit", return_value=("audit requested; all providers reported",
+                                                                     sa.parse_detail(DETAIL))) as request:
+            code, output = self.main("--source", "owner/repo", "--request")
+        self.assertEqual(0, code)
+        request.assert_called_once()
+        self.assertIn("Audit request: audit requested; all providers reported.", output)
 
     def test_badges_are_idempotent(self):
         changed = sa.write_badges(self.badges, sa.parse_detail(DETAIL))

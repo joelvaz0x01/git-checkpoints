@@ -7,9 +7,9 @@
 
 skills.sh runs Gen Agent Trust Hub, Socket and Snyk against public GitHub
 skills. This script reads those published results and writes, for each
-provider, a shields.io endpoint badge plus a Markdown report that the badge
-links to. It can also ask the official skills CLI to request an audit and wait
-for the result.
+provider, a shields.io endpoint badge whose link points at the provider's
+skills.sh audit page. It can also run the official skills CLI to install the
+skill, which keeps the skills.sh snapshot and audit up to date.
 
 The providers cannot be run locally: Gen Agent Trust Hub only scans its own
 catalogue, and Socket and Snyk need account tokens. skills.sh is therefore the
@@ -20,8 +20,7 @@ fail, pending and unavailable results. It exits 2 only for bad usage.
 
 Usage:
     python3 tools/security_audit.py --source owner/repo --skill git-checkpoints \
-        --request --badges security/badges --reports security/audits \
-        --summary "$GITHUB_STEP_SUMMARY"
+        --request --badges security/badges --summary "$GITHUB_STEP_SUMMARY"
 """
 from __future__ import annotations
 
@@ -217,55 +216,6 @@ def write_badges(directory: str, entries: Dict[str, Dict]) -> List[str]:
     return changed
 
 
-def audit_markdown(source: str, skill: str, key: str, entry: Optional[Dict]) -> str:
-    """One provider's report, linked from its badge."""
-    names = {item[0]: (item[1], item[2]) for item in PROVIDERS}
-    full = names[key][1]
-    lines = [
-        "# %s" % full,
-        "",
-        "- Skill: `%s`" % skill,
-        "- Source: `%s`" % source,
-    ]
-    if not entry:
-        lines += [
-            "- Result: **pending**",
-            "",
-            "skills.sh has not published a result for this provider yet, so the badge",
-            "stays grey until the audit finishes.",
-            "",
-        ]
-        return "\n".join(lines) + "\n"
-    lines.append("- Result: **%s**" % derive_status(entry))
-    if entry.get("auditedAt"):
-        lines.append("- Checked: %s" % entry["auditedAt"])
-    risk = entry.get("riskLevel") or entry.get("risk")
-    if risk:
-        lines.append("- Risk level: %s" % risk)
-    summary = str(entry.get("summary") or "").strip()
-    if summary:
-        lines += ["", summary]
-    lines += [
-        "",
-        "Generated from the skills.sh audit feed by `tools/security_audit.py`.",
-        "Re-run the Security audits workflow to refresh this report.",
-        "",
-    ]
-    return "\n".join(lines) + "\n"
-
-
-def write_reports(directory: str, source: str, skill: str, entries: Dict[str, Dict]) -> List[str]:
-    """Write one Markdown report per provider and return their paths."""
-    os.makedirs(directory, exist_ok=True)
-    written = []
-    for key, _short, _full, _slug in PROVIDERS:
-        path = os.path.join(directory, key + ".md")
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(audit_markdown(source, skill, key, entries.get(key)))
-        written.append(path)
-    return written
-
-
 def repository_is_public(source: str, token: Optional[str], fetch: Callable = fetch_json) -> Optional[bool]:
     headers = {}
     if token:
@@ -374,8 +324,8 @@ def summary_markdown(
         lines.append("| %s | **%s** | %s | %s |" % (full, status, checked, detail))
     lines += [
         "",
-        "A failed audit is a result, not a CI error. Each badge links to a per-provider",
-        "Markdown report on the badges branch.",
+        "A failed audit is a result, not a CI error. Each badge links to its provider's",
+        "security page on skills.sh.",
     ]
     if diagnostic and diagnostic not in ("detail", "compact"):
         lines += ["", "Audit feed: `%s`." % diagnostic]
@@ -390,13 +340,11 @@ def main(argv=None) -> int:
                         help="GitHub repository as owner/repo (default: GITHUB_REPOSITORY)")
     parser.add_argument("--skill", default="git-checkpoints", help="skill slug (default: %(default)s)")
     parser.add_argument("--badges", default="security/badges", help="badge output directory")
-    parser.add_argument("--reports", default="security/audits",
-                        help="per-provider Markdown report directory")
     parser.add_argument("--summary", help="append a Markdown report to this file (GitHub step summary)")
     parser.add_argument("--api-url", default=DEFAULT_API, help="skills.sh API base URL")
     parser.add_argument("--compact-url", default=COMPACT_URL, help="compact audit feed URL")
     parser.add_argument("--request", action="store_true",
-                        help="ask the skills CLI to request an audit when a provider has no result yet")
+                        help="run the skills CLI to refresh the skill and request fresh audits")
     parser.add_argument("--timeout", type=int, default=300, help="seconds to wait for a requested audit")
     parser.add_argument("--interval", type=int, default=15, help="seconds between audit polls")
     args = parser.parse_args(argv)
@@ -412,7 +360,7 @@ def main(argv=None) -> int:
         args.skill,
     )
     note = None
-    if args.request and len(entries) < len(PROVIDERS):
+    if args.request:
         public = repository_is_public(args.source, os.environ.get("GITHUB_TOKEN"))
         if public is False:
             note = "repository is not public; skills.sh only audits public GitHub skills"
@@ -429,7 +377,6 @@ def main(argv=None) -> int:
                 entries = merged
 
     changed = write_badges(args.badges, entries)
-    reports = write_reports(args.reports, args.source, args.skill, entries)
     for key, _short, full, _slug in PROVIDERS:
         entry = entries.get(key) or {}
         status = derive_status(entry) if entry else "pending"
@@ -438,7 +385,6 @@ def main(argv=None) -> int:
         print("updated: " + ", ".join(os.path.basename(path) for path in changed))
     else:
         print("badges unchanged")
-    print("reports: " + ", ".join(os.path.basename(path) for path in reports))
 
     report = summary_markdown(args.source, args.skill, entries, note, diagnostic)
     print(report)

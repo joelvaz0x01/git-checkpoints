@@ -3,10 +3,6 @@ name: Security audits
 "on":
   push:
     branches: [master]
-    paths:
-      - "skills/**"
-      - "tools/security_audit.py"
-      - ".github/workflows/security.yml"
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
@@ -68,7 +64,6 @@ jobs:
           --timeout 900
           --interval 20
           --badges "$RUNNER_TEMP/security/badges/${{ matrix.skill }}"
-          --reports "$RUNNER_TEMP/security/audits/${{ matrix.skill }}"
           --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
@@ -104,17 +99,18 @@ jobs:
             git checkout --orphan badges
             git rm -rf --ignore-unmatch . >/dev/null
           fi
-          mkdir -p security/badges security/audits
+          # This branch is generated: anything this run did not produce is
+          # stale (a removed skill, the old flat layout, or the old Markdown
+          # audit reports that skills.sh pages replace).
+          git rm -r -q --ignore-unmatch -- security/audits
+          mkdir -p security/badges
           cp -R "$RUNNER_TEMP/security/badges/." security/badges/
-          cp -R "$RUNNER_TEMP/security/audits/." security/audits/
-          # This branch is generated: anything the audit did not produce this
-          # run is stale (a removed skill, or the old flat layout).
-          git ls-files security/badges security/audits | while IFS= read -r path; do
+          git ls-files security/badges | while IFS= read -r path; do
             if [ ! -e "$RUNNER_TEMP/security/${path#security/}" ]; then
               git rm -q -- "$path"
             fi
           done
-          git add security/badges security/audits
+          git add -A security/badges
           if git diff --cached --quiet; then
             echo "badges unchanged"
             exit 0

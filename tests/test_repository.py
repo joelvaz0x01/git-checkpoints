@@ -101,11 +101,13 @@ class Repository(unittest.TestCase):
         text = self.read(os.path.join(".github", "workflows", "security.yml"))
         self.assertIn("tools/security_audit.py", text)
         self.assertIn("--request", text)
-        self.assertIn("--reports", text)
+        self.assertNotIn("--reports", text)
         self.assertIn("security/badges", text)
-        self.assertIn("security/audits", text)
         self.assertIn("contents: write", text)
         self.assertIn("branches: [master]", text)
+        # every push to master refreshes the published skills, not only skill edits
+        self.assertIn('push:\n    branches: [master]\n  schedule:', text)
+        self.assertNotIn("paths:", text)
         # one audit per skill folder, discovered rather than hard-coded
         self.assertIn("tools/list_skills.py", text)
         self.assertIn("matrix:", text)
@@ -117,8 +119,9 @@ class Repository(unittest.TestCase):
     def test_security_workflow_prunes_stale_badges(self):
         text = self.read(os.path.join(".github", "workflows", "security.yml"))
         # The badges branch is generated, so a file this run did not produce is
-        # deleted instead of lingering under the old flat layout.
-        self.assertIn("git ls-files security/badges security/audits", text)
+        # deleted instead of lingering under the old layout or as old reports.
+        self.assertIn("git rm -r -q --ignore-unmatch -- security/audits", text)
+        self.assertIn("git ls-files security/badges", text)
         self.assertIn('git rm -q -- "$path"', text)
 
     def test_no_release_archive_is_built(self):
@@ -161,9 +164,11 @@ class Repository(unittest.TestCase):
         for skill in skills:
             self.assertIn("skills/%s/SKILL.md" % skill, readme, "the README never links %s" % skill)
             self.assertIn("### %s" % skill, readme)
-            for name in ("gen", "socket", "snyk"):
+            for name, page in (("gen", "agent-trust-hub"), ("socket", "socket"), ("snyk", "snyk")):
                 self.assertIn("badges/security/badges/%s/%s.json" % (skill, name), readme)
-                self.assertIn("blob/badges/security/audits/%s/%s.md" % (skill, name), readme)
+                self.assertIn("https://www.skills.sh/joelvaz0x01/git-checkpoints/%s/security/%s"
+                              % (skill, page), readme)
+            self.assertNotIn("blob/badges/security/audits/%s/" % skill, readme)
 
     def test_every_skill_folder_has_a_skill_md(self):
         for skill in list_skills.find_skills(ROOT):

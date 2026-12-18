@@ -153,36 +153,36 @@ commit still follows the skill's own procedure in
 
 ## Security audits
 
-[`.github/workflows/security.yml`](.github/workflows/security.yml) runs after
-changes under `skills/`, weekly, and on demand. It finds every folder under
-`skills/` that has a `SKILL.md`, audits each one separately, and writes one
-badge and one Markdown report per provider to the `badges` branch, under
-`security/badges/<skill>/` and `security/audits/<skill>/`. Each badge links to
-its own report.
+[`.github/workflows/security.yml`](.github/workflows/security.yml) runs on
+every push to `master`, weekly, and on demand. It finds every folder under
+`skills/` that has a `SKILL.md`, refreshes that skill on skills.sh through the
+official skills CLI, and writes one badge per provider to the `badges` branch
+under `security/badges/<skill>/`. Each badge links to the provider's audit page
+on skills.sh; the workflow keeps the audited skills listed there current.
 
 ### git-checkpoints
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/gen.md)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/socket.md)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-checkpoints/snyk.md)
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/snyk)
 
 ### git-merge
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/gen.md)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/socket.md)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-merge/snyk.md)
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/snyk)
 
 ### git-recover
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/gen.md)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/socket.md)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-recover/snyk.md)
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/snyk)
 
 ### git-rebase
 
-[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/gen.md)
-[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/socket.md)
-[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://github.com/joelvaz0x01/git-checkpoints/blob/badges/security/audits/git-rebase/snyk.md)
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/snyk)
 
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the

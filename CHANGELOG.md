@@ -41,8 +41,8 @@ First public release.
 - Merge references for conflicts, merge shapes and post-merge verification, and
   portable merge rules for agents that cannot load skills.
 - The security workflow discovers every skill under `skills/` and audits each
-  one in its own matrix job, publishing badges and reports under
-  `security/badges/<skill>/` and `security/audits/<skill>/`.
+  one in its own matrix job, publishing badges under
+  `security/badges/<skill>/` on every push to `master`.
 - `tools/list_skills.py` prints the skill folders as JSON for the audit
   matrix.
 - Agent-neutral checkpoint workflow for Conventional Commits 1.0.0 with
@@ -58,8 +58,8 @@ First public release.
   aider and plain scripts.
 - Unit suite, PowerShell 7 end-to-end flow and Linux CI on Python 3.8 and 3.14.
 - Gen Agent Trust Hub, Socket and Snyk badges refreshed from the skills.sh
-  pipeline, one per provider and each linking to its own Markdown report on the
-  `badges` branch.
+  pipeline, one per provider and each linking to its provider's skills.sh
+  security page.
 - Repository agent rules that keep commits local and refuse accidental merge
   commits, and release guidance for replacing an unpublished remote commit
   without a `git pull`.
@@ -71,7 +71,10 @@ First public release.
 - Distribution is skills.sh and plain folders: the release workflow, the archive
   and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old
-  flat layout and the badges of a removed skill do not linger.
+  flat layout, the old Markdown audit reports and the badges of a removed skill
+  do not linger.
+- The workflow runs on every push to `master` and refreshes each skill through
+  the official skills CLI, keeping its skills.sh listing and audits current.
 - The test suite is grouped in one package per skill, with shared repository
   paths in `tests/support.py`.
 
