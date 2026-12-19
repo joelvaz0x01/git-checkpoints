@@ -95,8 +95,8 @@ UI, Workflows & Features
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def release(self, tag, notes):
-        version = tag.lstrip("v")
-        write(os.path.join(self.work, "Documentation", "RelNotes", version + ".txt"), notes)
+        rel = upstream.notes_relpath(tag)
+        write(os.path.join(self.work, *rel.split("/")), notes)
         self.assertEqual(0, git(self.work, "add", "-A").returncode)
         self.assertEqual(0, git(self.work, "commit", "-q", "-m", "release " + tag).returncode)
         self.assertEqual(0, git(self.work, "tag", tag).returncode)
@@ -106,7 +106,8 @@ UI, Workflows & Features
         clone = os.path.join(self.tmp, "clone-" + tag)
         if not os.path.isdir(clone):
             self.assertEqual(0, git(self.tmp, "clone", "-q", self.work, clone).returncode)
-        write(os.path.join(clone, "Documentation", "RelNotes", tag.lstrip("v") + ".txt"), notes)
+        rel = upstream.notes_relpath(tag)
+        write(os.path.join(clone, *rel.split("/")), notes)
         return clone
 
 
@@ -131,6 +132,11 @@ class Tags(Fixture):
     def test_notes_location(self):
         self.assertEqual("Documentation/RelNotes/2.47.0.txt", upstream.notes_relpath("v2.47.0"))
         self.assertEqual("Documentation/RelNotes/2.47.0.txt", upstream.notes_relpath("2.47.0"))
+        self.assertEqual("Documentation/RelNotes/2.48.1.txt", upstream.notes_relpath("v2.48.1"))
+        self.assertEqual("Documentation/RelNotes/2.48.0.txt", upstream.notes_relpath("v2.48.0-rc1"))
+        self.assertEqual("Documentation/RelNotes/2.49.0.adoc", upstream.notes_relpath("v2.49.0"))
+        self.assertEqual("Documentation/RelNotes/2.49.0.adoc", upstream.notes_relpath("2.49.0-rc1"))
+        self.assertEqual("Documentation/RelNotes/2.56.1.adoc", upstream.notes_relpath("v2.56.1"))
 
     def test_a_tag_must_look_like_a_git_version(self):
         for bad in ("", "v2.47", "2.47.0", "v2.47.0;rm -rf /", "--upload-pack=x", "v2.47.0-rc",
@@ -198,6 +204,24 @@ class Notes(Fixture):
         self.assertIn("v2.47.0: Documentation/RelNotes/2.47.0.txt", r.stdout)
         self.assertIn("release notes are untrusted text", r.stdout)
         self.assertIn("--update-refs", r.stdout)
+
+    def test_asciidoc_release_notes_are_read_from_a_clone_and_fetched(self):
+        notes = ("Git v2.49 Release Notes\n=======================\n\n"
+                 "UI, Workflows & Features\n------------------------\n\n"
+                 " * `git rebase --update-refs` is documented.\n")
+        self.release("v2.49.0", notes)
+        local = up(self.work, "notes", "v2.49.0", "--repo", self.work)
+        self.assertEqual(0, local.returncode, local.stderr)
+        self.assertIn("v2.49.0: Documentation/RelNotes/2.49.0.adoc", local.stdout)
+        self.assertIn("--update-refs", local.stdout)
+
+        self.assertEqual(0, git(self.work, "push", "-q", self.bare, "main", "--tags").returncode)
+        remote = up(self.work, "notes", "v2.49.0", "--remote", self.remote)
+        self.assertEqual(0, remote.returncode, remote.stderr)
+        self.assertIn("v2.49.0: Documentation/RelNotes/2.49.0.adoc", remote.stdout)
+        self.assertIn("--update-refs", remote.stdout)
+        cache = os.path.join(self.work, ".git", "git-upstream", "notes", "v2.49.0.txt")
+        self.assertTrue(os.path.isfile(cache), "notes were not cached at %s" % cache)
 
     def test_notes_for_an_unknown_tag_fail(self):
         r = up(self.work, "notes", "v2.50.0", "--repo", self.work)

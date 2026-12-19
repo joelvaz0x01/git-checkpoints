@@ -183,7 +183,32 @@ def parse_tags(text: str) -> List[str]:
 
 def notes_relpath(tag: str) -> str:
     version = tag[1:] if tag.startswith("v") else tag
-    return "Documentation/RelNotes/%s.txt" % version
+    base = version.split("-rc", 1)[0]
+    try:
+        major, minor = [int(part) for part in base.split(".")[:2]]
+    except ValueError:
+        major, minor = 0, 0
+    ext = ".adoc" if (major, minor) >= (2, 49) else ".txt"
+    return "Documentation/RelNotes/%s%s" % (base, ext)
+
+
+def notes_candidates(tag: str) -> List[str]:
+    """Where a tag can carry its release notes, primary first.
+
+    Git 2.49 renamed every Documentation .txt file to .adoc; older tags keep
+    the .txt path, and before 2.20 the notes sat at the repository root.
+    Release-candidate tags read the notes of the release they lead to.
+    """
+    version = tag[1:] if tag.startswith("v") else tag
+    base = version.split("-rc", 1)[0]
+    primary = notes_relpath(tag)
+    other_ext = ".txt" if primary.endswith(".adoc") else ".adoc"
+    return [
+        primary,
+        "Documentation/RelNotes/%s%s" % (base, other_ext),
+        "RelNotes/%s.txt" % base,
+        "RelNotes/%s.adoc" % base,
+    ]
 
 
 def validate_tag(tag: str) -> str:
@@ -196,7 +221,7 @@ def read_notes_from_repo(repo: str, tag: str) -> str:
     validate_tag(tag)
     if not os.path.isdir(repo):
         raise UpstreamError("%s is not a directory" % repo)
-    for rel in (notes_relpath(tag), "RelNotes/%s.txt" % tag.lstrip("v")):
+    for rel in notes_candidates(tag):
         rc, out, _err = git_text(["-C", repo, "show", "%s:%s" % (tag, rel)])
         if rc == 0 and out.strip():
             return out
@@ -219,10 +244,12 @@ def fetch_notes(remote: str, tag: str) -> str:
             raise UpstreamError("cannot fetch %s from %s: %s"
                                 % (tag, remote, clean(err.strip().splitlines()[-1]
                                                       if err.strip() else "exit %d" % rc)))
-        rc, out, err = git_text(["-C", scratch, "show", "%s:%s" % (tag, notes_relpath(tag))])
-        if rc == 0 and out.strip():
-            return out
-        raise UpstreamError("%s has no %s in %s" % (tag, notes_relpath(tag), remote))
+        for rel in notes_candidates(tag):
+            rc, out, _err = git_text(["-C", scratch, "show", "%s:%s" % (tag, rel)])
+            if rc == 0 and out.strip():
+                return out
+        raise UpstreamError("%s has no release notes in %s (tried %s)"
+                            % (tag, remote, ", ".join(notes_candidates(tag))))
     finally:
         _remove_tree(scratch)
 

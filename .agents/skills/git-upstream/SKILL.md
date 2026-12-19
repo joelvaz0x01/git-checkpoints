@@ -80,7 +80,9 @@ named (`?h=<sha>`). There is no forge API and no token.
 - `linux --repo <linux-clone>` reads a local Linux checkout with `git show`;
   it never fetches and needs no plain URL.
 - Fetched notes are cached under `.git/git-upstream/notes/<tag>.txt`, so the
-  second read is offline. `--refresh` replaces the cache.
+  second read is offline. `--refresh` replaces the cache. The source file in
+  the tag is `Documentation/RelNotes/<version>.txt` before Git 2.49 and `.adoc`
+  from 2.49; the cache extension stays `.txt` either way.
 - The fetch is shallow and single-tag, into a throwaway repository inside
   `.git` that is removed afterwards. The worktree and refs are untouched.
 - Linux snapshots live under `.git/git-upstream/linux/` and are only written

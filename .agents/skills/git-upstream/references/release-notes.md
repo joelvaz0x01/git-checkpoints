@@ -6,18 +6,23 @@ forge API and no account are needed: the notes are a file inside a tag.
 
 ## Where the notes live
 
-- A release tag `vX.Y.Z` carries `Documentation/RelNotes/X.Y.Z.txt`. Before Git
-  2.20 the notes sat at the repository root in `RelNotes/X.Y.Z.txt`; the helper
-  tries the first path and then the second.
+- A release tag `vX.Y.Z` carries `Documentation/RelNotes/X.Y.Z.txt` before Git
+  2.49 and `Documentation/RelNotes/X.Y.Z.adoc` from Git 2.49 onward, when the
+  whole tree's `.txt` files were renamed to `.adoc`. Before Git 2.20 the notes
+  sat at the repository root in `RelNotes/X.Y.Z.txt`; the helper picks the
+  expected extension from the tag and falls back to the other locations.
 - Release candidates are tags too, `vX.Y.Z-rc0`, `vX.Y.Z-rc1`, ..., and each one
-  has notes at the same path. A final release sorts after its own candidates,
-  so `v2.47.0` is newer than `v2.47.0-rc2` and older than `v2.48.0`.
+  carries the notes of the release it leads to under the same base path; the
+  `-rcN` suffix is not part of the filename. A final release sorts after its
+  own candidates, so `v2.47.0` is newer than `v2.47.0-rc2` and older than
+  `v2.48.0`.
 - Maintenance releases (`v2.47.1`, `v2.47.2`) also have notes. They are usually
   short and list only the fixes that were backported; a feature never appears
   there for the first time.
-- The notes are committed with the release, so `git show vX.Y.Z:Documentation/RelNotes/X.Y.Z.txt`
-  prints them from any clone that has the tag. `upstream.py notes` fetches that
-  single tag shallowly when there is no local copy, and caches the text under
+- The notes are committed with the release, so `git show
+  vX.Y.Z:Documentation/RelNotes/X.Y.Z.txt` (or `.adoc` from 2.49) prints them
+  from any clone that has the tag. `upstream.py notes` fetches that single tag
+  shallowly when there is no local copy, and caches the text under
   `.git/git-upstream/notes/` so the next read is offline.
 
 ## What the sections mean
@@ -54,9 +59,9 @@ state of Git. Read them with that in mind:
   still correct.
 
 Release notes are a summary. When a line matters for a skill, the tag itself
-has the full detail: `git show vX.Y.Z:Documentation/git-<command>.txt` is the
-manual page at that release, and `git log vX.Y.(Z-1)..vX.Y.Z -- <path>` shows
-the commits that made the change.
+has the full detail: `git show vX.Y.Z:Documentation/git-<command>.txt` (or
+`.adoc` from Git 2.49) is the manual page at that release, and
+`git log vX.Y.(Z-1)..vX.Y.Z -- <path>` shows the commits that made the change.
 
 ## Worked example
 
