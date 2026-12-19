@@ -142,8 +142,8 @@ a series that is still local.
 2. Compose the message (the linter enforces this):
    - Header `<type>[(<scope>)][!]: <description>` — imperative mood, lowercase,
      no trailing period, at most 72 columns.
-   - Blank line, then a body that states *why* and the test evidence, wrapped
-     at 75 columns. Reference issue/ticket ids (`#142`, `JIRA-381`).
+   - Blank line, then a body stating why, test evidence, wrapped at 75 columns;
+     plain body or optional `Why: ` house style; cite `#142`, `JIRA-381`.
    - Blank line, then footers (`Fixes:`, `Closes:`, `BREAKING CHANGE:` …) last.
    ```
    feat(parser): handle nested quoted fields in CSV import

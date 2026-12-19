@@ -183,6 +183,15 @@ class Files(unittest.TestCase):
         self.assertIn("draft-path", rules)
         self.assertIn("warns", rules)
 
+    def test_why_label_is_documented_as_optional_house_style(self):
+        skill = read(os.path.join(SKILL, "SKILL.md"))
+        rules = read(os.path.join(SKILL, "references", "commit-rules.md"))
+        portable = read(os.path.join(SKILL, "agents", "portable-rules.md"))
+        for text in (skill, rules):
+            self.assertIn("Why: ", text)
+            self.assertIn("plain body", text)
+        self.assertIn("plain bodies are valid", portable)
+
     def test_no_stale_names(self):
         for path in DOC_FILES:
             text = read(path)

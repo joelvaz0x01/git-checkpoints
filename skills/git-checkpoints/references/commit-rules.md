@@ -17,7 +17,9 @@ Severity: **error** fails the lint; **warning** fails only with `--strict`
 ```
 <type>[(<scope>)][!]: <description>      <- header, line 1
                                           <- blank line
-<body: why, how it was verified>          <- wrapped at 75 columns
+<body: why, how it was verified>          <- wrapped at 75 columns; house
+                                             style opens with `Why: `
+                                             (a plain body is also valid)
                                           <- blank line
 <token>: <value>                          <- footers (last paragraph)
 BREAKING CHANGE: <what breaks>
@@ -69,6 +71,8 @@ is why the type list is configurable.
 - **A body that starts with `Why: …`** is still a body: a lone paragraph right
   after the header only counts as a footer if it contains a well-known trailer
   (`Fixes`, `Closes`, `Refs`, `Link`, `Reviewed-by`, `BREAKING CHANGE`, …).
+  The `Why:` label is house style, not a required trailer; a plain body is also
+  valid.
 - **Message encodings:** message files may be UTF-8, UTF-8 with BOM, UTF-16 with BOM (what `echo msg > file` writes in Windows PowerShell 5) or use CRLF line endings; all are decoded to the same clean text, and `checkpoint.py commit` commits the cleaned message.
 - **Footers only where they belong:** a `Fixes:`, `Closes:` or `BREAKING CHANGE:` line glued directly onto body text (no blank line) is flagged (CC06) because it silently is not a footer. Such lines in their own paragraph earlier in the body, as in GitHub squash merges, are left alone.
 - **`feat!(scope):`** is rejected with a precise hint: the `!` goes right before the colon, `feat(scope)!:`.
