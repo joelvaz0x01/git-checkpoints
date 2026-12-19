@@ -46,13 +46,15 @@ python3 skills/git-patch/scripts/patch_guard.py verify change.diff
 git apply --check change.diff
 git apply change.diff
 git add -- changed-file.txt
-python3 skills/git-checkpoints/scripts/checkpoint.py commit -F <draft>
+git commit -F <draft>
 ```
 
 `git apply --check` is read-only. `git apply` changes the worktree but creates
 no commit and does not stage anything, so review `git status` and stage only
 the paths you intend. Add `--index` or `--cached` only when you deliberately
-want the index updated as well.
+want the index updated as well. `git commit -F <draft>` records the commit; if
+the repository uses the [`git-checkpoints`](../../git-checkpoints/SKILL.md)
+skill, commit through its helper so the project's lint and secret scan run too.
 
 ## Resolve an `am` conflict
 

@@ -175,6 +175,24 @@ class Repository(unittest.TestCase):
                               % (skill, page), readme)
             self.assertNotIn("blob/badges/security/audits/%s/" % skill, readme)
 
+    def test_skill_docs_only_invoke_their_own_helper(self):
+        # A skill folder is copied or installed on its own, so a command in
+        # its docs must not point at another skill's scripts directory.
+        for name in list_skills.find_skills(ROOT):
+            folder = os.path.join(ROOT, "skills", name)
+            for base, _dirs, files in os.walk(folder):
+                for filename in files:
+                    if not filename.endswith(".md"):
+                        continue
+                    path = os.path.join(base, filename)
+                    with open(path, encoding="utf-8") as fh:
+                        text = fh.read()
+                    for match in re.finditer(r"skills/(git-[a-z-]+)/scripts/", text):
+                        self.assertEqual(
+                            name, match.group(1),
+                            "%s invokes another skill's helper"
+                            % os.path.relpath(path, ROOT))
+
     def test_every_skill_folder_has_a_skill_md(self):
         for skill in list_skills.find_skills(ROOT):
             text = self.read(os.path.join("skills", skill, "SKILL.md"))
