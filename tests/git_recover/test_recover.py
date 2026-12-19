@@ -274,6 +274,16 @@ class Doctor(Base):
         self.assertIn("gc.reflogExpire", r.stdout)
         self.assertIn("gc.pruneExpire", r.stdout)
 
+    def test_doctor_in_a_linked_worktree_finds_its_head_reflog(self):
+        self.commit("a.txt", "a\n")
+        linked = os.path.join(self.tmp, "linked")
+        r = git(self.tmp, "worktree", "add", "-q", linked, "-b", "linked")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = rec(linked, "doctor")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertNotIn("FAIL", r.stdout)
+        self.assertIn("entries;", r.stdout)
+
 
 class Cli(Base):
     def test_version_and_help(self):

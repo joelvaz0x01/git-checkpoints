@@ -93,7 +93,7 @@ def toplevel() -> str:
 
 
 def git_dir() -> str:
-    rc, out, _ = git_text(["rev-parse", "--git-dir"])
+    rc, out, _ = git_text(["rev-parse", "--absolute-git-dir"])
     if rc != 0:
         raise RecoverError("not inside a git repository")
     return out.strip()
@@ -129,7 +129,7 @@ def is_ancestor(a: str, b: str) -> bool:
 
 
 def reflog_path() -> str:
-    return os.path.join(toplevel(), ".git", "logs", "HEAD")
+    return os.path.join(git_dir(), "logs", "HEAD")
 
 
 def reflog_entries() -> int:
@@ -305,7 +305,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     if entries:
         rep.ok("reflog", "%d entries; recent work stays reachable after a reset" % entries)
     else:
-        rep.fail("reflog", "no .git/logs/HEAD; a reset or amend can leave nothing to recover")
+        rep.fail("reflog", "no HEAD reflog; a reset or amend can leave nothing to recover")
     expire = config_get("gc.reflogExpire")
     rep.info("gc.reflogExpire", expire or "unset (git default: 90 days)")
     prune = config_get("gc.pruneExpire")
