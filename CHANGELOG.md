@@ -74,6 +74,15 @@ First public release.
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
   `verify`, and none of them moves `HEAD` or overwrites a file.
+- The `git-history` skill: read history as evidence with core Git (`git log`
+  ranges, `--follow`, `-S` and `-G` pickaxe searches, `git blame`, `git show`,
+  `git diff`, `git grep` at a revision, `merge-base` and `git describe`).
+  `history_guard.py` provides `doctor`, `find`, `blame` and `range`: a read-only
+  config and feature report, a pickaxe search with path, author, date and
+  rename-follow filters, a bounded line blame, and a range summary with
+  ancestry, merge, author, date, diffstat and `describe` results. The helper
+  never checks out, rewrites history or reaches the network. References cover
+  queries, blame and untrusted-history safety.
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.

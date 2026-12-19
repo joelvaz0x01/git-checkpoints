@@ -5,9 +5,10 @@ recording changes as small commits, integrating branches deliberately,
 rewriting a branch without losing commits, carrying a commit onto another
 branch or undoing a published one, working in linked worktrees, finding the
 first bad commit in a regression range, moving history offline in a verifiable
-bundle, exchanging commits as local patch files, and getting work back when a
-command removes it. They are standard-library Python plus core Git; none of
-them needs a forge account, an API token or the network.
+bundle, exchanging commits as local patch files, reading history as evidence,
+and getting work back when a command removes it. They are standard-library
+Python plus core Git; none of them needs a forge account, an API token or the
+network.
 
 ## Skills
 
@@ -21,6 +22,7 @@ them needs a forge account, an API token or the network.
 | [`git-bisect`](skills/git-bisect/SKILL.md) | Finds the first bad commit in a good..bad regression range with `git bisect` (binary search, `--first-parent`, custom terms, `git bisect run` exit codes, `skip`, `log` and `replay`). Plans the range, gates dirty trees and unexpected checkouts, and verifies the result before `git bisect reset`. |
 | [`git-bundle`](skills/git-bundle/SKILL.md) | Packs refs and their history into one verifiable file for offline transfer or backup (`git bundle create`, `verify`, `list-heads`, `unbundle`, clone and fetch from a file). Plans which refs would be exported, warns about `--all` hidden refs and missing prerequisites, and treats every bundle as untrusted data. |
 | [`git-patch`](skills/git-patch/SKILL.md) | Exchanges commits as local patch files with core Git (`git format-patch`, `git am`, `git apply`, raw diffs and `range-diff`). Plans which commits would be exported, verifies mailbox and raw-diff files in apply order, warns about cover letters, binary files, symlinks and merges, detects already-applied patches, and gates `git am --continue` on conflicts and markers. |
+| [`git-history`](skills/git-history/SKILL.md) | Reads history as evidence with core Git: `git log` ranges, `--follow`, `-S` and `-G` pickaxe searches, `git blame` line attribution, `git show`, `git diff`, `git grep` at a revision, `merge-base` ancestry and `git describe`. Searches added or removed text, blames a bounded line range and summarizes a range without checkout, rewrite or network. |
 | [`git-recover`](skills/git-recover/SKILL.md) | Finds work that no branch points at after a reset, amend, rebase, deleted branch or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores single files or staged blobs, and verifies that the rescue matches the source. |
 
 They work from Claude, OpenCode, Codex, Cursor, Copilot, Gemini, aider or a plain
@@ -53,6 +55,9 @@ anything.
 - `git-patch` uses `git format-patch`, `git am` and `git apply`; the helper
   reports when this Git lacks `git am --empty`, where empty patches need
   `--allow-empty` or `--skip`
+- `git-history` uses `git log -S`, `git log -G`, `git blame` and
+  `git rev-list`; `git blame --ignore-rev` and `--ignore-revs-file` need
+  Git 2.23+, and the helper reports when they are missing
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret scans
 
 The helpers never prompt and never modify anything outside the repository and
@@ -253,6 +258,25 @@ and reports when the reverse check says it is already applied. `check` gates
 helper never runs `format-patch`, `am` or `apply` and never reaches the
 network.
 
+### git-history
+
+Ask the agent when a line changed, which commit added or removed text, or what
+is in a range; it follows
+[`skills/git-history/SKILL.md`](skills/git-history/SKILL.md).
+
+```sh
+python3 skills/git-history/scripts/history_guard.py doctor
+python3 skills/git-history/scripts/history_guard.py find 'retry limit' --path src/client.py
+python3 skills/git-history/scripts/history_guard.py find 'retry_.*limit' --regex --all
+python3 skills/git-history/scripts/history_guard.py blame src/client.py --rev HEAD --lines 10,20
+python3 skills/git-history/scripts/history_guard.py range main topic --limit 50
+```
+
+`find` uses pickaxe `-S` or `-G` and can follow one path across renames.
+`blame` attributes a bounded line range to commits. `range` reports ancestry,
+commits, merges, authors, dates and diffstat. The helper is read-only: it
+never checks out, rewrites history, writes a file or reaches the network.
+
 ### git-recover
 
 Ask the agent what to do after a bad reset, a lost branch or a dropped stash;
@@ -342,6 +366,12 @@ on skills.sh; the workflow keeps the audited skills listed there current.
 [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bundle/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bundle/security/socket)
 [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bundle/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bundle/security/snyk)
 
+### git-history
+
+[![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/agent-trust-hub)
+[![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/socket)
+[![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/snyk)
+
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
 scan engine. Audits are asynchronous, so a new skill can show a grey `pending`
@@ -399,6 +429,11 @@ skills/git-recover/               find and rescue work that no branch points at
   scripts/recover.py              doctor, lost, blobs, find, show, rescue, file, blob, verify
   references/reflog.md            how reflogs are stored, expire and undo each command
   references/lost-objects.md      fsck reports, dangling blobs and trees, stashes, the index
+skills/git-history/               read history as evidence without changing it
+  scripts/history_guard.py        doctor, find, blame, range
+  references/queries.md           ranges, paths, pickaxe, show/diff/grep, ancestry, describe
+  references/blame.md             line ranges, porcelain, ignore-rev, moves, boundary commits
+  references/safety.md            read-only boundaries, untrusted history, shallow, replace/grafts, limits
 .agents/skills/<name>             symlink to skills/<name> for each published skill
 .agents/skills/git-upstream/      internal skill, not published: tracks Git and the Linux docs the skills cite
   scripts/upstream.py             doctor, latest, notes, check, linux
@@ -428,7 +463,7 @@ python3 -m unittest discover -s tests -p "test_*.py"
 The tests are grouped by skill (`tests/git_checkpoints/`, `tests/git_merge/`,
 `tests/git_rebase/`, `tests/git_cherry_pick/`, `tests/git_worktree/`,
 `tests/git_bisect/`, `tests/git_bundle/`, `tests/git_patch/`,
-`tests/git_recover/`, `tests/git_upstream/`), with the
+`tests/git_history/`, `tests/git_recover/`, `tests/git_upstream/`), with the
 repository-wide contracts in `tests/test_repository.py` and
 `tests/test_security_audit.py`. The suite is hermetic: it writes only to
 temporary directories, disables the user's git config, and skips the
