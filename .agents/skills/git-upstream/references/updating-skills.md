@@ -29,8 +29,8 @@ network, set `git-upstream.remote` to a local mirror or pass `--repo <clone>` to
 
 ## 2. Look for changes to what the skills document
 
-`check` collects two things from `git-checkpoints`, `git-merge`, `git-rebase`,
-`git-recover`, the README and `AGENTS.md`:
+`check` collects two things from every published skill
+(`skills/*/SKILL.md` and its `references/`), the README and `AGENTS.md`:
 
 - every `git <command> --flag` the documentation names, by command;
 - every `Git X.Y` gate the documentation claims.
