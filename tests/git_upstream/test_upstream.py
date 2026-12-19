@@ -364,6 +364,14 @@ class Notes(Fixture):
                            "* `git worktree list` still accepts `--dry-run`.")],
                          found)
 
+    def test_note_matches_attributes_to_the_nearest_named_command(self):
+        text = (' * "git status" now suggests \'git merge --continue\', not '
+                '\'git commit\', for an active merge.\n')
+        flags = {"commit": {"--continue"}, "merge": {"--continue"},
+                 "status": {"--short"}}
+        found = upstream.note_matches(text, flags)
+        self.assertEqual([("--continue", "merge", text.strip())], found)
+
     def test_note_matches_keeps_a_continuation_line(self):
         # A line with no command continues the entry above it, so the
         # documented command still applies.

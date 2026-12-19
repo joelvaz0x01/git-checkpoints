@@ -677,16 +677,23 @@ def note_matches(text: str, flags: Dict[str, set]) -> List[Tuple[str, str, str]]
         stripped = line.strip()
         if not stripped:
             continue
-        named = set(COMMAND_RE.findall(stripped))
-        for flag in FLAG_RE.findall(stripped):
+        named = [(match.start(), match.group(1))
+                 for match in COMMAND_RE.finditer(stripped)]
+        for match in FLAG_RE.finditer(stripped):
+            flag = match.group(1)
             commands = wanted.get(flag)
             if not commands:
                 continue
             if named:
-                commands = commands & named
-                if not commands:
+                applicable = commands & {command for _pos, command in named}
+                if not applicable:
                     continue
-            found.append((flag, min(commands), stripped))
+                preceding = [command for pos, command in named
+                             if pos < match.start() and command in applicable]
+                command = preceding[-1] if preceding else min(applicable)
+            else:
+                command = min(commands)
+            found.append((flag, command, stripped))
     return found
 
 

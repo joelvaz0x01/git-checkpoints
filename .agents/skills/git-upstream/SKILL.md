@@ -37,8 +37,9 @@ notes; `--section` narrows to a section such as `UI, Workflows & Features` or
 documentation names, every `Git X.Y` version gate it claims, and reports them
 against the installed Git. With `--notes <tag>` it also prints the lines of
 that release's notes that mention a documented flag — the short list a human
-should actually read. A flag only counts for the command the line names: a note
-about `git repack --dry-run` is not a change to the documented
+should actually read. A flag only counts for the command the line names — the
+nearest one before it when the line names several — so a note about
+`git repack --dry-run` is not a change to the documented
 `git worktree --dry-run`. A continuation line that names no command keeps the
 command of the entry above it.
 
