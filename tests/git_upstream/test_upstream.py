@@ -354,6 +354,25 @@ class Notes(Fixture):
         self.assertEqual({"--update-refs", "--no-textconv"}, {flag for flag, _c, _l in found})
         self.assertIn(("--update-refs", "rebase"), {(f, c) for f, c, _l in found})
 
+    def test_note_matches_ignores_a_flag_another_command_names(self):
+        # `git repack --dry-run` is not a change to the documented
+        # `git worktree --dry-run`, so only the worktree line matches.
+        text = (" * `git repack --dry-run` learned a new thing.\n"
+                " * `git worktree list` still accepts `--dry-run`.\n")
+        found = upstream.note_matches(text, {"worktree": {"--dry-run"}})
+        self.assertEqual([("--dry-run", "worktree",
+                           "* `git worktree list` still accepts `--dry-run`.")],
+                         found)
+
+    def test_note_matches_keeps_a_continuation_line(self):
+        # A line with no command continues the entry above it, so the
+        # documented command still applies.
+        text = (" * `git worktree` learned `--dry-run` and a better\n"
+                "   `--verbose` report.\n")
+        found = upstream.note_matches(text, {"worktree": {"--dry-run", "--verbose"}})
+        self.assertEqual({"--dry-run", "--verbose"}, {flag for flag, _c, _l in found})
+        self.assertEqual({"worktree"}, {command for _f, command, _l in found})
+
 
 class Check(Fixture):
     def make_root(self, gate="Git 2.38", readme="Use `git rebase --update-refs`; then `git show --textconv`.\n"):

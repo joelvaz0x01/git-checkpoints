@@ -36,10 +36,13 @@ network, set `git-upstream.remote` to a local mirror or pass `--repo <clone>` to
 - every `Git X.Y` gate the documentation claims.
 
 Then `check --notes <tag>` prints only the lines of that release's notes that
-mention a documented flag. That list is short on purpose: read each line and
-decide whether the flag was renamed, removed, or changed in a way the skill
-depends on. `notes <tag> --grep=--flag` prints the whole context of one match;
-keep the `=` so the flag is not read as an option of `upstream.py` itself.
+mention a documented flag. A flag is attributed to the command the line names,
+so `git repack --dry-run` does not match a documented `git worktree --dry-run`;
+a continuation line with no command keeps the command of the entry above it.
+That list is short on purpose: read each line and decide whether the flag was
+renamed, removed, or changed in a way the skill depends on. `notes <tag>
+--grep=--flag` prints the whole context of one match; keep the `=` so the flag
+is not read as an option of `upstream.py` itself.
 
 Also read the `UI, Workflows & Features` section for the new capabilities a
 skill might now use, even if no current line mentions them.

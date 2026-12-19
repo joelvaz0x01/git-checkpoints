@@ -54,6 +54,7 @@ TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 HEADING_UNDERLINE_RE = re.compile(r"^[=-]{3,}\s*$")
 FLAG_RE = re.compile(r"(?<![\w-])(--[a-z][a-z0-9-]*)(?![\w-])")
+COMMAND_RE = re.compile(r"\bgit\s+([a-z][a-z0-9-]*)\b")
 NETWORK_TIMEOUT = 120
 NOTE_LIMIT = 200
 MAX_NOTE_BYTES = 1024 * 1024
@@ -659,19 +660,33 @@ def documented_gates(root: str) -> Dict[Tuple[int, int], str]:
 
 
 def note_matches(text: str, flags: Dict[str, set]) -> List[Tuple[str, str, str]]:
-    """(flag, command, line) for every documented flag a release note mentions."""
-    wanted = {}
+    """(flag, command, line) for every documented flag a release note mentions.
+
+    A line that names a command matches only that command's flag. The notes
+    write `git repack --dry-run` and `git worktree --dry-run`; reporting the
+    first as a change to the documented worktree flag sends the reader to the
+    wrong manual page. A line that names no command is a continuation of the
+    entry above it, so the documented command stands.
+    """
+    wanted: Dict[str, set] = {}
     for command, names in flags.items():
         for flag in names:
-            wanted[flag] = command
+            wanted.setdefault(flag, set()).add(command)
     found: List[Tuple[str, str, str]] = []
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
+        named = set(COMMAND_RE.findall(stripped))
         for flag in FLAG_RE.findall(stripped):
-            if flag in wanted:
-                found.append((flag, wanted[flag], stripped))
+            commands = wanted.get(flag)
+            if not commands:
+                continue
+            if named:
+                commands = commands & named
+                if not commands:
+                    continue
+            found.append((flag, min(commands), stripped))
     return found
 
 
