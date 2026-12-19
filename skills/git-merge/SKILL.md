@@ -92,6 +92,9 @@ by both, deleted by us, deleted by them. Then, per path:
 3. Keep markers out of the result. If a file legitimately needs a line of
    `=======`, it will still fail `check`; edit the marker away and explain.
 4. `git add <path>` only after the file is coherent and compiles on its own.
+   On Git 2.56+, `git add --resolved` stages every unmerged path whose working
+   copy has no conflict markers and refuses the whole set if any still has one;
+   `merge_guard.py check` remains the gate on the staged result.
 5. Deleted-by-them / deleted-by-us: `git rm <path>` to accept the deletion;
    `git add <path>` to keep the file. When Git stops as delete/modify because
    the deleting side moved the content elsewhere, accept the deletion and put

@@ -108,8 +108,10 @@ loses the other side's edits. Honour the move:
    behave.
 3. Make the file coherent on its own: it should parse and its imports should
    still resolve, even before the rest of the tree is fixed.
-4. `git add` the path. Re-running `git merge <ref>` after a partial `add` is a
-   mistake: it restarts the merge for unresolved paths.
+4. `git add` the path; on Git 2.56+, `git add --resolved` stages all unmerged
+   paths with no conflict markers left and refuses if any still has one. Re-running
+   `git merge <ref>` after a partial `add` is a mistake: it restarts the merge
+   for unresolved paths.
 5. When the conflict is too large to trust by reading, `git checkout
    --conflict=zdiff3 -- <path>` re-materializes the markers with the base, and
    `git checkout --ours -- <path>` / `--theirs` restores one side for a fresh
