@@ -35,7 +35,10 @@ the commit's own changes instead of keeping them. Resolve by hand, or use
    kind of unmerged each one is (both modified, deleted by them, and so on).
 2. Edit each path. Keep both sides' intent where both are real; do not keep
    markers because the file "looks busy".
-3. `git add <path>`.
+3. `git add <path>`. On Git 2.56+, `git add --resolved` stages every unmerged
+   path whose working copy has no conflict markers and refuses the whole set if
+   any still has one; the guard's `check` still scans the staged result before
+   `continue`.
 4. `rebase_guard.py continue`.
 
 `continue` refuses while a path is unmerged or a marker is staged, then runs
@@ -102,7 +105,7 @@ Before Git 2.45 the same job is `--keep-empty` (keep) and the default (drop).
 | `continue` | commit the resolution, apply the next step | the conflict is resolved |
 | `skip` | drop the stopped commit, apply the next step | its change is already upstream |
 | `abort` | restore the branch tip from before the rebase | the plan was wrong |
-| `quit` | forget the rebase, keep `HEAD` and the index as they are | the work should continue by hand |
+| `quit` | forget the rebase, keep `HEAD`, the index and conflict markers as they are | the work should continue by hand |
 | `edit-todo` | change the remaining steps | a later step is wrong |
 
 `skip` is the dangerous one: the commit's changes leave the result and only
@@ -111,10 +114,11 @@ conflicts are unresolved; `--force` is for the case where the stopped commit is
 known to be obsolete and its resolution is deliberately discarded.
 
 `quit` is not `abort`. It leaves `HEAD` at the last successfully replayed
-commit, removes the rebase state, and leaves the stopped commit's changes
-staged. That is useful when the series should be rebuilt by hand, and confusing
-when someone expected the old branch back. `rebase_guard.py quit` says which
-one happened.
+commit, removes the rebase state, and leaves the index and worktree exactly as
+the rebase stopped: conflict paths stay unmerged with their markers in the
+worktree rather than being staged as a resolution. That is useful when the
+series should be rebuilt by hand, and confusing when someone expected the old
+branch back. `rebase_guard.py quit` says which one happened.
 
 ## When the resolution needs an earlier commit
 

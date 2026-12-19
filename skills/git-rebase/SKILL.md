@@ -114,7 +114,9 @@ original head and the remaining todo lines. `check` refuses while any path is
 unmerged or any conflict marker is staged — including the `|||||||` base
 marker from `merge.conflictStyle=zdiff3`.
 
-Resolution is ordinary conflict work: edit the file, `git add` it, then
+Resolution is ordinary conflict work: edit the file, `git add` it (or on Git
+2.56+, `git add --resolved` to stage every clean unmerged path and refuse if
+any marker remains), then
 
 ```sh
 python3 skills/git-rebase/scripts/rebase_guard.py continue

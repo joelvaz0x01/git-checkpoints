@@ -158,6 +158,23 @@ class Gate(Base):
         r = rg(self.tmp, "check")
         self.assertEqual(0, r.returncode, r.stdout)
 
+    def test_check_from_a_subdirectory_still_finds_conflicts_at_the_root(self):
+        self.diverged()
+        sub = os.path.join(self.tmp, "sub")
+        os.makedirs(sub)
+        r = rg(sub, "check")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("1 unmerged path", r.stdout)
+
+    def test_check_from_a_subdirectory_still_finds_markers_at_the_root(self):
+        self.diverged()
+        sub = os.path.join(self.tmp, "sub")
+        os.makedirs(sub)
+        self.assertEqual(0, git(self.tmp, "add", "app.txt").returncode)
+        r = rg(sub, "check")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("2 conflict marker", r.stdout)
+
     def test_check_refuses_outside_a_rebase(self):
         self.commit("a.txt", "a\n", "feat: base")
         r = rg(self.tmp, "check")
@@ -230,7 +247,8 @@ class StopAndLeave(Base):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertEqual(before, self.head())
         self.assertFalse(os.path.isdir(os.path.join(self.tmp, ".git", "rebase-merge")))
-        self.assertIn("still staged", r.stdout)
+        self.assertIn("any unmerged paths stay unmerged, not staged", r.stdout)
+        self.assertIn("UU app.txt", git(self.tmp, "status", "--short").stdout)
 
     def test_abort_without_a_rebase_exits_2(self):
         self.commit("a.txt", "a\n", "feat: base")

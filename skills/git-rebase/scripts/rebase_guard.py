@@ -620,7 +620,8 @@ def cmd_quit(_args: argparse.Namespace) -> int:
         raise GuardError("git rebase --quit failed: " + (err.strip() or "exit %d" % rc))
     rep = Report()
     rep.ok("rebase", "forgotten; HEAD keeps the last applied commit")
-    rep.warn("worktree", "the stopped commit's changes are still staged; review them")
+    rep.warn("worktree", "the index and worktree are left as the rebase stopped; "
+             "any unmerged paths stay unmerged, not staged")
     return finish(rep)
 
 
@@ -744,7 +745,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.print_help()
         return 2
     try:
-        toplevel()
+        os.chdir(toplevel())
         return COMMANDS[args.command](args)  # type: ignore[operator]
     except GuardError as e:
         print("error: " + clean(str(e)), file=sys.stderr)
