@@ -138,6 +138,16 @@ First public release.
 
 ### Fixed
 
+- `git-upstream check --notes` attributes a flag to the command the release-note
+  line names, so `git repack --dry-run` no longer matches a documented
+  `git worktree --dry-run`; a continuation line that names no command keeps the
+  documented command.
+- `git-patch` commits a raw diff with core `git commit -F` and only points to
+  `git-checkpoints` as an optional helper, so the skill works when installed on
+  its own; a repository test checks that no skill's docs invoke another skill's
+  script.
+- `git-merge` delegates the revert-a-merge procedure to `git-cherry-pick`
+  instead of duplicating it.
 - `git-upstream` reads release notes from `.adoc` paths for Git 2.49+ tags
   and resolves release-candidate notes to their base release path.
 - `git-recover doctor` finds the per-worktree HEAD reflog in a linked worktree
