@@ -89,20 +89,11 @@ the report says what the record means.
 
 ## Reverting a merge
 
-If the merged result is wrong after all:
-
-```sh
-git revert -m 1 <merge-commit>
-```
-
-`-m 1` says "keep the mainline parent and undo what the branch brought". The
-revert is a new commit; the merge stays in history. Re-merging the same branch
-later will bring nothing back until the revert itself is reverted, because Git
-sees the branch as already merged. That surprise is worth a sentence in the
-commit message.
-
-Never fix a pushed merge by rewriting it. `git reset --hard` on a shared branch
-discards other people's commits; `git revert` records the correction.
+If the merged result is wrong after all, revert it with a new commit, never by
+rewriting a pushed branch: `git reset --hard` on a shared branch discards other
+people's commits. The full procedure — choosing `-m 1`, checking the parents,
+and reverting the revert when the branch is merged again — is in the
+[`git-cherry-pick`](../../git-cherry-pick/SKILL.md) skill.
 
 ## What cannot be verified locally
 
