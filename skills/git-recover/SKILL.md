@@ -119,7 +119,8 @@ stop. Inventing a plausible sha is worse than an honest dead end.
   pointing elsewhere would otherwise turn a restore into a write outside the
   repository, so the destination is walked from the repository root.
 - Never `git reset --hard` to "try" a candidate. Rescue to a branch.
-- Never run `git gc --prune=now`, `git reflog expire --expire=now --all`, or
+- Never run `git gc --prune=now`, `git reflog expire --expire=now --all`,
+  `git reflog drop <ref>` (Git 2.50+ discards that ref's reflog), or
   `git prune` while recovering.
 - If `fsck` reports a broken or missing object, copy the whole repository
   (`cp -a`) before any further command, and treat the copy as the subject.

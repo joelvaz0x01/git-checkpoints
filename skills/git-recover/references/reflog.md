@@ -75,6 +75,7 @@ The expiry commands destroy evidence in one step:
 
 ```sh
 git reflog expire --expire=now --all
+git reflog drop <ref>       # Git 2.50+, discards one ref's reflog
 git gc --prune=now
 ```
 

@@ -52,7 +52,8 @@ class Docs(unittest.TestCase):
 
     def test_skill_bans_the_commands_that_destroy_evidence(self):
         text = read("SKILL.md")
-        for phrase in ("git gc --prune=now", "git reflog expire", "git prune"):
+        for phrase in ("git gc --prune=now", "git reflog expire", "git reflog drop",
+                       "git prune"):
             self.assertIn(phrase, text)
 
     def test_rescue_before_reset_is_stated(self):
