@@ -129,6 +129,17 @@ First public release.
 
 ### Fixed
 
+- `git-upstream` reads release notes from `.adoc` paths for Git 2.49+ tags
+  and resolves release-candidate notes to their base release path.
+- `git-recover doctor` finds the per-worktree HEAD reflog in a linked worktree
+  instead of looking only under the main `.git` directory, and the skill warns
+  that `git reflog drop` (Git 2.50+) destroys reflog evidence.
+- `git-rebase` scans unmerged paths and staged conflict markers repo-wide when
+  run from a subdirectory; `quit` documentation and warnings correctly say
+  unmerged paths stay unmerged rather than staged. `git-rebase` and `git-merge`
+  document `git add --resolved` from Git 2.56.
+- `git-checkpoints` consistently documents `Why: ` as optional house style for
+  commit bodies rather than implying it is required.
 - `checkpoint.py commit -F` warns when the message file is not the absolute draft
   path printed by `draft-path`, and only removes that exact draft file after a
   successful commit; any other message file is read and left in place.
