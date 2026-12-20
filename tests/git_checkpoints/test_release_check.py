@@ -95,6 +95,17 @@ class ReleaseCheck(Repo):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("git push origin main v1.4.0", r.stdout)
 
+    def test_final_quotes_a_non_default_branch_name_for_the_push(self):
+        self.cmake_repo()
+        self.write("CMakeLists.txt", "project(demo VERSION 1.4.0 LANGUAGES C)\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## [1.4.0] - 2026-12-01\n- thing\n")
+        self.commit_all("chore(release): v1.4.0\n\nBump project version to 1.4.0 and update CHANGELOG.\nGates green.\n")
+        git(self.tmp, "branch", "-m", "feature;echo")
+        git(self.tmp, "tag", "-a", "v1.4.0", "-m", "Release v1.4.0: thing")
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("git push origin 'feature;echo' v1.4.0", r.stdout)
+
     def test_final_fails_when_tag_not_on_head(self):
         self.cmake_repo()
         self.write("CMakeLists.txt", "project(demo VERSION 1.4.0)\n")

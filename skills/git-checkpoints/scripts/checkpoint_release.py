@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
@@ -491,4 +492,4 @@ def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, source
             rep.fail("commit message lint", "; ".join("%s %s" % (f.rule, f.message) for f in res.findings))
     rc, branch, _ = git(["symbolic-ref", "--short", "-q", "HEAD"], root)
     rep.info("not pushed", "nothing was pushed. When the user asks: git push origin %s %s"
-             % (branch.strip() or "<branch>", tag))
+             % (shlex.quote(branch.strip()) if branch.strip() else "<branch>", shlex.quote(tag)))
