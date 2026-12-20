@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -465,10 +466,11 @@ def cmd_plan(args: argparse.Namespace) -> int:
                          "HEAD as %s (searched the last %d commits)"
                          % (", ".join(short(s) for s in found[:3]), args.depth))
 
+    quoted_revs = " ".join(shlex.quote(rev) for rev in args.revs)
     if args.revert:
-        rep.info("next", "git revert " + " ".join(args.revs))
+        rep.info("next", "git revert " + quoted_revs)
     else:
-        rep.info("next", "git cherry-pick " + " ".join(args.revs))
+        rep.info("next", "git cherry-pick " + quoted_revs)
         rep.info("provenance", "add -x to record the source commit in the message")
     return finish(rep)
 

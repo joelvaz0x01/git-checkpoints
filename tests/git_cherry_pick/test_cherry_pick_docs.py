@@ -213,7 +213,8 @@ class Helper(unittest.TestCase):
     def test_the_helper_is_standard_library_only(self):
         text = read(os.path.join(SKILL, "scripts", "pick_guard.py"))
         imports = set(re.findall(r"^(?:import|from)\s+(\w+)", text, re.M))
-        self.assertLessEqual(imports, {"__future__", "argparse", "os", "re", "subprocess", "sys", "typing"})
+        self.assertLessEqual(imports, {"__future__", "argparse", "os", "re", "shlex",
+                                       "subprocess", "sys", "typing"})
 
 
 if __name__ == "__main__":

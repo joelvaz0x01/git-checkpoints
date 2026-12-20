@@ -112,6 +112,14 @@ class Plan(Base):
         self.assertIn("info  next: git cherry-pick " + sha, r.stdout)
         self.assertIn("-x", r.stdout)
 
+    def test_plan_quotes_revision_names_in_the_next_command(self):
+        base = self.commit("a.txt", "a\n")
+        r = git(self.tmp, "branch", "topic;echo", base)
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = pick(self.tmp, "plan", "topic;echo")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("info  next: git cherry-pick 'topic;echo'", r.stdout)
+
     def test_plan_lists_a_range_oldest_first(self):
         sha = self.commit("a.txt", "a\n")
         self.switch("topic", create=True)
