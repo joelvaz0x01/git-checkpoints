@@ -10,19 +10,17 @@ description: Use whenever creating Git checkpoint commits in any repository, inc
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
-Checkpointing is how progress gets recorded. Checkpoints are **atomic, verified,
-conventional commits**. Follow this procedure — the gates exist so that a
-checkpoint always represents a known-good state.
+Checkpointing records progress as **atomic, verified, conventional commits**;
+the gates exist so every checkpoint is a known-good state.
 
 **Tags are only for releases, and only when the user asks for one.** An agent
-never creates a tag on its own initiative: not for milestones, not for phase
-completions, not for savepoints. See §4.
+never creates a tag on its own initiative. See §4.
 
 ## Bundled files and how to run them
 
 | File | Purpose |
 |---|---|
-| `scripts/checkpoint.py` | `commit` (checks + commit), `draft-path`, `gates`, `secrets` (gitleaks), `release-check`, `doctor`, `install-hook`, `agent-rules` |
+| `scripts/checkpoint.py` | `commit` (checks + commit), `draft-path`, `gates`, `secrets` (gitleaks), `release-check`, `release-notes`, `doctor`, `install-hook`, `agent-rules` |
 | `scripts/commit_lint.py` | Commit message linter: Conventional Commits 1.0.0 + Linux-kernel message rules |
 | `references/commit-rules.md` | Lint rule table, `.commit-lint.json` settings, special cases |
 | `references/commit-series.md` | Splitting work into reviewable commits; staging selected hunks and lines without a TTY |
@@ -37,10 +35,9 @@ dispatches): `checkpoint_commit.py` gates commits, `checkpoint_gates.py` finds p
 commands, `checkpoint_release.py` checks releases, `checkpoint_secrets.py` wraps
 gitleaks, `checkpoint_agents.py` holds setup and `checkpoint_common.py` the helpers.
 
-Everything ships in this folder: standard-library Python 3.8+ and git, no network. The
-helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2` usage
-or environment error. On a first run in a repository, `checkpoint.py doctor` shows
-what is available (git identity, signing, hooks, gitleaks).
+Everything ships in this folder: standard-library Python 3.8+ and git, no network.
+Helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2`
+usage or environment error. `checkpoint.py doctor` shows what is available.
 
 **Finding the scripts.** Below, `<skill>` is a placeholder (not an environment
 variable) for the folder containing this SKILL.md. If unsure, look for a folder named
@@ -202,9 +199,8 @@ rules off (`"ignore": ["LK03"]` for non-English projects). Audit history with
 ## 4. Releases (the only case for tags)
 
 Trigger: the user asks for a specific release, e.g. "make a new 1.4.0 release".
-The version comes from the user's request — never invent or auto-increment one;
-if it is missing or ambiguous, ask. The tag is `v` + version unless the user names
-another form or the repo's existing tags use a different one.
+The version comes from the request — never invent or auto-increment it; ask if
+missing or ambiguous. Tag is `v` + version unless the user or existing tags differ.
 
 **Read `references/release.md` first.** In outline:
 
@@ -212,7 +208,9 @@ another form or the repo's existing tags use a different one.
    (version valid and newest, tag free, clean tree, right branch) and where the
    version lives. Stop on any `FAIL`.
 2. Bump the version in every file it listed (CMake: `project(<name> VERSION X.Y.Z)`),
-   and move the changelog's unreleased entries under `X.Y.Z`.
+   and move the changelog's unreleased entries under `X.Y.Z` as complete,
+   human-readable release notes (Added/Changed/Fixed/Security), audited against
+   every commit since the previous tag. `release-check` rejects an empty section.
 3. Run the gates on the bumped tree, release gates included, then
    `release-check X.Y.Z --stage bump`. If gitleaks is installed, also
    `checkpoint.py secrets --since-last-tag` (commits since the previous release).
@@ -220,11 +218,13 @@ another form or the repo's existing tags use a different one.
    `checkpoint.py commit` as `chore(release): vX.Y.Z`.
 5. `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary> (see CHANGELOG.md)"`, then
    `release-check X.Y.Z --stage final`.
-6. Do not push unless asked; give the user the push command.
+6. When the user asked to publish a GitHub Release, extract the exact version
+   section with `checkpoint.py release-notes X.Y.Z --output <notes path>` and use
+   that full file as the description — never the tag summary. Do not push or
+   publish unless asked; otherwise give the user the commands.
 
-Tag rules: published tags are immutable (fix forward with a new patch version); a
-local-only wrong tag may be recreated, but tell the user; never amend, rebase or
-squash a commit that carries a tag.
+Tag rules: published tags are immutable (fix forward with a patch version); a
+local-only wrong tag may be recreated, but tell the user; never rewrite a tagged commit.
 
 ## 5. Branching & history hygiene
 

@@ -23,6 +23,24 @@ or a bare `git commit`.
 - Install the message hook from this copy: `$CP install-hook`.
 - **Commit locally only.** Never run `git push`, `gh release`, `git tag`, or a
   forge API call unless the user asked for that exact action. The user pushes.
+- **Changelog before tags.** `CHANGELOG.md` is the source of truth for release
+  notes. Keep its `Unreleased` entries current for notable user-visible
+  changes. Before creating a release tag, make sure the section for that
+  version is complete, accurate and written for humans: move the `Unreleased`
+  entries under the exact version heading with the date, cover
+  Added/Changed/Fixed/Security from every commit since the previous tag (audit
+  the range with `git log` or the local `git-history` skill), and describe
+  behavior and impact instead of bare commit hashes or internal churn. Never
+  tag a version whose changelog section is missing, empty or stale;
+  `release-check` blocks the bump and final stages until the section is real.
+- **Full GitHub Release description.** When creating a tag and the user
+  explicitly asked to publish the GitHub Release, extract the complete version
+  section with `$CP release-notes X.Y.Z --output <notes path>` and pass that
+  file to `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes path>`
+  (or `gh release edit` for an unpublished release). Never substitute the
+  one-line tag summary or generated notes. If the release is fixed before
+  publishing, keep the tag and release notes in sync. Do not push, tag or
+  publish a release unless the user asked for that exact action.
 - **Never create a merge commit as part of a checkpoint.** Do not run `git pull`
   or `git merge` while recording work. If `origin/master` and local `master`
   have diverged, stop and report it: the user decides between

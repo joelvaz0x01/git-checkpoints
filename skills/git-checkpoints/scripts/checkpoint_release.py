@@ -4,10 +4,11 @@
 # SPDX-License-Identifier: MIT
 
 # -*- coding: utf-8 -*-
-"""`checkpoint.py release-check`: version sources, changelog and release stages.
+"""`checkpoint.py release-check` and `release-notes`: version sources, changelog
+sections, release stages and the notes used as a release description.
 
-Read-only: it inspects the repository and reports failures; it never bumps a
-version or creates a tag.
+`release-check` is read-only: it reports failures and never bumps a version or
+creates a tag. `release-notes` prints or atomically writes one version section.
 """
 from __future__ import annotations
 
@@ -16,11 +17,13 @@ import json
 import os
 import re
 import shlex
+import sys
+import tempfile
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
 import commit_lint
-from checkpoint_common import Report, finish, git, read_text, toplevel
+from checkpoint_common import CheckpointError, Report, finish, git, read_text, toplevel
 from checkpoint_secrets import _secrets_hint
 
 
@@ -265,12 +268,214 @@ def _version_pattern(version: str) -> str:
 
 
 def changelog_has(root: str, rel: str, version: str) -> bool:
-    text = read_text(os.path.join(root, rel)) or ""
-    # `## 1.4.0`, `## [1.4.0] - 2026-01-02`, `v1.4.0`, `Version 1.4.0`, `Release 1.4.0`, `Changes in 1.4.0`,
-    # `1.4.0 (2026-01-02)`, `=== 1.4.0 ===`; but not `1.4.01`, `11.4.0` or (for 1.4.0) `1.4.0-rc.1`
-    pat = re.compile(r"^\s*(?:#{1,6}\s*|=+\s*|\*\*)?(?:(?:version|release|changes in)\s+)?\[?v?%s\]?(?![\w.-])"
-                     % _version_pattern(version), re.M | re.I)
-    return bool(pat.search("\n".join(text.splitlines()[:400])))
+    """Whether the changelog has a heading for `version` (with or without body text)."""
+    return changelog_section(root, rel, version) is not None
+
+
+_ATX_HEADING_RE = re.compile(r"^[ \t]*(#{1,6})[ \t]*(.*?)[ \t]*#*[ \t]*$")
+_FENCE_OPEN_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+_FENCE_CLOSE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*$")
+_LINK_DEF_RE = re.compile(r"^[ \t]*\[[^\]]+\]:")
+_LIST_ITEM_RE = re.compile(r"^[ \t]*(?:[-*+>]|\d+[.)])\s")
+
+
+def _changelog_path(root: str, rel: str) -> str:
+    return rel if os.path.isabs(rel) else os.path.join(root, rel)
+
+
+def _changelog_text(root: str, rel: str) -> str:
+    return read_text(_changelog_path(root, rel)) or ""
+
+
+def _setext_level(line: str) -> int:
+    s = line.strip()
+    if len(s) >= 3 and set(s) == {"="}:
+        return 1
+    if len(s) >= 3 and set(s) == {"-"}:
+        return 2
+    return 0
+
+
+def _pseudo_heading_level(line: str) -> int:
+    s = line.strip()
+    if len(s) > 4 and s.startswith("**") and s.endswith("**") and s.count("**") == 2:
+        if s[2:-2].strip():
+            return 2
+    if len(s) > 6 and s.startswith("===") and s.endswith("==="):
+        inner = s[3:-3].strip()
+        if inner and not set(inner) <= {"="}:
+            return 2
+    return 0
+
+
+def _strip_comments(line: str, in_comment: bool) -> Tuple[str, bool]:
+    """Remove HTML comments from one line, tracking a comment that spans lines."""
+    parts = []
+    pos = 0
+    while pos < len(line):
+        if in_comment:
+            end = line.find("-->", pos)
+            if end < 0:
+                return "".join(parts), True
+            in_comment = False
+            pos = end + 3
+        else:
+            start = line.find("<!--", pos)
+            if start < 0:
+                parts.append(line[pos:])
+                break
+            parts.append(line[pos:start])
+            end = line.find("-->", start + 4)
+            if end < 0:
+                return "".join(parts), True
+            pos = end + 3
+    return "".join(parts), in_comment
+
+
+def _active_lines(lines: Sequence[str]) -> List[str]:
+    """Blank fenced code and HTML comments so heading detection only sees Markdown."""
+    active: List[str] = []
+    fence: Optional[str] = None
+    in_comment = False
+    for line in lines:
+        if fence is not None:
+            m = _FENCE_CLOSE_RE.match(line)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = None
+            active.append("")
+            continue
+        visible, in_comment = _strip_comments(line, in_comment)
+        m = _FENCE_OPEN_RE.match(visible)
+        if m:
+            fence = m.group(1)
+            active.append("")
+            continue
+        active.append(visible)
+    return active
+
+
+def _looks_like_release_heading(line: str) -> bool:
+    text = line.strip()
+    text = re.sub(r"^(?:\*{2,}|_{2,}|={2,})\s*", "", text)
+    text = re.sub(r"\s*(?:\*{2,}|_{2,}|={2,})$", "", text)
+    text = re.sub(r"^(?:version|release|changes in)\s+", "", text, flags=re.I)
+    text = text.lstrip("[")
+    return bool(re.match(r"(?:v?\d+(?:\.\d+)+(?:[-._]?[A-Za-z0-9.-]+)?|unreleased)(?![\w-])",
+                         text, re.I))
+
+
+def _is_version_heading_text(text: str, version: str) -> bool:
+    """Whether a heading-like line names `version`, not a version mentioned in prose."""
+    text = text.strip()
+    if not text or _LINK_DEF_RE.match(text):  # a Markdown link definition is not a section heading
+        return False
+    text = re.sub(r"^(?:\*{2,}|_{2,}|={2,})\s*", "", text)
+    text = re.sub(r"\s*(?:\*{2,}|_{2,}|={2,})$", "", text)
+    text = re.sub(r"^(?:version|release|changes in)\s+", "", text, flags=re.I)
+    text = text.lstrip("[")
+    m = re.match(r"v?%s" % _version_pattern(version), text, re.I)
+    if not m:
+        return False
+    tail = text[m.end():]
+    if tail[:1] and re.match(r"[\w.-]", tail[:1]):
+        return False  # 1.4.01, 11.4.0 and 1.4.0-rc.1 are different versions
+    tail = tail.lstrip()
+    if tail.startswith("]"):
+        tail = tail[1:].lstrip()
+    if not tail:
+        return True
+    # Allow a date or annotation after the version: `(2026-12-01)`, `- 2026-12-01`,
+    # `: notes`, `+build`. Reject prose such as `1.4.0 for details`.
+    return tail[0] in "-–—:(,+["
+
+
+def _parse_headings(active: Sequence[str]) -> List[Tuple[int, int, str, int]]:
+    """Return (start line, level, heading text, body start line) for release headings."""
+    found: List[Tuple[int, int, str, int]] = []
+    i = 0
+    while i < len(active):
+        line = active[i]
+        if not line.strip():
+            i += 1
+            continue
+        m = _ATX_HEADING_RE.match(line)
+        if m:
+            found.append((i, len(m.group(1)), m.group(2), i + 1))
+            i += 1
+            continue
+        if (i + 1 < len(active) and _setext_level(active[i + 1]) and not _setext_level(line)
+                and not _LIST_ITEM_RE.match(line) and not _LINK_DEF_RE.match(line)):
+            found.append((i, _setext_level(active[i + 1]), line.strip(), i + 2))
+            i += 2
+            continue
+        level = _pseudo_heading_level(line)
+        if level and _looks_like_release_heading(line):
+            found.append((i, level, line.strip(), i + 1))
+        i += 1
+    return found
+
+
+def changelog_section(root: str, rel: str, version: str) -> Optional[str]:
+    """The body of the `version` section, without its heading; None when there is no heading."""
+    text = _changelog_text(root, rel)
+    if not text:
+        return None
+    lines = text.splitlines()
+    headings = _parse_headings(_active_lines(lines))
+    for pos, (_index, level, heading_text, start) in enumerate(headings):
+        if not _is_version_heading_text(heading_text, version):
+            continue
+        end = len(lines)
+        for other, other_level, _other_text, _start in headings[pos + 1:]:
+            if other_level <= level:
+                end = other
+                break
+        body = list(lines[start:end])
+        while body and (not body[-1].strip() or _LINK_DEF_RE.match(body[-1].strip())):
+            body.pop()
+        return "\n".join(body).strip("\n")
+    return None
+
+
+def _section_has_content(section: str) -> bool:
+    """Whether a changelog section has text besides headings, comments and link definitions."""
+    text = re.sub(r"(?s)<!--.*?-->", "", section)
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if _ATX_HEADING_RE.match(line) or _setext_level(line) or _pseudo_heading_level(line):
+            continue
+        if _LINK_DEF_RE.match(s):
+            continue
+        return True
+    return False
+
+
+def _write_notes(path: str, text: str) -> str:
+    """Write release notes atomically, refusing a symlink at the destination."""
+    target = os.path.abspath(os.path.expanduser(path))
+    if os.path.islink(target):
+        raise CheckpointError("refusing to write release notes through a symlink: %s" % target)
+    directory = os.path.dirname(target) or "."
+    try:
+        os.makedirs(directory, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".release-notes-", dir=directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+    except OSError as e:
+        raise CheckpointError("cannot write release notes to %s: %s" % (target, e))
+    return target
+
 
 def _status(root: str) -> Tuple[List[str], List[str]]:
     """(tracked changes, untracked files) from NUL-separated porcelain output.
@@ -315,6 +520,13 @@ def add_parser(sub) -> None:
                    help="the tag is the version (e.g. Go modules): skip version-file checks")
     r.add_argument("--json", action="store_true")
 
+    n = sub.add_parser("release-notes", help="print a version's full changelog section (read-only)",
+                       description="Extract the complete section for one version from the changelog. "
+                                   "Use it as the release description instead of a summary.")
+    n.add_argument("version", help="the released version, e.g. 1.4.0 or v1.4.0")
+    n.add_argument("--changelog", metavar="FILE", help="changelog file (default: detect it)")
+    n.add_argument("--output", metavar="FILE", help="write the notes to FILE instead of stdout")
+
 
 def cmd_release_check(a: argparse.Namespace) -> int:
     root = toplevel()
@@ -343,6 +555,38 @@ def cmd_release_check(a: argparse.Namespace) -> int:
     else:
         _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only)
     return finish(rep, a.json)
+
+
+def cmd_release_notes(a: argparse.Namespace) -> int:
+    root = toplevel()
+    version = a.version[1:] if a.version[:1] in ("v", "V") else a.version
+    if not SEMVER_RE.match(version):
+        print("release-notes: '%s' is not a valid SemVer version (X.Y.Z[-pre][+build])" % a.version,
+              file=sys.stderr)
+        return 1
+    if a.changelog:
+        rel = os.path.abspath(os.path.expanduser(a.changelog))
+        if not os.path.isfile(rel):
+            raise CheckpointError("changelog not found: %s" % a.changelog)
+    else:
+        rel = find_changelog(root)
+        if not rel:
+            raise CheckpointError("no changelog found at the repository root, docs/ or doc/")
+    section = changelog_section(root, rel, version)
+    display = os.path.relpath(rel, root) if os.path.isabs(rel) else rel
+    if section is None:
+        print("release-notes: %s has no section for %s" % (display, version), file=sys.stderr)
+        return 1
+    if not _section_has_content(section):
+        print("release-notes: the %s section in %s is empty; write complete release notes first"
+              % (version, display), file=sys.stderr)
+        return 1
+    text = section.rstrip() + "\n"
+    if a.output:
+        print("wrote %s" % _write_notes(a.output, text))
+    else:
+        sys.stdout.write(text)
+    return 0
 
 
 def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, sources, changelog, tag_only):
@@ -404,10 +648,16 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
                 rep.info("other mentions of %s" % cur,
                          "review, update only if it is THIS project's version: " + "; ".join(hits[:10]))
     if changelog:
-        if changelog_has(root, changelog, version):
-            rep.warn("changelog", "%s already has an entry for %s" % (changelog, version))
+        section = changelog_section(root, changelog, version)
+        if section is not None:
+            if _section_has_content(section):
+                rep.warn("changelog", "%s already has an entry for %s" % (changelog, version))
+            else:
+                rep.warn("changelog", "%s already has an empty %s section; write complete release notes"
+                         % (changelog, version))
         else:
-            rep.info("changelog", "%s: move Unreleased entries under a '%s' heading" % (changelog, version))
+            rep.info("changelog", "%s: move Unreleased entries under a '%s' heading and write complete "
+                     "release notes" % (changelog, version))
     else:
         rep.info("changelog", "none found; release notes are up to the project")
     _secrets_hint(rep)
@@ -428,10 +678,14 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
             else:
                 rep.fail("version in %s" % s.path, "is %s, expected %s" % (s.version, version))
     if changelog:
-        if changelog_has(root, changelog, version):
-            rep.ok("changelog", "%s has a %s entry" % (changelog, version))
-        else:
+        section = changelog_section(root, changelog, version)
+        if section is None:
             rep.fail("changelog", "%s has no heading for %s" % (changelog, version))
+        elif not _section_has_content(section):
+            rep.fail("changelog", "%s has an empty %s section; write complete release notes"
+                     % (changelog, version))
+        else:
+            rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
     if tag_only:
         rep.info("version bump", "--tag-only: the tag is the version, so there is nothing to bump")
     else:
@@ -473,8 +727,16 @@ def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, source
             else:
                 rep.fail("version in %s" % s.path, "is %s, expected %s" % (s.version, version))
     if changelog:
-        rep.ok("changelog", "%s has a %s entry" % (changelog, version)) if changelog_has(
-            root, changelog, version) else rep.fail("changelog", "%s has no heading for %s" % (changelog, version))
+        section = changelog_section(root, changelog, version)
+        if section is None:
+            rep.fail("changelog", "%s has no heading for %s" % (changelog, version))
+        elif not _section_has_content(section):
+            rep.fail("changelog", "%s has an empty %s section; write complete release notes"
+                     % (changelog, version))
+        else:
+            rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
+            rep.info("release notes", "full %s section: checkpoint.py release-notes %s --output <notes path>"
+                     % (version, version))
     rc, subject, _ = git(["log", "-1", "--format=%s", "HEAD"], root)
     subject = subject.strip()
     rep.ok("release commit subject", subject) if tag in subject or version in subject else rep.warn(

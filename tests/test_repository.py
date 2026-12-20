@@ -197,6 +197,21 @@ class Repository(unittest.TestCase):
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
 
+    def test_release_rules_require_complete_changelog_notes(self):
+        for rel in ("AGENTS.md", "skills/git-checkpoints/references/release.md",
+                    "skills/git-checkpoints/SKILL.md", "skills/git-checkpoints/agents/portable-rules.md"):
+            text = " ".join(self.read(rel).split())
+            self.assertIn("release-notes", text, rel)
+            self.assertIn("CHANGELOG.md", text, rel)
+            self.assertRegex(text, r"(?:full|complete) .*section|section .*complete", rel)
+        agents = " ".join(self.read("AGENTS.md").split())
+        self.assertIn("Full GitHub Release description", agents)
+        self.assertIn("--notes-file", agents)
+        self.assertIn("release-check", agents)
+        release = " ".join(self.read("skills/git-checkpoints/references/release.md").split())
+        self.assertIn("gh release create", release)
+        self.assertIn("never replace it with the one-line tag summary", release.lower())
+
     def test_graphify_output_is_ignored(self):
         self.assertIn("graphify-out/", self.read(".gitignore"))
         self.assertNotIn("graphify-out", self.read(".gitattributes"))

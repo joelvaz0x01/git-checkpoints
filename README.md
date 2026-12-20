@@ -63,8 +63,8 @@ is usable without installing anything.
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret
   scanning.
 
-The helpers never prompt and never modify anything outside the repository and
-its git directory.
+The helpers never prompt. Except for an explicit `release-notes --output` path,
+they never modify anything outside the repository and its git directory.
 
 ## Platform support
 
@@ -108,7 +108,12 @@ python3 skills/git-checkpoints/scripts/checkpoint.py draft-path
 python3 skills/git-checkpoints/scripts/checkpoint.py commit -F <draft>
 python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
+python3 skills/git-checkpoints/scripts/checkpoint.py release-notes 1.4.0 --output <notes file>
 ```
+
+`release-check` verifies the release and requires a non-empty changelog section
+for the version. When a GitHub Release is requested, `release-notes` extracts
+that complete section for its description; the tag message is only a pointer.
 
 Write the commit message to the absolute path printed by `draft-path`;
 `commit -F` warns when given another file and leaves that file in place. See

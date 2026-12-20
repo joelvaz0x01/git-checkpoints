@@ -17,6 +17,8 @@ prompt and print plain text. `CP` below is `python3 "{{SKILL}}/scripts/checkpoin
   was committed; add `--if-changes` to make "nothing staged" a harmless exit 0.
 - `CP secrets [--since-last-tag]` — gitleaks scan (skipped when not installed).
 - `CP release-check X.Y.Z --stage pre|bump|final` — release verification.
+- `CP release-notes X.Y.Z --output <notes path>` — full changelog section for a
+  GitHub Release description (never a shorter tag summary).
 
 Rules:
 
@@ -34,7 +36,9 @@ Rules:
 4. A secret found by the scan is never committed: remove it, tell the user to
    rotate it, and do not bypass the scan. False positives are the user's call.
 5. Tag only when the user explicitly asks for release X.Y.Z, and follow
-   `{{SKILL}}/references/release.md`. Never push unless asked.
+   `{{SKILL}}/references/release.md`. Make the version's `CHANGELOG.md` section
+   complete and human-readable (Added/Changed/Fixed/Security), and use that full
+   section as the GitHub Release description when asked. Never push unless asked.
 6. Never claim a test or scan result you did not run. If a gate fails, do not
    commit; report it.
 7. The project's own conventions (CLAUDE.md, AGENTS.md, CONTRIBUTING.md,

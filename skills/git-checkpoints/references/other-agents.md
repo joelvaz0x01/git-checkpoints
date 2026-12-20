@@ -8,7 +8,8 @@ instruction file. Nothing else differs: the commands are identical.
 ## What the skill assumes of the agent
 
 - It can run a command and read its exit status and text output.
-- It can write a file (the commit message draft).
+- It can write a file (the commit message draft, and a release notes file with
+  `release-notes --output`).
 - It does **not** need: a TTY, interactive prompts (there are none), network access,
   a specific shell (no pipes, heredocs or `&&` in any documented command), colour
   (output is plain text, safe on narrow consoles), or a tool named in any particular way.
@@ -21,7 +22,7 @@ Output is human-readable by default; `--json` is available on `gates`,
 | Code | Meaning |
 |---|---|
 | 0 | success (including "nothing to do" and "gitleaks not installed") |
-| 1 | a check failed: lint error, leaks, release-check `FAIL`, commit refused or failed |
+| 1 | a check failed: lint error, leaks, release-check `FAIL`, missing/empty release notes, commit refused or failed |
 | 2 | usage, environment or configuration error (not a repository, bad flag, bad config, `--require` without gitleaks) |
 
 ## Getting the rules into an agent that has no skill loader

@@ -36,7 +36,7 @@ class EdgePaths(Repo):
         self.assertEqual(r.returncode, 1)                                  # no tracked changes: bump never happened
         self.write("package.json", '{"version": "1.0.0"}')
         self.write("package-lock.json", '{"version": "0.9.0"}')
-        self.write("CHANGELOG.md", "## 1.0.0\n")
+        self.write("CHANGELOG.md", "## 1.0.0\n- thing\n")
         self.commit_all("chore: add node files\n")
         git(self.tmp, "tag", "-a", "v1.0.0", "-m", "r")
         r = cp(self.tmp, "release-check", "1.0.0", "--stage", "final")

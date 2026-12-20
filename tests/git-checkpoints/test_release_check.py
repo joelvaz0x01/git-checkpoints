@@ -109,7 +109,7 @@ class ReleaseCheck(Repo):
     def test_final_fails_when_tag_not_on_head(self):
         self.cmake_repo()
         self.write("CMakeLists.txt", "project(demo VERSION 1.4.0)\n")
-        self.write("CHANGELOG.md", "## 1.4.0\n")
+        self.write("CHANGELOG.md", "## 1.4.0\n- thing\n")
         self.commit_all("chore(release): v1.4.0\n\nBump.\n")
         git(self.tmp, "tag", "-a", "v1.4.0", "-m", "r")
         self.write("x.txt", "later")
@@ -138,13 +138,113 @@ class ReleaseCheck(Repo):
         r = self.check("1.1.0", "--stage", "bump")                    # changelog edits count as release files
         self.assertNotIn("also modified", r.stdout)
 
+    def test_release_notes_extracts_only_the_full_version_section(self):
+        self.write("CHANGELOG.md",
+                   "# Changelog\n\n## [Unreleased]\n- next\n\n"
+                   "## [1.4.0] - 2026-12-01\n\n### Added\n- new thing\n  continued\n\n"
+                   "### Fixed\n- old bug\n\n"
+                   "## [1.3.0] - 2026-11-01\n- previous\n")
+        self.commit_all()
+        r = cp(self.tmp, "release-notes", "1.4.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("### Added", r.stdout)
+        self.assertIn("- new thing\n  continued", r.stdout)
+        self.assertIn("### Fixed", r.stdout)
+        self.assertNotIn("Unreleased", r.stdout)
+        self.assertNotIn("1.3.0", r.stdout)
+        self.assertNotIn("previous", r.stdout)
+        notes = os.path.join(self.tmp, "release-notes.md")
+        r = cp(self.tmp, "release-notes", "v1.4.0", "--output", notes)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("wrote ", r.stdout)
+        with open(notes, encoding="utf-8") as fh:
+            self.assertIn("### Added", fh.read())
+
+    def test_release_notes_heading_styles_match_the_check(self):
+        heading_styles = [
+            ("1.4.0", "## 1.4.0\n- thing\n"),
+            ("1.4.0", "Release 1.4.0\n-----------\n- thing\n"),
+            ("1.4.0", "1.4.0 (2026-12-01)\n==================\n- thing\n"),
+            ("1.4.0", "**1.4.0**\n- thing\n"),
+            ("1.4.0", "=== 1.4.0 ===\n- thing\n"),
+            ("1.4.0", "### Changes in 1.4.0\n- thing\n"),
+            ("1.4.0-rc.1", "## 1.4.0rc1\n- thing\n"),
+        ]
+        for version, body in heading_styles:
+            self.write("CHANGELOG.md", "# Changelog\n\n%s" % body)
+            self.assertEqual(checkpoint_release.changelog_section(self.tmp, "CHANGELOG.md", version),
+                             "- thing", body)
+        self.write("CHANGELOG.md", "## 1.4.0-rc.1\n- prerelease\n")
+        self.assertIsNone(checkpoint_release.changelog_section(self.tmp, "CHANGELOG.md", "1.4.0"))
+        self.write("CHANGELOG.md", "Fixed a bug in version 1.4.0 of the parser\n")
+        self.assertIsNone(checkpoint_release.changelog_section(self.tmp, "CHANGELOG.md", "1.4.0"))
+        self.write("CHANGELOG.md", "## 1.4.0\n- thing\n\n[1.4.0]: https://example.com/compare\n")
+        self.assertEqual(checkpoint_release.changelog_section(self.tmp, "CHANGELOG.md", "1.4.0"), "- thing")
+
+    def test_release_notes_ignore_headings_inside_code_and_note_lines(self):
+        self.write("CHANGELOG.md",
+                   "# Changelog\n\n## 1.4.0\n\n### Added\n"
+                   "```sh\n# a shell comment\n## 1.3.0\n```\n\n"
+                   "**Note:** this is a paragraph, not the next release.\n\n"
+                   "<!--\n## 1.2.0\n-->\n\n"
+                   "### Fixed\n- bug\n\n## 1.3.0\n- previous\n")
+        section = checkpoint_release.changelog_section(self.tmp, "CHANGELOG.md", "1.4.0")
+        self.assertIsNotNone(section)
+        self.assertIn("# a shell comment", section)
+        self.assertIn("## 1.3.0\n```", section)
+        self.assertIn("**Note:** this is a paragraph", section)
+        self.assertIn("### Fixed\n- bug", section)
+        self.assertNotIn("- previous", section)
+        self.assertTrue(checkpoint_release._section_has_content(section))
+
+    def test_release_notes_rejects_missing_empty_and_symlinked_outputs(self):
+        r = cp(self.tmp, "release-notes", "1.4.0")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("no changelog", r.stderr)
+        self.write("CHANGELOG.md", "## [Unreleased]\n- next\n\n[1.4.0]: https://example.com/compare\n")
+        self.commit_all()
+        r = cp(self.tmp, "release-notes", "1.4.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no section", r.stderr)
+        self.write("CHANGELOG.md", "## 1.4.0\n\n### Added\n<!-- TODO -->\n")
+        r = cp(self.tmp, "release-notes", "1.4.0")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("empty", r.stderr)
+        self.write("CHANGELOG.md", "## 1.4.0\n- thing\n")
+        target = os.path.join(self.tmp, "target.md")
+        link = os.path.join(self.tmp, "notes.md")
+        with open(target, "w") as fh:
+            fh.write("original\n")
+        try:
+            os.symlink(target, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not available")
+        r = cp(self.tmp, "release-notes", "1.4.0", "--output", link)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("symlink", r.stderr)
+        with open(target) as fh:
+            self.assertEqual(fh.read(), "original\n")
+
+    def test_release_check_rejects_an_empty_version_section(self):
+        self.cmake_repo()
+        self.write("CMakeLists.txt", "project(demo VERSION 1.4.0 LANGUAGES C)\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## 1.4.0\n\n### Added\n")
+        r = self.check("1.4.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("empty 1.4.0 section", r.stdout)
+        self.commit_all("chore(release): v1.4.0\n\nBump.\n")
+        git(self.tmp, "tag", "-a", "v1.4.0", "-m", "Release v1.4.0")
+        r = self.check("1.4.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("empty 1.4.0 section", r.stdout)
+
     def test_changelog_heading_styles_found_in_real_projects(self):
         self.cmake_repo()
         yes = ["## 1.4.0", "## [1.4.0] - 2026-12-01", "## v1.4.0", "# Version 1.4.0", "## Version 1.4.0\n\nUnreleased",
                "Release 1.4.0\n-----------", "1.4.0 (2026-12-01)\n==================", "### Changes in 1.4.0",
-               "=== 1.4.0 ===", "**1.4.0**", "[1.4.0]: https://example.com/compare"]
+               "=== 1.4.0 ===", "**1.4.0**"]
         no = ["## 1.4.01", "## 11.4.0", "## 1.4.0-rc.1", "## [Unreleased]", "Fixed a bug in version 1.4.0 of the parser",
-              "- see 1.4.0 for details", "## 1.4"]
+              "- see 1.4.0 for details", "## 1.4", "[1.4.0]: https://example.com/compare"]
         for text in yes:
             self.write("CHANGELOG.md", "# Changelog\n\n%s\n- thing\n" % text)
             self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0"), text)
@@ -171,7 +271,7 @@ class ReleaseCheck(Repo):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("package.json = 0.9.0", r.stdout)
         self.write("package.json", json.dumps({"name": "x", "version": "0.10.0"}))
-        self.write("CHANGELOG.md", "# c\n\n## 0.10.0\n")
+        self.write("CHANGELOG.md", "# c\n\n## 0.10.0\n- thing\n")
         r = self.check("0.10.0", "--stage", "bump")
         self.assertEqual(r.returncode, 0, r.stdout)          # stale lockfile is only a warning
         self.assertIn("package-lock.json", r.stdout)

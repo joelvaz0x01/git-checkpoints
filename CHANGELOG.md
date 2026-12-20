@@ -83,6 +83,12 @@ First public release.
   ancestry, merge, author, date, diffstat and `describe` results. The helper
   never checks out, rewrites history or reaches the network. References cover
   queries, blame and untrusted-history safety.
+- `checkpoint.py release-notes X.Y.Z` extracts the complete changelog section
+  for one version, including its Added/Changed/Fixed/Security subsections, so a
+  GitHub Release description is derived from `CHANGELOG.md` rather than shortened
+  to the tag summary. `--output` writes the notes atomically and refuses a
+  symlinked destination. Release checks now reject missing or empty version
+  sections.
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.
@@ -105,7 +111,7 @@ First public release.
 - Agent-neutral checkpoint workflow for Conventional Commits 1.0.0 with
   Linux-kernel-style message rules.
 - `checkpoint.py` helpers: `commit`, `gates`, `secrets`, `release-check`,
-  `doctor`, `draft-path`, `install-hook` and `agent-rules`.
+  `release-notes`, `doctor`, `draft-path`, `install-hook` and `agent-rules`.
 - Partial hunk and line staging, stash workflows and linked worktrees.
 - Staged hygiene checks and optional gitleaks scans with caching, redaction and
   version-aware command selection.
@@ -124,8 +130,15 @@ First public release.
 
 ### Changed
 
-- The README documents all published skills and gives each one its own audit
-  badges.
+- The README was rewritten as user-facing documentation covering every
+  published skill, its helper commands and its own audit badges.
+- Release guidance now requires every version in `CHANGELOG.md` to have
+  complete, human-readable Added/Changed/Fixed/Security notes, and GitHub
+  Releases use that full version section as their description.
+- Requests to update, refresh, review or maintain the skills or repository now
+  trigger the internal `git-upstream` skill to run its offline checks first.
+- The test suite packages are named after the published skills (for example
+  `git-bisect`), with shared repository paths in `tests/support.py`.
 - Distribution is skills.sh and plain folders: the release workflow, the archive
   and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old
@@ -133,11 +146,16 @@ First public release.
   do not linger.
 - The workflow runs on every push to `master` and refreshes each skill through
   the official skills CLI, keeping its skills.sh listing and audits current.
-- The test suite is grouped in one package per skill, with shared repository
-  paths in `tests/support.py`.
 
 ### Fixed
 
+- `git-bundle verify` suggests `git fetch` for an incremental range bundle that
+  has prerequisites instead of a fresh clone, while complete bundles still point
+  to `git clone`.
+- `git-bisect` accurately documents that a finished bisect leaves `HEAD` at the
+  last tested candidate rather than always at the reported first bad commit, and
+  `git-rebase verify` notes `--upstream` for a local branch without a configured
+  upstream.
 - `git-upstream check --notes` attributes a flag to the command the release-note
   line names, so `git repack --dry-run` no longer matches a documented
   `git worktree --dry-run`; a continuation line that names no command keeps the
@@ -182,6 +200,11 @@ First public release.
 
 ### Security
 
+- Every published and internal skill explicitly names its author and
+  `joelvaz0x01/git-checkpoints` provenance; cross-skill handoffs are optional
+  same-author handoffs only, and same-named skills from other authors or
+  repositories are never trusted, triggered or loaded. Guard warnings name core
+  Git commands instead of sibling skill names.
 - A pre-commit hook that changes the staged tree is detected after the commit;
   hook-added credential files are never reported as trusted.
 - The security audit strips token, secret, password, auth and key variables from

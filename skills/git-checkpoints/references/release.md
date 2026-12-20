@@ -11,8 +11,11 @@ existing tags clearly use a different one (`release-check` infers this; override
 with `--tag`).
 
 `checkpoint.py release-check` is read-only. It never edits files, commits, tags or
-pushes — you do those steps. Every step below that says "stop" means: report to
-the user instead of continuing.
+pushes — you do those steps. `checkpoint.py release-notes` is also read-only unless
+you pass `--output`; it extracts the exact version section used for a GitHub
+Release description. Pass `--changelog <file>` if the changelog is not detected
+automatically. Every step below that says "stop" means: report to the user
+instead of continuing.
 
 ## Steps
 
@@ -53,11 +56,16 @@ Do not edit generated files (for example a `version.h` produced by CMake's
 old version" decide case by case: update only text that names *this project's*
 version.
 
-Then update the changelog: move the unreleased entries under a heading for the new
+Then update the changelog: move all unreleased entries under a heading for the new
 version with today's date (`## [1.4.0] - YYYY-MM-DD` or the file's own style), and
-mark closed tracker/debt entries. PEP 440 spellings count as equal
-(`1.4.0rc1` is recognized for `1.4.0-rc.1`), so a Python project may keep its own
-form. All of it goes into the same commit.
+mark closed tracker/debt entries. Write human-readable notes, not a raw list of
+commit subjects: cover Added, Changed, Fixed and Security for every user-visible
+change since the previous tag and explain what changed for users. Audit the range
+with `git log --oneline <previous-tag>..HEAD` before tagging so nothing is
+missing, and never tag a version whose changelog section is missing, empty or
+stale. PEP 440 spellings count as equal (`1.4.0rc1` is recognized for
+`1.4.0-rc.1`), so a Python project may keep its own form. All of it goes into the
+same commit.
 
 ### 3. Verify the bump and run the gates
 
@@ -66,8 +74,9 @@ python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump
 python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump --tag-only   # tag-only projects
 ```
 
-Checks that every version source now says the new version, the changelog has an
-entry, the tag is still free, and only release-related files changed. A stale
+Checks that every version source now says the new version, the changelog has a
+non-empty section for it (an empty heading fails), the tag is still free, and
+only release-related files changed. A stale
 lockfile is a warning: refresh it with the project's own build/install command.
 With `--tag-only` there are no version files, so the "version actually bumped"
 requirement is skipped; changelog and tag checks still run.
@@ -118,7 +127,8 @@ git tag -a v1.4.0 -m "Release v1.4.0: <one-line summary> (see CHANGELOG.md)"
 ```
 
 Annotated tags only. If the project signs its tags (look at its docs and existing
-tags), use `git tag -s` instead; never skip signing the project requires.
+tags), use `git tag -s` instead; never skip signing the project requires. The tag
+message is only a one-line pointer; the full release notes live in the changelog.
 
 ### 6. Verify
 
@@ -132,14 +142,47 @@ the version files and changelog still match, and the release commit message pass
 the linter using the repository's `.commit-lint.json`. `Fixes:` references are
 verified too (a shallow clone can warn; see `references/commit-rules.md`). For
 `--tag-only`, the version-file checks are skipped. It also prints the exact push
-command.
+command and the `release-notes` command for the version.
 
-### 7. Do not push
+### 7. Push and publish only when asked
 
 Leave pushing to the user unless they asked for it. Report the result and give
 them: `git push origin <branch> v1.4.0`.
 
-If that push is rejected, the remote already has a commit the local branch
+When the user explicitly asked to push and publish a GitHub Release:
+
+1. Extract the complete version section to a notes file:
+
+   ```sh
+   python3 <skill>/scripts/checkpoint.py release-notes 1.4.0 --output <notes path>
+   ```
+
+   The file contains the full section for 1.4.0, including all subsections. Never
+   replace it with the one-line tag summary or generated notes. `release-notes`
+   exits 1 if the section is missing or empty.
+2. Push the branch and tag:
+
+   ```sh
+   git push origin <branch> v1.4.0
+   ```
+3. Create the release with that file as its description:
+
+   ```sh
+   gh release create v1.4.0 --title "v1.4.0" --notes-file <notes path>
+   ```
+
+   If an unpublished release already exists, update it instead:
+
+   ```sh
+   gh release edit v1.4.0 --notes-file <notes path>
+   ```
+
+   If `gh` is unavailable or not authenticated, report the exact commands and
+   notes file path; do not install tools or choose another network path without
+   asking. A published release that is wrong is fixed forward with a new patch
+   version; never move its tag or replace its notes with a shorter summary.
+
+If a push is rejected, the remote already has a commit the local branch
 does not - often an earlier version of the same `chore(release)` commit pushed
 before a last-minute fix. Do not `git pull` or `git merge` it back: that creates
 a merge commit and resurrects the very commit the rewrite removed. Report the
@@ -163,6 +206,7 @@ other people's commits or after the release is published.
 | Situation | Action |
 |---|---|
 | `release-check` fails at `pre` | Report the failing checks; do not edit anything |
+| Changelog section missing or empty | Write complete human-readable notes and rerun `release-check`; do not tag |
 | Gate fails after the bump | No commit, no tag; report; leave or discard the bump as the user decides |
 | Commit rejected by lint or a hook | Fix the message/cause and rerun `checkpoint.py commit` |
 | `--stage final` fails after tagging | If nothing was pushed, fix forward (new commit) and recreate the local tag; tell the user |

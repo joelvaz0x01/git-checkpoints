@@ -15,6 +15,8 @@ macOS and Windows). Subcommands:
   release-check  verify a release: preconditions (--stage pre), the version bump
                  before committing (--stage bump) and the final commit + tag
                  (--stage final). Read-only.
+  release-notes  print one version's complete changelog section, for a release
+                 description; --output writes it to a file. Read-only by default.
   secrets        scan for secrets with gitleaks - only if gitleaks is installed;
                  scoped to the smallest target (staged changes by default),
                  cached, output redacted
@@ -59,8 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Cross-platform helpers for the git-checkpoints skill (no shell, standard library only).",
     )
     ap.add_argument("--version", action="version", version="checkpoint %s" % __version__)
-    sub = ap.add_subparsers(dest="cmd", metavar="{commit,gates,release-check,secrets,doctor,draft-path,"
-                                                   "install-hook,agent-rules}")
+    sub = ap.add_subparsers(dest="cmd", metavar="{commit,gates,release-check,release-notes,secrets,doctor,"
+                                                   "draft-path,install-hook,agent-rules}")
     sub.required = True
     for module in MODULES:
         module.add_parser(sub)
@@ -82,6 +84,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             raise CheckpointError("unexpected arguments after '--'")
         handlers = {"gates": checkpoint_gates.cmd_gates,
                     "release-check": checkpoint_release.cmd_release_check,
+                    "release-notes": checkpoint_release.cmd_release_notes,
                     "secrets": checkpoint_secrets.cmd_secrets,
                     "doctor": checkpoint_agents.cmd_doctor,
                     "draft-path": checkpoint_agents.cmd_draft_path,
