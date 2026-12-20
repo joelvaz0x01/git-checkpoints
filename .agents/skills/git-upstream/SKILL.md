@@ -5,6 +5,11 @@ description: Track Git's own releases and the Linux kernel Documentation these s
 
 # Track upstream Git and Linux Documentation
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 Git removes and renames options, and these skills document a lot of them. A
 flag that worked in 2.38 can be gone in 2.50; a feature the skills gate on can
 become unconditional. The release notes say so, in a fixed format, in the same

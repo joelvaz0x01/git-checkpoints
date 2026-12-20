@@ -5,6 +5,11 @@ description: 'Read Git history as evidence with core Git - git log ranges, --fol
 
 # Read Git history as evidence
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 History questions have three shapes: a line ("when and why did this change?"),
 a content search ("which commit added or removed this text?") and a range
 ("what is in tip but not in base?"). Core Git answers all three read-only with

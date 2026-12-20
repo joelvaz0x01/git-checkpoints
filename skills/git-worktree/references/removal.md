@@ -1,5 +1,10 @@
 # Removing and pruning worktrees safely
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 There are two operations and they are not interchangeable. `git worktree
 remove` removes a working tree and its admin entry after checking it is clean;
 `git worktree prune` removes admin entries whose working trees are already

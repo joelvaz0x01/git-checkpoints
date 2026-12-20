@@ -1,5 +1,10 @@
 # Patch workflows
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 Every workflow uses only core Git and local files. The helper never runs the
 export, apply, continue or abort command for you; use it to plan, inspect and
 gate, then run the Git command yourself.

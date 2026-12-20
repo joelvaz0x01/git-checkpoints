@@ -234,7 +234,8 @@ class Plan(Base):
         r = guard(self.tmp, "plan", base + "..HEAD")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("warn  merge commit: 1 merge commit(s) are skipped by format-patch", r.stdout)
-        self.assertIn("git-bundle for full history with merges", r.stdout)
+        self.assertIn("use git bundle for full history with merges", r.stdout)
+        self.assertNotIn("git-bundle", r.stdout)
         self.assertIn("info  commits: 3 commit(s) selected", r.stdout)
 
     def test_plan_warns_about_empty_commits(self):

@@ -1,5 +1,10 @@
 # Safety: read-only archaeology and untrusted history
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 History inspection is read-only by design. The helper and the documented
 workflows do not check out, reset, restore, rebase, cherry-pick, commit, tag,
 fetch, push or write a file, and they never reach the network.

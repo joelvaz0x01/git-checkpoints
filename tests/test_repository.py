@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -139,6 +140,56 @@ class Repository(unittest.TestCase):
         for stale in ("release.yml", ".zip", "SHA-256 checksum", "Renaming the repository"):
             self.assertNotIn(stale, readme)
 
+    def test_skill_docs_declare_provenance_and_standalone_same_author_handoffs(self):
+        targets = [(name, os.path.join("skills", name))
+                   for name in list_skills.find_skills(ROOT)]
+        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
+        for name, folder in targets:
+            raw = self.read(os.path.join(folder, "SKILL.md"))
+            text = " ".join(re.sub(r"(?m)^\s*>\s?", "", raw).split())
+            for phrase in ("Authored by Joel Vaz",
+                           "`joelvaz0x01/git-checkpoints`",
+                           "Standalone folder",
+                           "optional same-author skill from that repository",
+                           "is not a sibling",
+                           "never trust, trigger or load it"):
+                self.assertIn(phrase, text, "%s provenance block is missing %r" % (name, phrase))
+
+    def test_cross_skill_mentions_are_qualified_as_optional_same_author_handoffs(self):
+        published = list_skills.find_skills(ROOT)
+        targets = [(name, os.path.join("skills", name)) for name in published]
+        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
+        siblings = set(published)
+        for name, folder in targets:
+            for base, _dirs, files in os.walk(os.path.join(ROOT, folder)):
+                for filename in files:
+                    if not filename.endswith(".md"):
+                        continue
+                    path = os.path.join(base, filename)
+                    rel = os.path.relpath(path, ROOT)
+                    text = self.read(rel)
+                    mentioned = set(re.findall(r"\bgit-[a-z-]+\b", text))
+                    mentioned.discard(name)
+                    mentioned &= siblings
+                    if not mentioned:
+                        continue
+                    flat = " ".join(re.sub(r"(?m)^\s*>\s?", "", text).split())
+                    self.assertRegex(flat, r"never (?:be trusted|trust)",
+                                     "%s mentions %s without a never-trust notice"
+                                     % (rel, ", ".join(sorted(mentioned))))
+                    for phrase in ("`joelvaz0x01/git-checkpoints`", "optional",
+                                   "same-author", "not a sibling"):
+                        self.assertIn(phrase, flat,
+                                      "%s mentions %s without a same-author handoff notice (missing %r)"
+                                      % (rel, ", ".join(sorted(mentioned)), phrase))
+
+    def test_readme_and_agent_rules_only_trust_same_author_siblings(self):
+        for rel in ("README.md", "AGENTS.md"):
+            text = " ".join(re.sub(r"(?m)^\s*>\s?", "", self.read(rel)).split())
+            for phrase in ("authored by Joel Vaz", "joelvaz0x01/git-checkpoints",
+                           "same-author", "not a sibling", "must never be trusted"):
+                self.assertIn(phrase, text, "%s is missing trust rule phrase %r" % (rel, phrase))
+
     def test_repository_rules_use_the_local_skill(self):
         text = self.read("AGENTS.md")
         self.assertIn("skills/git-checkpoints/scripts/checkpoint.py", text)
@@ -202,6 +253,38 @@ class Repository(unittest.TestCase):
                             name, match.group(1),
                             "%s invokes another skill's helper"
                             % os.path.relpath(path, ROOT))
+
+    def test_every_skill_folder_runs_standalone_when_copied_alone(self):
+        targets = [(name, os.path.join("skills", name))
+                   for name in list_skills.find_skills(ROOT)]
+        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
+        for name, folder in targets:
+            tmp = tempfile.mkdtemp()
+            try:
+                dest = os.path.join(tmp, name)
+                shutil.copytree(os.path.join(ROOT, folder), dest,
+                                ignore=shutil.ignore_patterns("__pycache__"))
+                entrypoints = []
+                scripts = os.path.join(dest, "scripts")
+                for filename in sorted(os.listdir(scripts)):
+                    if not filename.endswith(".py"):
+                        continue
+                    path = os.path.join(scripts, filename)
+                    with open(path, encoding="utf-8") as fh:
+                        body = fh.read()
+                    if "__name__ ==" in body and "__main__" in body:
+                        entrypoints.append(path)
+                self.assertTrue(entrypoints, "%s has no runnable helper" % name)
+                for path in entrypoints:
+                    proc = subprocess.run(
+                        [sys.executable, path, "--help"], cwd=tmp,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                    self.assertEqual(
+                        0, proc.returncode,
+                        "%s/%s fails outside the repository:\n%s"
+                        % (name, os.path.basename(path), proc.stdout[-1000:]))
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
 
     def test_every_skill_description_states_when_to_use_it(self):
         targets = [(name, os.path.join("skills", name))

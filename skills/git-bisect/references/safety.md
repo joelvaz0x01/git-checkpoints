@@ -1,5 +1,10 @@
 # Bisect safety: dirty trees, merges, detached HEAD and cleanup
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 A bisect checkouts many old commits into the current worktree. Anything that
 depends on the current contents being stable, or that holds uncommitted work,
 needs attention before starting.

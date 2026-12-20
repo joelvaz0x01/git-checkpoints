@@ -1,5 +1,10 @@
 # Rebase safety
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 A rebase creates new commits and moves a branch. Nothing is destroyed
 immediately — the old commits stay in the reflog and in `ORIG_HEAD` — but the
 *branch name* stops pointing at them, and anyone who built on the old commits

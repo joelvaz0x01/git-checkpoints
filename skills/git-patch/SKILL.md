@@ -5,6 +5,11 @@ description: 'Create, inspect and apply local Git patch series with core Git - g
 
 # Exchange commits as local patch files
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 A patch series moves commits between repositories without a remote. There are
 two formats, and Git has a different command for each:
 

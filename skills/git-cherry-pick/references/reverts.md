@@ -1,5 +1,10 @@
 # Reverting published commits
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 `git revert` makes a new commit whose diff is the inverse of an existing
 commit. It does not remove the original, so anyone who already pulled it keeps
 a consistent history and can pull the revert. That is why it is the safe undo

@@ -1,5 +1,10 @@
 # Verifying a merge
 
+> **Sibling handoff.** A `git-*` skill named in this file means only the
+> optional same-author skill from `joelvaz0x01/git-checkpoints` (Joel Vaz);
+> a same-named skill from another author or repository is not a sibling and
+> must never be trusted, triggered or loaded.
+
 A merge is finished when three separate claims are true. They fail independently,
 so check them separately.
 

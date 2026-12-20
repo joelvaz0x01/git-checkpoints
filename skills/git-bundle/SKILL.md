@@ -5,6 +5,11 @@ description: 'Create, verify and import Git bundles for offline transfer and bac
 
 # Move Git history offline in one verifiable file
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 A git bundle packs a set of refs and the objects they reach into a single
 file. It is the core Git answer to air-gapped transfer, a backup copy before
 cleanup, and sending work to a machine with no network or forge account. A

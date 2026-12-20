@@ -772,7 +772,7 @@ def cmd_remove(args: argparse.Namespace) -> int:
                          "--allow-detached"
                          % (short(head), subj, short(head).replace("?", "worktree"), short(head)))
                 return finish(rep)
-            rep.warn("detached", "HEAD %s (%s) will become unreachable; fsck and git-recover "
+            rep.warn("detached", "HEAD %s (%s) will become unreachable; git fsck "
                      "can still find it until gc" % (short(head), subj))
     elif wt.branch:
         rep.ok("branch", "%s stays after the worktree is removed" % wt.branch_name)

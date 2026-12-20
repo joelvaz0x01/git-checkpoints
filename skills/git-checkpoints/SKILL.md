@@ -5,6 +5,11 @@ description: Use whenever creating Git checkpoint commits in any repository, inc
 
 # Git checkpoints
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 Checkpointing is how progress gets recorded. Checkpoints are **atomic, verified,
 conventional commits**. Follow this procedure — the gates exist so that a
 checkpoint always represents a known-good state.
@@ -27,12 +32,10 @@ completions, not for savepoints. See §4.
 | `references/other-agents.md` | Using the skill from agents without a skill loader (AGENTS.md, Cursor, Copilot, …) |
 | `agents/portable-rules.md` | The short rule block that `checkpoint.py agent-rules` writes |
 
-The subcommands live in small modules next to the entry point:
-`scripts/checkpoint.py` only parses arguments and dispatches, `checkpoint_commit.py`
-gates a commit, `checkpoint_gates.py` discovers project commands,
-`checkpoint_release.py` checks a release, `checkpoint_secrets.py` wraps gitleaks,
-`checkpoint_agents.py` holds the setup commands, and `checkpoint_common.py` has
-the shared git and report helpers. Read just the module for the command at hand.
+The subcommands live in small modules beside `scripts/checkpoint.py` (parses and
+dispatches): `checkpoint_commit.py` gates commits, `checkpoint_gates.py` finds project
+commands, `checkpoint_release.py` checks releases, `checkpoint_secrets.py` wraps
+gitleaks, `checkpoint_agents.py` holds setup and `checkpoint_common.py` the helpers.
 
 Everything ships in this folder: standard-library Python 3.8+ and git, no network. The
 helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2` usage
@@ -40,13 +43,12 @@ or environment error. On a first run in a repository, `checkpoint.py doctor` sho
 what is available (git identity, signing, hooks, gitleaks).
 
 **Finding the scripts.** Below, `<skill>` is a placeholder (not an environment
-variable) for the folder that contains this SKILL.md — the path you loaded this
-file from. If you cannot tell where that is, look for a folder named
-`git-checkpoints` that contains `scripts/checkpoint.py` (for example under
-`~/.claude/skills`, `<repo>/.claude/skills` or your agent's skills directory). If a
-`commit-msg` hook installed by this skill exists, `.git/hooks/commit_lint.py` is a
-copy of the linter. If nothing can run, follow `references/commit-rules.md` by hand
-and say in your report that the linter was not run.
+variable) for the folder containing this SKILL.md. If unsure, look for a folder named
+`git-checkpoints` with `scripts/checkpoint.py` (for example under `~/.claude/skills`,
+`<repo>/.claude/skills` or your agent's skills directory). A `commit-msg` hook
+installed by this skill makes `.git/hooks/commit_lint.py` a copy of the linter. If
+nothing can run, follow `references/commit-rules.md` by hand and say in your report
+that the linter was not run.
 
 **Python.** Commands are written `python3`; if that is missing use `python`, or
 `py -3` on Windows. Every command is a single invocation — no pipes, heredocs,
@@ -88,8 +90,7 @@ never bypass hooks.
 | Tooling/config changes | `chore:` |
 | **User requests a release `X.Y.Z`** | `chore(release): vX.Y.Z` **+ version tag** — see §4 |
 
-Never checkpoint: broken builds, failing tests, generated artifacts, secrets,
-formatting violations.
+Never checkpoint: broken builds, failing tests, generated artifacts, secrets, formatting violations.
 
 ## 2. Pre-commit gates (run, don't assume)
 
@@ -117,11 +118,10 @@ guesses. The usual gate set:
    Never install gitleaks (or anything else) on your own initiative: if the repo
    handles credentials or the user wants the scan, say what to install and wait.
 
-**Docs-only checkpoints:** skip the code gates; instead verify no broken
-relative links, code samples still accurate, indexes current, doc build passes.
-If the project has no automated gates, say so in the report and do the best
-available manual check. Details and a per-ecosystem command table:
-`references/gates.md`.
+**Docs-only checkpoints:** skip the code gates; instead verify no broken relative
+links, code samples still accurate, indexes current, doc build passes. If the
+project has no automated gates, say so in the report and do the best available
+manual check. Details and a per-ecosystem command table: `references/gates.md`.
 
 ## 3. Making the commit
 

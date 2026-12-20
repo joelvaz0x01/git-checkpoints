@@ -5,6 +5,11 @@ description: 'Recover Git work that a reset, amend, rebase, branch delete or dro
 
 # Recover lost work
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 Git rarely deletes anything the moment you ask it to. A commit that loses its
 last ref stays in the object database, a reflog entry names it, and garbage
 collection waits out a grace period before removing it. Recovery is therefore

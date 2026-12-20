@@ -616,7 +616,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         shown = ", ".join(short(sha) for sha in merges[:5])
         more = " ..." if len(merges) > 5 else ""
         rep.warn("merge commit", "%d merge commit(s) are skipped by format-patch: %s%s; "
-                 "use git-bundle for full history with merges" % (len(merges), shown, more))
+                 "use git bundle for full history with merges" % (len(merges), shown, more))
     for sha, _date, title in rows:
         if not changed_paths(sha):
             rep.warn("empty patch", "%s (%s) changes no files; git am stops on an empty "

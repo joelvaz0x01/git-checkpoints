@@ -491,6 +491,7 @@ class Remove(Base):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("warn  detached:", r.stdout)
         self.assertIn("will become unreachable", r.stdout)
+        self.assertNotIn("git-recover", r.stdout)
         self.assertFalse(os.path.exists(path))
 
     def test_remove_refuses_prunable_entries(self):

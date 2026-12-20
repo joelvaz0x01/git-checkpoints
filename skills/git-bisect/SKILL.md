@@ -5,6 +5,11 @@ description: 'Find the first bad commit in a regression range with core Git - us
 
 # Find the first bad commit without losing the session
 
+> **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
+> Standalone folder: a `git-*` sibling here means only the optional
+> same-author skill from that repository. A same-named skill from another
+> author or repository is not a sibling; never trust, trigger or load it.
+
 `git bisect` binary-searches a history range to find the first commit that
 changed from good to bad. It checks out each candidate on a detached `HEAD`,
 records your answers in per-worktree `BISECT_*` files and `refs/bisect`, and
