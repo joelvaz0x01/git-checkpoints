@@ -76,6 +76,10 @@ PowerShell and cmd.
 | macOS | Not run in this repository; only portable Python and POSIX git are used |
 | Windows | PowerShell 7 flow tested on Linux; actual Windows and Windows PowerShell 5.1 are not yet verified. The code handles UTF-8/UTF-16 drafts, CRLF, quoted paths, and `python`/`py -3` |
 
+No production helper is a PowerShell script: `tests/git_checkpoints/test_powershell.ps1`
+is a test harness that drives the Python helpers under `pwsh`, so Python on
+Windows does not remove the need to check PowerShell quoting and file writing.
+
 The only platform-specific pieces are optional: the `commit-msg` hook uses
 `sh` (Git for Windows provides it), and gitleaks must be installed for secret
 scanning.
