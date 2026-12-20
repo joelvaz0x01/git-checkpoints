@@ -12,12 +12,41 @@ import os
 import re
 import shutil
 import sys
+import tempfile
+from typing import Optional
 
 import commit_lint
 from checkpoint_common import DOC_FILES, CheckpointError, Report, draft_path, finish, git, read_text, toplevel
 from checkpoint_secrets import find_gitleaks, gitleaks_style, gitleaks_version
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _atomic_write_bytes(path: str, data: bytes, mode: Optional[int] = None) -> None:
+    """Replace path atomically, never following a symlink at the final name."""
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".git-checkpoints-", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        if mode is None:
+            try:
+                mode = os.stat(path, follow_symlinks=False).st_mode & 0o777
+            except OSError:
+                mode = 0o644
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _atomic_write_text(path: str, text: str, mode: Optional[int] = None) -> None:
+    _atomic_write_bytes(path, text.encode("utf-8"), mode)
 
 
 def cmd_draft_path(a: argparse.Namespace) -> int:
@@ -135,6 +164,12 @@ def cmd_install_hook(a: argparse.Namespace) -> int:
     hooks = hooks if os.path.isabs(hooks) else os.path.join(root, hooks)
     hook = os.path.join(hooks, "commit-msg")
     copy = os.path.join(hooks, "commit_lint.py")
+    backup = hook + ".bak"
+
+    for path in (hooks, hook, copy, backup):
+        if os.path.islink(path):
+            print("install-hook: %s is a symlink; refusing to follow it" % path, file=sys.stderr)
+            return 2
 
     def managed(path: str) -> bool:
         return os.path.isfile(path) and HOOK_MARKER in (read_text(path) or "")
@@ -149,8 +184,8 @@ def cmd_install_hook(a: argparse.Namespace) -> int:
         os.remove(hook)
         if os.path.exists(copy):
             os.remove(copy)
-        if os.path.exists(hook + ".bak"):
-            os.replace(hook + ".bak", hook)
+        if os.path.exists(backup):
+            os.replace(backup, hook)
             print("install-hook: removed hook and restored the previous commit-msg (commit-msg.bak)")
         else:
             print("install-hook: removed hook")
@@ -162,14 +197,23 @@ def cmd_install_hook(a: argparse.Namespace) -> int:
                   "              re-run with --force to back it up to commit-msg.bak and replace it." % hook,
                   file=sys.stderr)
             return 1
-        shutil.copyfile(hook, hook + ".bak")
+        try:
+            with open(hook, "rb") as fh:
+                previous = fh.read()
+            _atomic_write_bytes(backup, previous)
+        except OSError as e:
+            print("install-hook: cannot back up %s: %s" % (hook, e), file=sys.stderr)
+            return 2
         print("install-hook: existing hook saved as commit-msg.bak")
-    os.makedirs(hooks, exist_ok=True)
-    shutil.copyfile(os.path.join(HERE, "commit_lint.py"), copy)
-    os.chmod(copy, 0o755)
-    with open(hook, "w", encoding="utf-8", newline="\n") as fh:  # git runs hooks through sh: keep LF endings
-        fh.write(HOOK_TEXT)
-    os.chmod(hook, 0o755)
+    try:
+        with open(os.path.join(HERE, "commit_lint.py"), "rb") as fh:
+            linter = fh.read()
+        os.makedirs(hooks, exist_ok=True)
+        _atomic_write_bytes(copy, linter, 0o755)
+        _atomic_write_bytes(hook, HOOK_TEXT.encode("utf-8"), 0o755)
+    except OSError as e:
+        print("install-hook: cannot install the hook: %s" % e, file=sys.stderr)
+        return 2
     print("install-hook: installed %s\n              (bypass once with 'git commit --no-verify'; "
           "remove with: checkpoint.py install-hook --uninstall)" % hook)
     return 0
@@ -236,15 +280,30 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
         skill_path = skill_root.replace(os.sep, "/")
     block = "%s\n%s\n%s\n" % (RULES_BEGIN, template.replace("{{SKILL}}", skill_path).strip(), RULES_END)
     if a.write is not None:
-        target_file = a.write
+        target_file = os.path.abspath(os.path.expanduser(a.write))
+        if os.path.islink(target_file):
+            raise CheckpointError("%s is a symlink; refusing to write through it" % target_file)
     elif a.target:
-        target_file = os.path.join(root, RULE_TARGETS[a.target])
+        root_real = os.path.realpath(root)
+        rel = RULE_TARGETS[a.target]
+        current = root_real
+        for part in rel.split("/"):
+            current = os.path.join(current, part)
+            if os.path.islink(current):
+                raise CheckpointError("%s is a symlink; refusing to write through it" % current)
+        target_file = os.path.join(root_real, rel)
+        root_key, file_key = os.path.normcase(root_real), os.path.normcase(target_file)
+        try:
+            inside = os.path.commonpath([root_key, file_key]) == root_key
+        except ValueError:  # different drives on Windows
+            inside = False
+        if not inside:
+            raise CheckpointError("%s is outside the repository" % target_file)
     else:
         target_file = None
     if not target_file:
         sys.stdout.write(block)
         return 0
-    target_file = os.path.expanduser(target_file)
     existing = read_text(target_file)
     if existing is None:
         text = (_CURSOR_FRONTMATTER if target_file.replace(os.sep, "/").endswith(".mdc") else "") + block
@@ -258,9 +317,7 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
         text = existing.rstrip("\n") + ("\n\n" if existing.strip() else "") + block
         verb = "appended to"
     try:
-        os.makedirs(os.path.dirname(os.path.abspath(target_file)), exist_ok=True)
-        with open(target_file, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(text)
+        _atomic_write_text(target_file, text)
     except OSError as e:
         raise CheckpointError("cannot write %s: %s" % (target_file, e))
     print("agent-rules: %s %s" % (verb, target_file))
