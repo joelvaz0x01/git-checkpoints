@@ -261,6 +261,16 @@ class Verify(Base):
         self.assertIn("info  trust:", r.stdout)
         self.assertIn("info  next: git clone ", r.stdout)
 
+    def test_verify_an_incremental_bundle_suggests_fetch_not_clone(self):
+        self.two_commits()
+        path = self.make_bundle("update.bundle", "HEAD~1..main")
+        r = guard(self.tmp, "verify", path)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("info  prerequisites: 1 commit(s):", r.stdout)
+        self.assertIn("info  next: git fetch ", r.stdout)
+        self.assertIn("refs/heads/main:refs/heads/imported", r.stdout)
+        self.assertNotIn("git clone", r.stdout)
+
     def test_verify_names_missing_prerequisites(self):
         first, _second = self.two_commits()
         path = self.make_bundle("update.bundle", "HEAD~1..HEAD")

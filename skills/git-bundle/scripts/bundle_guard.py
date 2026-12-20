@@ -506,7 +506,23 @@ def cmd_verify(args: argparse.Namespace) -> int:
             rep.warn("tips", "the bundle lists no refs")
         rep.info("trust", "a bundle is untrusted data; review the tips before importing "
                  "and isolate history you do not trust")
-        rep.info("next", "git clone %s <dir>" % shlex.quote(path))
+        if complete:
+            rep.info("next", "git clone %s <dir>" % shlex.quote(path))
+        else:
+            branch = next((ref for _sha, ref in heads if ref.startswith("refs/heads/")),
+                          None)
+            if branch is None and heads and heads[0][1] == "HEAD":
+                branch = "HEAD"
+            if branch:
+                rep.info("next", "git fetch %s %s:refs/heads/imported"
+                         % (shlex.quote(path), branch))
+                rep.info("note", "fills refs/heads/imported in a repository that has the "
+                         "prerequisites; choose another destination ref if you prefer")
+            elif heads:
+                rep.info("next", "git fetch %s %s"
+                         % (shlex.quote(path), heads[0][1]))
+            else:
+                rep.info("next", "git fetch %s HEAD" % shlex.quote(path))
         return finish(rep)
     detail = first_error(err or out) or "git bundle verify exited %d" % rc
     rep.fail("verify", detail)
