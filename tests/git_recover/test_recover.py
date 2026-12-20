@@ -90,6 +90,14 @@ class Find(Base):
         self.assertIn("ever touched", r.stdout)
         self.assertNotIn("Traceback", r.stderr)
 
+    def test_find_quotes_paths_in_next_commands(self):
+        self.commit("notes;touch marker.txt", "x\n")
+        self.remove("notes;touch marker.txt")
+        r = rec(self.tmp, "find", "notes;touch marker.txt")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("'notes;touch marker.txt'", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "marker.txt")))
+
 
 class Show(Base):
     def test_show_does_not_run_a_textconv_helper(self):
@@ -149,6 +157,13 @@ class Rescue(Base):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("HEAD already reaches", r.stdout)
 
+    def test_rescue_quotes_branch_names_in_next_commands(self):
+        sha = self.commit("a.txt", "a\n")
+        r = rec(self.tmp, "rescue", sha, "--branch", "keep;x")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("git switch 'keep;x'", r.stdout)
+        self.assertIn("git branch -D 'keep;x'", r.stdout)
+
 
 class Files(Base):
     def test_file_restores_a_deleted_path_from_its_parent(self):
@@ -194,6 +209,73 @@ class Files(Base):
         self.assertEqual(2, r.returncode)
         self.assertIn("outside the repository", r.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "..", "escape.txt")))
+
+    def test_file_restores_a_non_ascii_path_without_ls_tree_quoting(self):
+        name = "caf\u00e9 notes.txt"
+        self.commit(name, "content\n")
+        self.remove(name)
+        r = rec(self.tmp, "file", "HEAD~1", name)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        target = os.path.join(self.tmp, "recovered", name)
+        with open(target, encoding="utf-8") as fh:
+            self.assertEqual("content\n", fh.read())
+        self.assertIn(name, r.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "newlines in filenames are POSIX-only")
+    def test_file_restores_a_path_containing_a_newline(self):
+        name = "line\nbreak.txt"
+        self.commit(name, "newline\n")
+        self.remove(name)
+        r = rec(self.tmp, "file", "HEAD~1", name)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        target = os.path.join(self.tmp, "recovered", name)
+        with open(target, encoding="utf-8") as fh:
+            self.assertEqual("newline\n", fh.read())
+
+    def test_file_rejects_destinations_inside_git(self):
+        self.commit("a.txt", "a\n")
+        gitdir = git(self.tmp, "rev-parse", "--absolute-git-dir").stdout.strip()
+        for dest in (".git/restored.txt", os.path.join(gitdir, "restored.txt"), ".GIT/restored.txt"):
+            r = rec(self.tmp, "file", "HEAD", "a.txt", "--to", dest)
+            self.assertEqual(2, r.returncode, dest + ": " + r.stderr)
+            self.assertIn("git", r.stderr)
+        self.assertFalse(os.path.lexists(os.path.join(gitdir, "restored.txt")))
+
+    def test_file_rejects_the_actual_git_directory_of_a_linked_worktree(self):
+        self.commit("a.txt", "a\n")
+        linked = os.path.join(self.tmp, "linked")
+        r = git(self.tmp, "worktree", "add", "-q", linked, "-b", "linked")
+        self.assertEqual(0, r.returncode, r.stderr)
+        actual = git(linked, "rev-parse", "--absolute-git-dir").stdout.strip()
+        dest = os.path.join(actual, "restored.txt")
+        r = rec(linked, "file", "HEAD", "a.txt", "--to", dest)
+        self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+        self.assertFalse(os.path.lexists(dest))
+
+    def test_file_refuses_a_symlinked_destination_existing_or_dangling(self):
+        self.commit("a.txt", "a\n")
+        outside = tempfile.mkdtemp()
+        try:
+            for target_name in ("existing.txt", "missing.txt"):
+                target = os.path.join(outside, target_name)
+                if target_name == "existing.txt":
+                    with open(target, "w", encoding="utf-8") as fh:
+                        fh.write("keep\n")
+                link = os.path.join(self.tmp, "taken-" + target_name)
+                try:
+                    os.symlink(target, link)
+                except (OSError, NotImplementedError):
+                    self.skipTest("symlinks are not available")
+                r = rec(self.tmp, "file", "HEAD", "a.txt", "--to", os.path.basename(link))
+                self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+                self.assertIn("symlink", r.stderr)
+                if target_name == "existing.txt":
+                    with open(target, encoding="utf-8") as fh:
+                        self.assertEqual("keep\n", fh.read())
+                else:
+                    self.assertFalse(os.path.exists(target))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
 
 
 class Blobs(Base):
@@ -246,6 +328,33 @@ class Blobs(Base):
         r = rec(self.tmp, "blob", sha, "--to", "recovered/big.bin")
         self.assertEqual(1, r.returncode)
         self.assertIn("over the", r.stderr)
+
+    def test_blob_rejects_git_directory_and_symlink_destinations(self):
+        self.commit("a.txt", "a\n")
+        self.write("scratch.txt", "staged\n")
+        git(self.tmp, "add", "scratch.txt")
+        self.reset_hard("HEAD")
+        sha = rec(self.tmp, "blobs").stdout.splitlines()[1].split()[0]
+        full = git(self.tmp, "rev-parse", sha).stdout.strip()
+        r = rec(self.tmp, "blob", full, "--to", ".git/restored.txt")
+        self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+        self.assertIn("inside .git", r.stderr)
+        self.assertFalse(os.path.lexists(os.path.join(self.tmp, ".git", "restored.txt")))
+
+        outside = tempfile.mkdtemp()
+        try:
+            victim = os.path.join(outside, "created.txt")
+            link = os.path.join(self.tmp, "taken.bin")
+            try:
+                os.symlink(victim, link)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are not available")
+            r = rec(self.tmp, "blob", full, "--to", "taken.bin")
+            self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+            self.assertIn("symlink", r.stderr)
+            self.assertFalse(os.path.exists(victim))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
 
 
 class Verify(Base):

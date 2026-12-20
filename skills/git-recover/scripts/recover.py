@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -391,20 +392,25 @@ def cmd_blob(args: argparse.Namespace) -> int:
     size = blob_size(sha)
     if size > MAX_BLOB_BYTES:
         print("error: blob is %d bytes, over the %d byte limit; read it with "
-              "git cat-file blob %s" % (size, MAX_BLOB_BYTES, sha), file=sys.stderr)
+              "git cat-file blob %s" % (size, MAX_BLOB_BYTES, shlex.quote(sha)), file=sys.stderr)
         return 1
+    payload = run_bytes(["cat-file", "blob", sha])
     try:
-        dest = prepare_destination(args.to)
+        dest, created = prepare_destination(args.to)
     except RecoverError as e:
         print("error: " + clean(str(e)), file=sys.stderr)
         return 2
-    if os.path.exists(dest):
+    if os.path.lexists(dest):
+        cleanup_dirs(created)
         print("error: %s already exists; refusing to overwrite it" % clean(dest), file=sys.stderr)
         return 1
-    payload = run_bytes(["cat-file", "blob", sha])
-    with open(dest, "wb") as fh:
-        fh.write(payload)
-    print("wrote %s (%d bytes) from blob %s" % (dest, len(payload), sha[:12]))
+    try:
+        write_new_file(dest, payload)
+    except RecoverError as e:
+        cleanup_dirs(created)
+        print("error: " + clean(str(e)), file=sys.stderr)
+        return 1 if "already exists" in str(e) else 2
+    print("wrote %s (%d bytes) from blob %s" % (clean(dest), len(payload), sha[:12]))
     print("  the file is untracked until you add it")
     return 0
 
@@ -418,15 +424,16 @@ def cmd_find(args: argparse.Namespace) -> int:
             print("  " + clean(line))
         newest = deleted[0].split(" ", 1)[0]
         print("\nthe file is still in the parent commit:")
-        print("  git show %s^:%s" % (newest, args.path))
-        print("restore it with: recover.py file %s^ %s --to <path>" % (newest, args.path))
+        print("  git show %s" % shlex.quote("%s^:%s" % (newest, args.path)))
+        print("restore it with: recover.py file %s %s --to <path>"
+              % (shlex.quote(newest + "^"), shlex.quote(args.path)))
         return 0
     if touched:
         print("no commit deleted %s, but history touches it:" % clean(args.path))
         for line in touched:
             print("  " + clean(line))
         print("\nit may have been renamed rather than deleted; follow it with:")
-        print("  git log --follow -- %s" % args.path)
+        print("  git log --follow -- %s" % shlex.quote(args.path))
         return 0
     print("no commit in any ref has ever touched %s" % clean(args.path))
     print("if the file was never committed, only the editor or the filesystem has it")
@@ -481,30 +488,58 @@ def cmd_rescue(args: argparse.Namespace) -> int:
         print("error: cannot create %s: %s" % (name, clean(err.strip())), file=sys.stderr)
         return 1
     print("created %s at %s" % (name, sha))
-    print("  inspect: git log --stat --oneline %s" % name)
-    print("  keep:    git switch %s" % name)
-    print("  discard: git branch -D %s" % name)
+    print("  inspect: git log --stat --oneline %s" % shlex.quote(name))
+    print("  keep:    git switch %s" % shlex.quote(name))
+    print("  discard: git branch -D %s" % shlex.quote(name))
     if is_ancestor(sha, "HEAD"):
         print("note: HEAD already reaches this commit, so nothing was lost")
     return 0
 
 
-def prepare_destination(dest: str) -> str:
-    """Create the parent directories of a restore target, refusing symlinks.
+def cleanup_dirs(created: Sequence[str]) -> None:
+    """Remove empty directories a failed restore created, newest first."""
+    for directory in reversed(created):
+        try:
+            os.rmdir(directory)
+        except OSError:
+            pass
+
+
+def prepare_destination(dest: str):
+    """Validate and prepare a restore target, returning (path, created_dirs).
 
     A tracked symlink named like the default destination directory would
     otherwise redirect a write outside the repository, so every component is
     walked from the repository root and a symlink anywhere in the path stops
-    the restore.
+    the restore. The Git directory is never a valid restore destination.
     """
     root = os.path.realpath(toplevel())
+    git_dir_path = os.path.realpath(git_dir())
     path = dest if os.path.isabs(dest) else os.path.join(root, dest)
-    parent = os.path.dirname(os.path.abspath(path))
-    rel = os.path.relpath(parent, root)
-    if rel == os.pardir or rel.startswith(os.pardir + os.sep):
+    path = os.path.abspath(path)
+    parent = os.path.dirname(path)
+    rel_parent = os.path.relpath(parent, root)
+    if rel_parent == os.pardir or rel_parent.startswith(os.pardir + os.sep):
         raise RecoverError("%s is outside the repository; pass --to inside it" % dest)
+    rel_path = os.path.relpath(path, root)
+    if rel_path == os.curdir:
+        raise RecoverError("%s is the repository root; pass a file path" % dest)
+    if rel_path == os.pardir or rel_path.startswith(os.pardir + os.sep):
+        raise RecoverError("%s is outside the repository; pass --to inside it" % dest)
+    parts = [part for part in rel_path.split(os.sep) if part not in ("", os.curdir)]
+    if any(part.casefold() == ".git" for part in parts):
+        raise RecoverError("%s is inside .git; choose a path in the worktree" % dest)
+    path_key, git_key = os.path.normcase(path), os.path.normcase(git_dir_path)
+    try:
+        in_git_dir = os.path.commonpath([path_key, git_key]) == git_key
+    except ValueError:  # different drives on Windows
+        in_git_dir = False
+    if in_git_dir:
+        raise RecoverError("%s is inside the git directory; choose a path in the worktree" % dest)
+
     current = root
-    for part in rel.split(os.sep):
+    missing = []
+    for part in rel_parent.split(os.sep):
         if part in ("", os.curdir):
             continue
         current = os.path.join(current, part)
@@ -514,33 +549,76 @@ def prepare_destination(dest: str) -> str:
             if not os.path.isdir(current):
                 raise RecoverError("%s is not a directory" % current)
         else:
-            os.mkdir(current)
+            missing.append(current)
     if os.path.islink(path):
         raise RecoverError("%s is a symlink; refusing to write through it" % path)
-    return path
 
+    created = []
+    try:
+        for directory in missing:
+            try:
+                os.mkdir(directory)
+            except FileExistsError:
+                if os.path.islink(directory) or not os.path.isdir(directory):
+                    raise RecoverError("%s is not a directory" % directory)
+            else:
+                created.append(directory)
+    except RecoverError:
+        cleanup_dirs(created)
+        raise
+    except OSError as e:
+        cleanup_dirs(created)
+        raise RecoverError("cannot create %s: %s" % (directory, e))
+    return path, created
+
+
+def write_new_file(dest: str, payload: bytes) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(dest, flags, 0o666)
+    except FileExistsError:
+        raise RecoverError("%s already exists; refusing to overwrite it" % dest)
+    except OSError as e:
+        raise RecoverError("cannot write %s: %s" % (dest, e))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(payload)
+    except OSError as e:
+        try:
+            os.unlink(dest)
+        except OSError:
+            pass
+        raise RecoverError("cannot write %s: %s" % (dest, e))
 
 def cmd_file(args: argparse.Namespace) -> int:
     sha = rev_parse(args.sha)
     if not sha:
         print("error: %s is not a commit in this repository" % clean(args.sha), file=sys.stderr)
         return 1
-    rc, out, err = git_text(["ls-tree", sha, "--", args.path])
+    rc, out, err = git_text(["ls-tree", "-z", sha, "--", args.path])
     if rc != 0:
         print("error: cannot read %s at %s: %s"
               % (clean(args.path), sha, clean(err.strip())), file=sys.stderr)
         return 1
-    lines = [line for line in out.splitlines() if line.strip()]
-    if not lines:
+    entries = [entry for entry in out.split("\0") if entry]
+    if not entries:
         print("error: %s does not exist in %s" % (clean(args.path), sha), file=sys.stderr)
         print("it may be under another name in that commit; try: git ls-tree -r %s" % sha,
               file=sys.stderr)
         return 1
-    if len(lines) > 1:
+    if len(entries) > 1:
         print("error: %s matches %d entries in %s; pass an exact path"
-              % (clean(args.path), len(lines), sha), file=sys.stderr)
+              % (clean(args.path), len(entries), sha), file=sys.stderr)
         return 2
-    mode, kind, blob, name = lines[0].split(None, 3)
+    header, sep, name = entries[0].partition("\t")
+    fields = header.split()
+    if not sep or len(fields) != 3:
+        print("error: cannot parse the ls-tree entry for %s in %s"
+              % (clean(args.path), sha), file=sys.stderr)
+        return 1
+    mode, kind, blob = fields
     if kind != "blob":
         print("error: %s is a %s, not a file" % (clean(name), kind), file=sys.stderr)
         return 1
@@ -548,21 +626,27 @@ def cmd_file(args: argparse.Namespace) -> int:
         print("error: %s is a symlink; restore it by hand so it points where you intend"
               % clean(name), file=sys.stderr)
         return 1
+    payload = run_bytes(["cat-file", "blob", blob])
     try:
-        dest = prepare_destination(args.to or os.path.join("recovered",
-                                                           os.path.basename(name)))
+        dest, created = prepare_destination(args.to or os.path.join("recovered",
+                                                                    os.path.basename(name)))
     except RecoverError as e:
         print("error: " + clean(str(e)), file=sys.stderr)
         return 2
-    if os.path.exists(dest):
+    if os.path.lexists(dest):
+        cleanup_dirs(created)
         print("error: %s already exists; refusing to overwrite it" % clean(dest), file=sys.stderr)
         print("pick another path with --to", file=sys.stderr)
         return 1
-    payload = run_bytes(["cat-file", "blob", blob])
-    with open(dest, "wb") as fh:
-        fh.write(payload)
-    print("wrote %s (%d bytes) from %s:%s" % (dest, len(payload), short(sha), name))
-    print("  compare: git diff --no-index -- %s <original>" % dest)
+    try:
+        write_new_file(dest, payload)
+    except RecoverError as e:
+        cleanup_dirs(created)
+        print("error: " + clean(str(e)), file=sys.stderr)
+        return 1 if "already exists" in str(e) else 2
+    print("wrote %s (%d bytes) from %s:%s"
+          % (clean(dest), len(payload), short(sha), clean(name)))
+    print("  compare: git diff --no-index -- %s <original>" % shlex.quote(dest))
     print("  the file is untracked until you add it")
     return 0
 
