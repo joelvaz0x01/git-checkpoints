@@ -167,8 +167,26 @@ First public release.
   behind a green workflow.
 - The skill frontmatter descriptions are quoted as valid YAML, so skills.sh
   publishes `git-rebase` and `git-recover` instead of rejecting them.
+- `git-recover` refuses restore destinations inside `.git`, inside the real git
+  directory of a linked worktree, or through a symlink; it parses `ls-tree -z`
+  so non-ASCII and newline paths restore correctly, and quotes every path and
+  ref in the commands it prints.
+- `checkpoint.py` writes agent rules, hook files and the secrets cache through
+  atomic replacements, refuses symlinked hook and rule targets, and quotes the
+  branch and tag in the release push hint.
+- `git-cherry-pick` and `git-rebase` quote branch, revision and upstream names
+  in the next command they print.
+- `git-upstream` reads documented flags only from command-like code spans and
+  fenced blocks, and reports an ambiguous command instead of guessing when a
+  flag belongs to more than one documented command.
 
 ### Security
 
 - A pre-commit hook that changes the staged tree is detected after the commit;
   hook-added credential files are never reported as trusted.
+- The security audit strips token, secret, password, auth and key variables from
+  the third-party `npx` environment while keeping telemetry opt-outs; badge
+  files are written atomically and symlinked badges are refused. The workflow
+  passes matrix names through `env` and refuses to publish symlinked artifacts.
+- `tools/list_skills.py` rejects skill folder names that are not safe path
+  components, so the audit matrix cannot be poisoned by a crafted folder name.
