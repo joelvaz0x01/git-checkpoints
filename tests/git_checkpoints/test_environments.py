@@ -175,7 +175,8 @@ class Environments(Repo):
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
             proc.stdout.readline()
             proc.stdout.close()                                  # like `| head -1`
-            err = proc.stderr.read()
+            with proc.stderr:
+                err = proc.stderr.read()
             proc.wait()
             self.assertNotIn("Traceback", err, "%s %s" % (os.path.basename(script), args))
             self.assertNotIn("BrokenPipe", err)
