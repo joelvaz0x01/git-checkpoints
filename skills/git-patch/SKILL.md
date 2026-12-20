@@ -1,6 +1,6 @@
 ---
 name: git-patch
-description: 'Create, inspect and apply local Git patch series with core Git - git format-patch, git am, git apply, git diff, range-diff and patch verification. Export commits as mailbox patches or raw diffs, verify untrusted patch files before applying them, carry a series between machines offline without a network, email sender or forge, handle git am conflicts and empty patches, and check whether a patch is already applied. Core Git only: plan a series, gate git am --continue, and keep format-patch, am and apply distinct.'
+description: 'Create, inspect and apply local Git patch series with core Git - git format-patch, git am, git apply, git diff, range-diff and patch verification. Export commits as mailbox patches or raw diffs, verify untrusted patch files before applying them, carry a series between machines offline without a network, email sender or forge, handle git am conflicts and empty patches, and check whether a patch is already applied. Use whenever someone asks to export commits as patch files, apply a patch series, apply a raw diff, check a patch before applying it, resolve a git am conflict, or see whether a patch is already applied. Core Git only: plan a series, gate git am --continue, and keep format-patch, am and apply distinct.'
 ---
 
 # Exchange commits as local patch files

@@ -128,7 +128,8 @@ class Files(unittest.TestCase):
         self.assertLessEqual(len(desc), 1024)
         for word in ("patch", "series", "format-patch", "am", "apply", "mailbox",
                      "untrusted", "verify", "offline", "network", "forge",
-                     "conflict", "empty"):
+                     "conflict", "empty", "use whenever", "export commits as patch files",
+                     "apply a patch series", "resolve a git am conflict"):
             self.assertIn(word, desc.lower())
 
     def test_referenced_files_exist(self):

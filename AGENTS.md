@@ -35,6 +35,12 @@ or a bare `git commit`.
   commit; report the failure.
 - The project's own rules in this file override the skill defaults.
 
+A request to update, refresh, review or maintain these skills or this
+repository automatically triggers `git-upstream`
+(`.agents/skills/git-upstream/SKILL.md`), which runs its offline `doctor` and
+`check` commands and evaluates whether any repository or skill change is
+needed before anything is edited.
+
 The rest of the procedure, including release and secret handling, is in
 `skills/git-checkpoints/references/`. Merge procedure: `skills/git-merge/SKILL.md`.
 Rebase procedure: `skills/git-rebase/SKILL.md`. Cherry-pick and revert

@@ -1,6 +1,6 @@
 ---
 name: git-history
-description: 'Read Git history as evidence with core Git - git log ranges, --follow across renames, -S and -G pickaxe searches, git blame line attribution, git show, git diff, git grep at a revision, ancestry checks with merge-base and git describe. Answers when and why a line changed, which commit added or removed text, and what is in a range, without checkout, rewrite or network. Core Git only: read-only archaeology distinct from reflog recovery and bisect regression search.'
+description: 'Read Git history as evidence with core Git - git log ranges, --follow across renames, -S and -G pickaxe searches, git blame line attribution, git show, git diff, git grep at a revision, ancestry checks with merge-base and git describe. Use whenever someone asks when a line changed, which commit added or removed text, what is in a range, why a file changed, or how two revisions relate, or needs a bounded git log, pickaxe search, git blame or git show. Answers when and why a line changed, which commit added or removed text, and what is in a range, without checkout, rewrite or network. Core Git only: read-only archaeology distinct from reflog recovery and bisect regression search.'
 ---
 
 # Read Git history as evidence

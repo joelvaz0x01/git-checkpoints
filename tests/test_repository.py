@@ -186,8 +186,10 @@ class Repository(unittest.TestCase):
     def test_skill_docs_only_invoke_their_own_helper(self):
         # A skill folder is copied or installed on its own, so a command in
         # its docs must not point at another skill's scripts directory.
-        for name in list_skills.find_skills(ROOT):
-            folder = os.path.join(ROOT, "skills", name)
+        targets = [(name, os.path.join(ROOT, "skills", name))
+                   for name in list_skills.find_skills(ROOT)]
+        targets.append(("git-upstream", os.path.join(ROOT, ".agents", "skills", "git-upstream")))
+        for name, folder in targets:
             for base, _dirs, files in os.walk(folder):
                 for filename in files:
                     if not filename.endswith(".md"):
@@ -200,6 +202,19 @@ class Repository(unittest.TestCase):
                             name, match.group(1),
                             "%s invokes another skill's helper"
                             % os.path.relpath(path, ROOT))
+
+    def test_every_skill_description_states_when_to_use_it(self):
+        targets = [(name, os.path.join("skills", name))
+                   for name in list_skills.find_skills(ROOT)]
+        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
+        for name, folder in targets:
+            text = self.read(os.path.join(folder, "SKILL.md"))
+            match = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+            self.assertIsNotNone(match, name)
+            description = re.search(r"^description:\s*(.+)$", match.group(1), re.M)
+            self.assertIsNotNone(description, "%s has no description" % name)
+            self.assertIn("use whenever", description.group(1).lower(),
+                          "%s description has no automatic use trigger" % name)
 
     def test_every_skill_folder_has_a_skill_md(self):
         for skill in list_skills.find_skills(ROOT):

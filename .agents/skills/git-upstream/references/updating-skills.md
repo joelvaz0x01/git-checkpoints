@@ -1,7 +1,8 @@
 # Updating the skills after a Git release
 
 Use this when a new Git version is out, when someone asks whether a skill still
-matches Git, or before adding a version gate. The goal is a small commit that
+matches Git, when someone asks to update, refresh, review or maintain the skills
+or this repository, or before adding a version gate. The goal is a small commit that
 changes a claim and the code behind it together, says which Git it was checked
 against, and does not claim anything that was not run.
 
@@ -14,6 +15,12 @@ python3 .agents/skills/git-upstream/scripts/upstream.py check
 python3 .agents/skills/git-upstream/scripts/upstream.py notes <tag> --section "UI"
 python3 .agents/skills/git-upstream/scripts/upstream.py check --notes <tag>
 ```
+
+A request to update, refresh, review or maintain the skills or this repository
+starts with the offline `doctor` and `check`. Add `latest`, `check --notes` and
+`linux` when the request asks about current upstream state. If no documented
+flag, version gate, helper constant, skill trigger or repository document needs
+to change, report what was checked and stop without editing.
 
 ## 1. See what is new
 

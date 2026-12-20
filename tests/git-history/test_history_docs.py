@@ -127,7 +127,9 @@ class Files(unittest.TestCase):
         self.assertGreater(len(desc), 100)
         self.assertLessEqual(len(desc), 1024)
         for word in ("history", "log", "blame", "pickaxe", "range", "read-only",
-                     "network", "checkout", "rewrite", "recovery", "bisect"):
+                     "network", "checkout", "rewrite", "recovery", "bisect",
+                     "use whenever", "when a line changed", "added or removed text",
+                     "which commit"):
             self.assertIn(word, desc.lower())
 
     def test_referenced_files_exist(self):

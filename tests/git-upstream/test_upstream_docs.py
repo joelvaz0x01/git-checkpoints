@@ -29,8 +29,22 @@ class Docs(unittest.TestCase):
         text = read("SKILL.md")
         self.assertTrue(text.startswith("---\nname: git-upstream\n"))
         description = text.split("description:", 1)[1].split("\n", 1)[0].lower()
-        for word in ("release", "tags", "flags", "version", "documentation"):
+        for word in ("release", "tags", "flags", "version", "documentation",
+                     "use whenever", "update", "refresh", "maintain",
+                     "repository", "skills"):
             self.assertIn(word, description)
+
+    def test_update_request_triggers_an_offline_evaluation(self):
+        text = read("SKILL.md")
+        for phrase in ("## When asked to update the skills or this repository",
+                       "`doctor` and `check`", "`latest`", "`check --notes <tag>`",
+                       "`linux`", "Evaluate whether any documented flag",
+                       "If nothing does", "report",
+                       "references/updating-skills.md",
+                       "A newer upstream release"):
+            self.assertIn(phrase, text, phrase)
+        self.assertIn("update, refresh, review or maintain",
+                      read(os.path.join("references", "updating-skills.md")))
 
     def test_this_skill_is_internal_not_published(self):
         self.assertFalse(os.path.exists(os.path.join(SKILLS, "git-upstream")))
@@ -91,7 +105,7 @@ class Docs(unittest.TestCase):
         text = read(os.path.join("references", "updating-skills.md"))
         for phrase in ("doctor", "latest", "check --notes", "--grep=--flag",
                        "FEATURE_MIN", "MERGE_TREE_MIN", "GPL-2.0", "unittest discover",
-                       "linux --accept"):
+                       "linux --accept", "update, refresh, review or maintain"):
             self.assertIn(phrase, text)
 
     def test_linux_reference_names_the_tracked_sources(self):
