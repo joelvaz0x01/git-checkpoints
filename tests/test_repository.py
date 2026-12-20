@@ -46,6 +46,12 @@ class ListSkills(unittest.TestCase):
             self.assertEqual(0, list_skills.main(["--root", self.tmp]))
         self.assertEqual(["alpha", "zeta"], json.loads(out.getvalue()))
 
+    def test_invalid_skill_folder_name_is_rejected(self):
+        self.write("skills/bad;name/SKILL.md", "body\n")
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                list_skills.find_skills(self.tmp)
+
     def test_missing_skills_is_an_error(self):
         self.write("README.md", "nothing to list\n")
         with contextlib.redirect_stderr(io.StringIO()):
@@ -112,8 +118,10 @@ class Repository(unittest.TestCase):
         self.assertIn("tools/list_skills.py", text)
         self.assertIn("matrix:", text)
         self.assertIn("fromJSON(needs.skills.outputs.list)", text)
-        self.assertIn('--skill "${{ matrix.skill }}"', text)
-        self.assertIn("security/badges/${{ matrix.skill }}", text)
+        self.assertIn("SKILL: ${{ matrix.skill }}", text)
+        self.assertIn('--skill "$SKILL"', text)
+        self.assertIn('security/badges/$SKILL', text)
+        self.assertNotIn("--skill \"${{ matrix.skill }}\"", text)
         self.assertIn("merge-multiple: true", text)
 
     def test_security_workflow_prunes_stale_badges(self):

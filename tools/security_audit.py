@@ -28,9 +28,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -201,21 +203,37 @@ def badge(key: str, entry: Optional[Dict]) -> Dict:
     return result
 
 
+def _atomic_write_text(path: str, text: str) -> None:
+    directory = os.path.dirname(os.path.abspath(path)) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".security-badge-", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def write_badges(directory: str, entries: Dict[str, Dict]) -> List[str]:
     os.makedirs(directory, exist_ok=True)
     changed = []
     for key, _short, _full, _slug in PROVIDERS:
         path = os.path.join(directory, key + ".json")
+        if os.path.islink(path):
+            raise OSError("%s is a symlink; refusing to write through it" % path)
         text = json.dumps(badge(key, entries.get(key)), indent=2, sort_keys=True) + "\n"
         old = None
         try:
             with open(path, encoding="utf-8") as fh:
                 old = fh.read()
-        except OSError:
-            pass
+        except (OSError, UnicodeError):
+            old = None
         if old != text:
-            with open(path, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
+            _atomic_write_text(path, text)
             changed.append(path)
     return changed
 
@@ -230,6 +248,32 @@ def repository_is_public(source: str, token: Optional[str], fetch: Callable = fe
     if status == 200 and isinstance(data, dict):
         return not bool(data.get("private"))
     return None
+
+
+def child_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Environment for the third-party npx process: no credentials, telemetry prefs kept."""
+    source = os.environ if environ is None else environ
+    env: Dict[str, str] = {}
+    for name, value in source.items():
+        segments = [part for part in re.split(r"[^A-Za-z0-9]+", name.upper()) if part]
+        compact = "".join(segments)
+        sensitive = (
+            any(
+                part in ("TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS",
+                         "AUTH", "AUTHORIZATION", "APIKEY")
+                or part.endswith(("TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL",
+                                  "CREDENTIALS", "APIKEY"))
+                for part in segments
+            )
+            or any(marker in compact for marker in (
+                "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "APIKEY",
+                "PRIVATEKEY", "ACCESSKEY"))
+        )
+        if sensitive:
+            continue
+        env[name] = value
+    env["npm_config_ignore_scripts"] = "true"
+    return env
 
 
 def request_audit(
@@ -265,10 +309,7 @@ def request_audit(
         "--metadata",
         json.dumps({"trigger": "git-checkpoints security workflow"}),
     ]
-    env = dict(os.environ)
-    env["npm_config_ignore_scripts"] = "true"
-    env.pop("DISABLE_TELEMETRY", None)
-    env.pop("DO_NOT_TRACK", None)
+    env = child_environment()
     try:
         proc = runner(
             command,
@@ -386,7 +427,11 @@ def main(argv=None) -> int:
                 merged.update(refreshed)
                 entries = merged
 
-    changed = write_badges(args.badges, entries)
+    try:
+        changed = write_badges(args.badges, entries)
+    except (OSError, UnicodeError) as exc:
+        print("error: cannot write badges: %s" % exc, file=sys.stderr)
+        return 2
     for key, _short, full, _slug in PROVIDERS:
         entry = entries.get(key) or {}
         status = derive_status(entry) if entry else "pending"
@@ -402,7 +447,7 @@ def main(argv=None) -> int:
         try:
             with open(args.summary, "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(report)
-        except OSError as exc:
+        except (OSError, UnicodeError) as exc:
             print("warning: cannot write summary: %s" % exc, file=sys.stderr)
     if refresh_failed:
         print("error: %s" % note, file=sys.stderr)

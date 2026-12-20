@@ -18,8 +18,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from typing import List, NoReturn
+
+SKILL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def fail(message: str) -> NoReturn:
@@ -38,6 +41,8 @@ def find_skills(root: str) -> List[str]:
         if os.path.islink(path):
             fail("refusing to list symlinked skill %s" % path)
         if os.path.isdir(path) and os.path.isfile(os.path.join(path, "SKILL.md")):
+            if not SKILL_NAME_RE.match(name):
+                fail("invalid skill folder name %r; use letters, digits, '.', '_' or '-'" % name)
             names.append(name)
     if not names:
         fail("no skill folders with SKILL.md under %s" % skills_dir)

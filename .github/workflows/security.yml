@@ -56,14 +56,15 @@ jobs:
       - name: Collect the audit results for ${{ matrix.skill }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          SKILL: ${{ matrix.skill }}
         run: >-
           python tools/security_audit.py
           --source "$GITHUB_REPOSITORY"
-          --skill "${{ matrix.skill }}"
+          --skill "$SKILL"
           --request
           --timeout 900
           --interval 20
-          --badges "$RUNNER_TEMP/security/badges/${{ matrix.skill }}"
+          --badges "$RUNNER_TEMP/security/badges/$SKILL"
           --summary "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v6
         with:
@@ -102,6 +103,10 @@ jobs:
           # This branch is generated: anything this run did not produce is
           # stale (a removed skill, the old flat layout, or the old Markdown
           # audit reports that skills.sh pages replace).
+          if find "$RUNNER_TEMP/security" -type l -print -quit | grep -q .; then
+            echo "refusing to publish symlinked artifact files" >&2
+            exit 1
+          fi
           git rm -r -q --ignore-unmatch -- security/audits
           mkdir -p security/badges
           cp -R "$RUNNER_TEMP/security/badges/." security/badges/

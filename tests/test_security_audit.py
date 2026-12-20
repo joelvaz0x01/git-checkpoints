@@ -141,10 +141,13 @@ class AuditParsing(unittest.TestCase):
             seen.update(kwargs)
             return Result()
 
-        note, found, requested = sa.request_audit(
-            "owner/repo", "demo", 0, 1,
-            fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
-        )
+        with mock.patch.dict(os.environ, {
+                "GITHUB_TOKEN": "ghs_secret_value", "GH_TOKEN": "gh_secret_value",
+                "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1"}, clear=False):
+            note, found, requested = sa.request_audit(
+                "owner/repo", "demo", 0, 1,
+                fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
+            )
         self.assertTrue(requested)
         self.assertIn("all providers reported", note)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
@@ -155,6 +158,30 @@ class AuditParsing(unittest.TestCase):
         self.assertIn("--no-lockfile", command)
         self.assertIn("--metadata", command)
         self.assertEqual("true", seen["env"]["npm_config_ignore_scripts"])
+        self.assertNotIn("GITHUB_TOKEN", seen["env"])
+        self.assertNotIn("GH_TOKEN", seen["env"])
+        self.assertEqual("1", seen["env"]["DISABLE_TELEMETRY"])
+        self.assertEqual("1", seen["env"]["DO_NOT_TRACK"])
+
+    def test_child_environment_drops_credentials_and_keeps_telemetry_opt_outs(self):
+        source = {
+            "PATH": "/usr/bin",
+            "GITHUB_TOKEN": "x", "GH_TOKEN": "x", "NPM_TOKEN": "x", "NODE_AUTH_TOKEN": "x",
+            "ACTIONS_RUNTIME_TOKEN": "x", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "x",
+            "MY_API_KEY": "x", "APIKEY": "x", "SERVICE_SECRET": "x", "DB_PASSWORD": "x",
+            "AWS_SECRET_ACCESS_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock",
+            "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "npm_config_ignore_scripts": "false",
+        }
+        env = sa.child_environment(source)
+        self.assertEqual("/usr/bin", env["PATH"])
+        self.assertEqual("1", env["DISABLE_TELEMETRY"])
+        self.assertEqual("1", env["DO_NOT_TRACK"])
+        self.assertEqual("true", env["npm_config_ignore_scripts"])
+        for key in ("GITHUB_TOKEN", "GH_TOKEN", "NPM_TOKEN", "NODE_AUTH_TOKEN",
+                    "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "MY_API_KEY",
+                    "APIKEY", "SERVICE_SECRET", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY",
+                    "SSH_AUTH_SOCK"):
+            self.assertNotIn(key, env, key)
 
     def test_request_audit_polls_the_configured_endpoints(self):
         seen = []
@@ -249,6 +276,39 @@ class AuditMain(unittest.TestCase):
         self.assertEqual([], sa.write_badges(self.badges, sa.parse_detail(DETAIL)))
         with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
             self.assertEqual("Gen Agent Trust Hub", json.load(fh)["label"])
+
+    def test_invalid_utf8_badge_is_replaced_cleanly(self):
+        os.makedirs(self.badges, exist_ok=True)
+        path = os.path.join(self.badges, "gen.json")
+        with open(path, "wb") as fh:
+            fh.write(b"\xff\xfe not utf-8")
+        changed = sa.write_badges(self.badges, sa.parse_detail(DETAIL))
+        self.assertIn(path, changed)
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual("Gen Agent Trust Hub", json.load(fh)["label"])
+
+    def test_symlinked_badge_is_rejected_without_touching_the_target(self):
+        os.makedirs(self.badges, exist_ok=True)
+        victim = os.path.join(self.tmp, "victim.json")
+        with open(victim, "w", encoding="utf-8") as fh:
+            fh.write("original\n")
+        link = os.path.join(self.badges, "gen.json")
+        try:
+            os.symlink(victim, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not available")
+        with self.assertRaises(OSError):
+            sa.write_badges(self.badges, sa.parse_detail(DETAIL))
+        with open(victim, encoding="utf-8") as fh:
+            self.assertEqual("original\n", fh.read())
+
+    def test_badge_write_error_is_reported_as_an_environment_error(self):
+        with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
+                mock.patch.object(sa, "write_badges", side_effect=OSError("disk full")):
+            code, output = self.main("--source", "owner/repo")
+        self.assertEqual(2, code)
+        self.assertIn("cannot write badges", output)
+        self.assertNotIn("Traceback", output)
 
     def test_source_is_required(self):
         code, output = self.main("--source", "")
