@@ -18,7 +18,7 @@ against the new text.
 | `Documentation/maintainer/rebasing-and-merging.rst` | `git-rebase` | Rebase only private history, do not rebase other people's published branches, keep a stable base point |
 
 Adding a fourth source means adding it to `LINUX_DOCS`, naming it in the skill
-that uses it, and letting the docs contract test in `tests/git_upstream/`
+that uses it, and letting the docs contract test in `tests/git-upstream/`
 check that the skill text really mentions the file.
 
 ## How `linux` works

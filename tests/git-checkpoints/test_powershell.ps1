@@ -3,7 +3,7 @@
 
 # PowerShell end-to-end test of the skill, written the way a PowerShell-driven agent would use it.
 # Run with PowerShell 7+ (Linux, macOS or Windows) from the repository root:
-#   pwsh -NoProfile -File tests/git_checkpoints/test_powershell.ps1
+#   pwsh -NoProfile -File tests/git-checkpoints/test_powershell.ps1
 # Optional: $env:GITLEAKS_TEST_BIN = path to a gitleaks binary enables the secrets-scan check.
 param([string]$SkillSrc = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "skills/git-checkpoints"))
 $ErrorActionPreference = 'Stop'
