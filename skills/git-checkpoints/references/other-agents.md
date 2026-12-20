@@ -68,8 +68,8 @@ Updating means re-running the command from a newer copy of the skill.
 
 ## PowerShell
 
-Verified with real PowerShell 7.7 (on Linux): `tests/test_powershell.ps1` drives the whole
-flow the way a PowerShell agent would (`python3 tests/test_powershell.py` runs it when `pwsh` is
+Verified with real PowerShell 7.7 (on Linux): `tests/git-checkpoints/test_powershell.ps1` drives the whole
+flow the way a PowerShell agent would (`python3 tests/git-checkpoints/test_powershell.py` runs it when `pwsh` is
 installed; the tests live next to the skill, not inside it). It covers paths with spaces and non-ASCII characters, drafts written with
 `Set-Content -Encoding utf8` / `utf8BOM`, `Out-File -Encoding unicode` (UTF-16, what Windows
 PowerShell 5 writes for `>`), `Out-File`, `>`, CRLF here-strings and line-by-line `Add-Content`,

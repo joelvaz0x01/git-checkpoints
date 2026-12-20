@@ -149,6 +149,9 @@ First public release.
 
 ### Fixed
 
+- The PowerShell reference in `other-agents.md` points to
+  `tests/git-checkpoints/` after the test package rename, and the docs tests
+  reject stale `tests/git_*` paths.
 - `git-bundle verify` suggests `git fetch` for an incremental range bundle that
   has prerequisites instead of a fresh clone, while complete bundles still point
   to `git clone`.

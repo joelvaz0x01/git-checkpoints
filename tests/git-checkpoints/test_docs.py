@@ -195,7 +195,7 @@ class Files(unittest.TestCase):
     def test_no_stale_names(self):
         for path in DOC_FILES:
             text = read(path)
-            for stale in ("install_hook.sh", "$SKILL_DIR", "mktemp"):
+            for stale in ("install_hook.sh", "$SKILL_DIR", "mktemp", "tests/git_", "tests/test_powershell"):
                 self.assertNotIn(stale, text, "%s still mentions %s" % (os.path.basename(path), stale))
 
     def test_portable_rules_template_has_the_placeholder(self):
