@@ -196,11 +196,20 @@ def _cache_store(path: Optional[str], key: str, mode: str) -> None:
     data[key] = {"ts": time.time(), "mode": mode}
     for old in sorted(data, key=lambda k: data[k].get("ts", 0))[:-40]:
         data.pop(old, None)
+    directory = os.path.dirname(os.path.abspath(path)) or "."
     try:
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(data, fh)
+        fd, tmp = tempfile.mkstemp(prefix=".checkpoint-secrets-", dir=directory)
     except OSError:
-        pass
+        return
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(data, fh)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
 
 
 def _read_report(path: str) -> Optional[List[Dict[str, object]]]:

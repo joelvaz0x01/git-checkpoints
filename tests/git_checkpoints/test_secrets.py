@@ -10,6 +10,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from support import REAL_GITLEAKS, STUB, Repo, cp, git, make_token  # first: adds the scripts directory
 
@@ -321,6 +322,24 @@ class Secrets(Repo):
         with open(cache, "w") as fh:
             fh.write("{corrupt")
         self.assertEqual(self.sc().returncode, 0)                 # corrupt cache is ignored, not fatal
+
+    def test_cache_write_failure_preserves_the_previous_cache(self):
+        path = os.path.join(self.tmp, "secrets-cache.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"keep": {"ts": 1, "mode": "staged"}}, fh)
+
+        def broken(obj, fh, **kwargs):
+            fh.write("{truncated")
+            raise OSError("disk full")
+
+        with mock.patch.object(checkpoint_secrets.json, "dump", side_effect=broken):
+            checkpoint_secrets._cache_store(path, "newkey", "staged")
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertIn("keep", data)
+        self.assertNotIn("newkey", data)
+        leftovers = [name for name in os.listdir(self.tmp) if name.startswith(".checkpoint-secrets-")]
+        self.assertEqual([], leftovers)
 
     def test_unwritable_cache_directory_does_not_break_the_scan(self):
         if hasattr(os, "geteuid") and os.geteuid() == 0:
