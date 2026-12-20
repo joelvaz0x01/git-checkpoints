@@ -58,8 +58,10 @@ of the bad commit.
 ## Reset, result and recovery
 
 When the search finishes, Git prints the first bad commit and leaves the
-session state in place with `HEAD` detached at the result. It does not return
-to your branch for you. Before resetting:
+session state in place. `HEAD` stays detached at the last candidate tested,
+which may be a different commit than the reported result (a final good
+candidate is common). It does not return to your branch for you. Before
+resetting:
 
 - run `bisect_guard.py verify [expected]` and read the reported first bad
   commit;

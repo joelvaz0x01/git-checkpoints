@@ -169,6 +169,8 @@ class Files(unittest.TestCase):
         self.assertIn("git revert", text)
         self.assertIn("--force-with-lease", text)
         self.assertIn("range-diff", text)
+        self.assertIn("--upstream main", text)
+        self.assertIn("no upstream", text)
 
     def test_skip_is_documented_as_destructive(self):
         text = read(os.path.join(SKILL, "references", "conflicts.md"))

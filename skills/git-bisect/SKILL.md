@@ -86,11 +86,15 @@ unmerged changes are present. It warns about untracked paths and prints the
 current candidate, terms and next classification commands. If it fails, do not
 guess: get back to the expected revision or reset the bisect.
 
-When the range collapses, Git prints the first bad commit and leaves `HEAD`
-detached at it. Two outcomes need care:
+When the range collapses, Git prints the first bad commit and leaves the
+session state in place. `HEAD` stays detached at the last candidate tested,
+which may be a different commit than the reported first bad one; read Git's
+output and run `bisect_guard.py verify` instead of assuming `HEAD` is the
+result. Two outcomes need care:
 
-- **first bad commit found** — the candidate may still be unclassified when
-  only adjacent commits remain; read Git's output before resetting.
+- **first bad commit found** — the last tested candidate may still be
+  unclassified when only adjacent commits remain; read Git's output before
+  resetting, and verify against the reported commit rather than `HEAD`.
 - **only skipped commits left** — Git cannot name a unique first bad commit;
   it lists possible commits. Test those by hand on a clean tree instead of
   treating a skip as proof.

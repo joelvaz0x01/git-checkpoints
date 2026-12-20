@@ -137,14 +137,18 @@ refuses to skip while conflicts are unresolved unless `--force` is given.
 
 ```sh
 python3 skills/git-rebase/scripts/rebase_guard.py verify
-python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
+python3 skills/git-rebase/scripts/rebase_guard.py verify --upstream main --expect 4
 git range-diff main...topic@{1} main...topic
 ```
 
-`verify` checks that the new base is an ancestor of the branch (the rebase
-landed), that the commit count matches an expectation when one is given, that
-no patch appears twice in the range, that no merge commits were replayed
-without `--rebase-merges`, and that no rebase state directory is left behind.
+Both `plan` and `verify` take the new base from the branch's configured
+upstream by default. For a local branch with no upstream (the usual case
+after `git rebase main` on a fresh topic branch), pass `--upstream main`
+explicitly. `verify` checks that the new base is an ancestor of the branch
+(the rebase landed), that the commit count matches an expectation when one is
+given, that no patch appears twice in the range, that no merge commits were
+replayed without `--rebase-merges`, and that no rebase state directory is left
+behind.
 Then read the range-diff: it pairs old and new commits and shows the actual
 change, which is the only way to see a resolution that quietly altered a
 patch. `git range-diff` needs Git 2.19; on older Git, diff the two tips and

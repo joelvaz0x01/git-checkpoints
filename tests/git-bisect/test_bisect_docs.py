@@ -173,6 +173,8 @@ class Files(unittest.TestCase):
         self.assertIn("untrusted history", text)
         self.assertIn("git-recover", text)
         self.assertIn("tests", text)
+        self.assertIn("last candidate tested", text)
+        self.assertIn("reported first bad", text)
 
     def test_layout_reference_covers_state_and_per_worktree_scope(self):
         text = read(os.path.join(SKILL, "references", "layout.md"))
@@ -194,7 +196,8 @@ class Files(unittest.TestCase):
         text = read(os.path.join(SKILL, "references", "safety.md"))
         for phrase in ("untracked", "unmerged", "merge", "rebase", "cherry-pick",
                        "revert", "detached", "--first-parent", "git bisect reset",
-                       "refs/bisect", "git-recover", "untrusted", "network"):
+                       "refs/bisect", "git-recover", "untrusted", "network",
+                       "last candidate tested"):
             self.assertIn(phrase, text, phrase)
 
     def test_no_placeholder_text(self):
