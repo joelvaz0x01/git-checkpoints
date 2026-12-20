@@ -119,7 +119,7 @@ First public release.
 - Read-only release preconditions and annotated-tag verification.
 - Portable instructions for Claude, OpenCode, Codex, Cursor, Copilot, Gemini,
   aider and plain scripts.
-- Unit suite, PowerShell 7 end-to-end flow and Linux CI on Python 3.8 and 3.14.
+- Unit suite and Linux CI on Python 3.8 and 3.14.
 - Gen Agent Trust Hub, Socket and Snyk badges refreshed from the skills.sh
   pipeline, one per provider and each linking to its provider's skills.sh
   security page.
@@ -139,6 +139,9 @@ First public release.
   trigger the internal `git-upstream` skill to run its offline checks first.
 - The test suite packages are named after the published skills (for example
   `git-bisect`), with shared repository paths in `tests/support.py`.
+- The PowerShell end-to-end test harness was removed. Python 3.8+ is required
+  on every platform, so no PowerShell script is needed for Windows support;
+  the helper still accepts the message encodings PowerShell writes.
 - Distribution is skills.sh and plain folders: the release workflow, the archive
   and its checksum are gone, and a release is only an annotated tag.
 - The `badges` branch is pruned to what the current audit produced, so the old
@@ -149,9 +152,6 @@ First public release.
 
 ### Fixed
 
-- The PowerShell reference in `other-agents.md` points to
-  `tests/git-checkpoints/` after the test package rename, and the docs tests
-  reject stale `tests/git_*` paths.
 - `git-bundle verify` suggests `git fetch` for an incremental range bundle that
   has prerequisites instead of a fresh clone, while complete bundles still point
   to `git clone`.

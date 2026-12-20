@@ -66,15 +66,10 @@ Updating means re-running the command from a newer copy of the skill.
 - Whether a `commit-msg` hook, `.commit-lint.json`, a pre-commit framework config,
   gitleaks (and which command generation) and project docs are present.
 
-## PowerShell
+## PowerShell agents
 
-Verified with real PowerShell 7.7 (on Linux): `tests/git-checkpoints/test_powershell.ps1` drives the whole
-flow the way a PowerShell agent would (`python3 tests/git-checkpoints/test_powershell.py` runs it when `pwsh` is
-installed; the tests live next to the skill, not inside it). It covers paths with spaces and non-ASCII characters, drafts written with
-`Set-Content -Encoding utf8` / `utf8BOM`, `Out-File -Encoding unicode` (UTF-16, what Windows
-PowerShell 5 writes for `>`), `Out-File`, `>`, CRLF here-strings and line-by-line `Add-Content`,
-inline `-m` with quotes and non-ASCII text, `$LASTEXITCODE` (0 ok, 1 refused, 2 usage), the
-`--json` output through `ConvertFrom-Json`, and the gitleaks scan.
+No PowerShell script is required or shipped: the helper is Python, so a
+PowerShell agent invokes `python` or `py -3` directly.
 
 - **Get the draft path from `checkpoint.py draft-path`** and write the message there with any
   cmdlet. It is absolute on purpose: .NET APIs such as `[IO.File]::WriteAllText` resolve
@@ -88,10 +83,11 @@ inline `-m` with quotes and non-ASCII text, `$LASTEXITCODE` (0 ok, 1 refused, 2 
 - **Prefer `-F <draft>` for multi-line messages.** `-m` works for short one-liners.
 - **No `&&` needed or used** (Windows PowerShell 5.1 does not have it); every command is one call.
   Use `python`, or `py -3`, if `python3` does not exist.
-- **Not verified:** Windows PowerShell 5.1 itself and Windows. Its other quirks (native-argument
-  quoting of embedded double quotes, stderr lines turning into error records under
-  `$ErrorActionPreference = 'Stop'` when you add `2>&1`) could not be run on Linux; the file
-  encodings it produces are covered above.
+- **Not verified:** native Windows and Windows PowerShell 5.1. The helper accepts the message
+  encodings PowerShell writes (UTF-8 with or without BOM, UTF-16 with BOM and CRLF), and the
+  Python tests cover those encodings. Other PowerShell quirks (native-argument quoting of
+  embedded double quotes, stderr lines turning into error records under
+  `$ErrorActionPreference = 'Stop'` when you add `2>&1`) are not exercised in this repository.
 
 ## Things a harness can get in the way of
 

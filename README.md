@@ -72,13 +72,12 @@ The helpers are standard-library Python plus `git`, with no dependency on a
 POSIX shell. Commands in the skill workflows are single invocations, so they
 work in bash, zsh, PowerShell and cmd.
 
-Linux is verified with the full suite, real gitleaks 8.x and the PowerShell 7
-end-to-end flow. macOS is expected to work through the same portable Python
-and POSIX Git; it is not run in this repository. On Windows, the PowerShell 7
-flow is tested on Linux, and the helpers handle UTF-8/UTF-16 drafts, CRLF,
-quoted paths and `python`/`py -3`; native Windows and Windows PowerShell 5.1
-have not been verified. There is no production PowerShell helper:
-`tests/git-checkpoints/test_powershell.ps1` is only a test harness.
+Linux is verified with the full suite and real gitleaks 8.x. macOS is expected
+to work through the same portable Python and POSIX Git; it is not run in this
+repository. Windows uses the same Python helper: Python 3.8+ and Git are the
+only requirements, and the helpers handle UTF-8/UTF-16 drafts, CRLF, quoted
+paths and `python`/`py -3`. Native Windows and Windows PowerShell 5.1 have not
+been verified. No PowerShell script is required or shipped.
 
 ## Usage
 
@@ -383,13 +382,10 @@ repository-wide contracts in `tests/test_repository.py` and
 
 The suite is hermetic: it writes only to temporary directories, disables the
 user's Git configuration, and skips the real-gitleaks tests unless
-`GITLEAKS_TEST_BIN` is set or `gitleaks` is on `PATH`. The PowerShell
-end-to-end test runs when PowerShell 7+ is installed (set `PWSH_BIN` to choose
-a binary):
+`GITLEAKS_TEST_BIN` is set or `gitleaks` is on `PATH`.
 
 ```sh
 python3 -m unittest discover -s tests -p "test_*.py"
-pwsh -NoProfile -File tests/git-checkpoints/test_powershell.ps1
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for release history and [LICENSE](LICENSE) for
