@@ -84,6 +84,17 @@ class Plan(Base):
         self.assertIn("app.txt", r.stdout)
         self.assertIn("git rebase main topic", r.stdout)
 
+    def test_plan_quotes_branch_and_upstream_names_in_the_next_command(self):
+        self.commit("a.txt", "a\n", "feat: base")
+        self.switch("base&y", create=True)
+        self.switch("topic;x", create=True)
+        self.commit("b.txt", "b\n", "feat(topic): b")
+        r = git(self.tmp, "branch", "--set-upstream-to=base&y", "topic;x")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = rg(self.tmp, "plan")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("info  next: git rebase 'base&y' 'topic;x'", r.stdout)
+
     def test_plan_names_commits_already_upstream(self):
         self.commit("app.txt", "one\n", "feat: base")
         self.switch("topic", create=True)

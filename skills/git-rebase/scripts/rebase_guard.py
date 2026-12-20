@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import subprocess
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -475,7 +476,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if merge_base(upstream, branch) == rev_parse(branch):
         rep.info("result", "the branch is an ancestor of the upstream; a rebase "
                  "fast-forwards instead of replaying")
-    rep.info("next", "git rebase %s %s" % (upstream, branch))
+    rep.info("next", "git rebase %s %s" % (shlex.quote(upstream), shlex.quote(branch)))
     return finish(rep)
 
 
