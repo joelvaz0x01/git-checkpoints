@@ -54,7 +54,11 @@ TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 HEADING_UNDERLINE_RE = re.compile(r"^[=-]{3,}\s*$")
 FLAG_RE = re.compile(r"(?<![\w-])(--[a-z][a-z0-9-]*)(?![\w-])")
-COMMAND_RE = re.compile(r"\bgit\s+([a-z][a-z0-9-]*)\b")
+GLOBAL_OPTION_RE = (r"(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env)(?:=|\s+)"
+                    r"(?:'[^']*'|\"[^\"]*\"|\S+)|--?[A-Za-z][A-Za-z0-9-]*(?:=\S+)?)(?:\s+|$)")
+COMMAND_RE = re.compile(r"\bgit\s+(?:" + GLOBAL_OPTION_RE + r")*([a-z][a-z0-9-]*)\b")
+INLINE_CODE_RE = re.compile(r"`+([^`]+?)`+")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 NETWORK_TIMEOUT = 120
 NOTE_LIMIT = 200
 MAX_NOTE_BYTES = 1024 * 1024
@@ -610,11 +614,23 @@ def doc_files(root: str) -> List[str]:
     return found
 
 
-def documented_flags(root: str) -> Dict[str, set]:
-    """command -> flags, from every `git <command> ... --flag` in the documentation.
+def _collect_command_flags(text: str, found: Dict[str, set]) -> None:
+    for line in text.splitlines():
+        starts = list(COMMAND_RE.finditer(line))
+        for index, match in enumerate(starts):
+            end = starts[index + 1].start() if index + 1 < len(starts) else len(line)
+            segment = re.split(r"[;|&]", line[match.end():end])[0]
+            flags = set(FLAG_RE.findall(segment))
+            if flags:
+                found.setdefault(match.group(1), set()).update(flags)
 
-    A line can hold several commands; each flag belongs to the nearest `git`
-    before it, and a shell separator ends the segment.
+
+def documented_flags(root: str) -> Dict[str, set]:
+    """command -> flags, from command-like `git <command> ... --flag` spans in docs.
+
+    Inline code spans and fenced code blocks are parsed, not prose that happens
+    to mention git. A span can hold several commands; each flag belongs to the
+    nearest `git` before it, and a shell separator ends the segment.
     """
     found: Dict[str, set] = {}
     for path in doc_files(root):
@@ -623,14 +639,25 @@ def documented_flags(root: str) -> Dict[str, set]:
                 text = fh.read()
         except OSError:
             continue
+        fence: Optional[str] = None
         for line in text.splitlines():
-            starts = list(re.finditer(r"\bgit\s+([a-z][a-z0-9-]*)\b", line))
-            for index, match in enumerate(starts):
-                end = starts[index + 1].start() if index + 1 < len(starts) else len(line)
-                segment = re.split(r"[;|&]", line[match.end():end])[0]
-                flags = set(FLAG_RE.findall(segment))
-                if flags:
-                    found.setdefault(match.group(1), set()).update(flags)
+            fence_match = FENCE_RE.match(line)
+            if fence_match:
+                marker = fence_match.group(1)[0]
+                if fence is None:
+                    fence = marker
+                elif fence == marker:
+                    fence = None
+                continue
+            if fence is not None:
+                if line.strip() and not line.lstrip().startswith("#"):
+                    _collect_command_flags(line, found)
+                continue
+            for span in INLINE_CODE_RE.findall(line):
+                if "git" in span:
+                    _collect_command_flags(span, found)
+            if line.lstrip().startswith("git "):
+                _collect_command_flags(line, found)
     return found
 
 
@@ -690,9 +717,16 @@ def note_matches(text: str, flags: Dict[str, set]) -> List[Tuple[str, str, str]]
                     continue
                 preceding = [command for pos, command in named
                              if pos < match.start() and command in applicable]
-                command = preceding[-1] if preceding else min(applicable)
+                if preceding:
+                    command = preceding[-1]
+                elif len(applicable) == 1:
+                    command = next(iter(applicable))
+                else:
+                    command = "ambiguous: " + ", ".join(sorted(applicable))
+            elif len(commands) == 1:
+                command = next(iter(commands))
             else:
-                command = min(commands)
+                command = "ambiguous: " + ", ".join(sorted(commands))
             found.append((flag, command, stripped))
     return found
 

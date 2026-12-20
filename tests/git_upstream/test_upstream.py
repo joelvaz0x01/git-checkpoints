@@ -372,6 +372,16 @@ class Notes(Fixture):
         found = upstream.note_matches(text, flags)
         self.assertEqual([("--continue", "merge", text.strip())], found)
 
+    def test_note_matches_marks_ambiguous_attributions(self):
+        text = " * `--continue` affects `git commit` and `git merge`.\n"
+        found = upstream.note_matches(text, {"commit": {"--continue"}, "merge": {"--continue"}})
+        self.assertEqual([("--continue", "ambiguous: commit, merge", text.strip())], found)
+
+    def test_note_matches_uses_the_only_applicable_named_command(self):
+        text = " * `--dry-run` now works in `git worktree list`.\n"
+        found = upstream.note_matches(text, {"worktree": {"--dry-run"}, "repack": {"--dry-run"}})
+        self.assertEqual([("--dry-run", "worktree", text.strip())], found)
+
     def test_note_matches_keeps_a_continuation_line(self):
         # A line with no command continues the entry above it, so the
         # documented command still applies.
@@ -407,6 +417,25 @@ class Check(Fixture):
         self.assertEqual({"--oneline"}, flags["log"])
         self.assertEqual({"--short"}, flags["status"])
         self.assertEqual({"--stat"}, flags["diff"])
+
+    def test_documented_flags_ignore_prose_and_read_code_spans_and_fences(self):
+        root = os.path.join(self.tmp, "prose-root")
+        write(os.path.join(root, "skills", "demo", "SKILL.md"),
+              "Running `git commit` is not `--continue`.\n\n"
+              "A table pairs `git write-tree` with flags such as `--config` and `--baseline`.\n\n"
+              "```sh\n"
+              "# git status --ignored\n"
+              "git -C ../sparse sparse-checkout set --cone path/to/subdir\n"
+              "```\n\n"
+              "Run `git -C ../feature status --porcelain --untracked-files=all` now.\n\n"
+              "    git log --oneline\n")
+        flags = upstream.documented_flags(root)
+        self.assertNotIn("commit", flags)
+        self.assertNotIn("write-tree", flags)
+        self.assertEqual({"--cone"}, flags["sparse-checkout"])
+        self.assertEqual({"--porcelain", "--untracked-files"}, flags["status"])
+        self.assertNotIn("--ignored", flags["status"])
+        self.assertEqual({"--oneline"}, flags["log"])
 
     def test_gates_need_a_git_version_and_skip_other_tools(self):
         root = self.make_root(gate="Git 2.38+ / Git 2.24")
