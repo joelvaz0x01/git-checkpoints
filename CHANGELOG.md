@@ -87,13 +87,15 @@ First public release.
   for one version, including its Added/Changed/Fixed/Security subsections, so a
   GitHub Release description is derived from `CHANGELOG.md` rather than shortened
   to the tag summary. `--output` writes the notes atomically and refuses a
-  symlinked destination. Release checks now reject missing or empty version
+  symlinked destination. Release checks reject missing or empty version
   sections.
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.
 - `.agents/skills/<name>` symlinks for every published skill, so an agent
   working in a checkout loads the same files without installing anything.
+- Distribution through skills.sh and plain skill folders, with annotated tags
+  as releases.
 - An internal `git-upstream` skill under `.agents/skills/git-upstream/` (not
   published by skills.sh): `upstream.py` lists Git's release tags, fetches and
   caches one release's notes from the tag, checks the documented flags and
@@ -130,23 +132,11 @@ First public release.
 
 ### Changed
 
-- The README was rewritten as user-facing documentation covering every
-  published skill, its helper commands and its own audit badges.
-- Release guidance now requires every version in `CHANGELOG.md` to have
-  complete, human-readable Added/Changed/Fixed/Security notes, and GitHub
-  Releases use that full version section as their description.
-- Requests to update, refresh, review or maintain the skills or repository now
+- Release guidance requires every version in `CHANGELOG.md` to have complete,
+  human-readable Added/Changed/Fixed/Security notes, and GitHub Releases use
+  that full version section as their description.
+- Requests to update, refresh, review or maintain the skills or repository
   trigger the internal `git-upstream` skill to run its offline checks first.
-- The test suite packages are named after the published skills (for example
-  `git-bisect`), with shared repository paths in `tests/support.py`.
-- The PowerShell end-to-end test harness was removed. Python 3.8+ is required
-  on every platform, so no PowerShell script is needed for Windows support;
-  the helper still accepts the message encodings PowerShell writes.
-- Distribution is skills.sh and plain folders: the release workflow, the archive
-  and its checksum are gone, and a release is only an annotated tag.
-- The `badges` branch is pruned to what the current audit produced, so the old
-  flat layout, the old Markdown audit reports and the badges of a removed skill
-  do not linger.
 - The workflow runs on every push to `master` and refreshes each skill through
   the official skills CLI, keeping its skills.sh listing and audits current.
 
@@ -167,8 +157,6 @@ First public release.
   `git-checkpoints` as an optional helper, so the skill works when installed on
   its own; a repository test checks that no skill's docs invoke another skill's
   script.
-- `git-merge` delegates the revert-a-merge procedure to `git-cherry-pick`
-  instead of duplicating it.
 - `git-upstream` reads release notes from `.adoc` paths for Git 2.49+ tags
   and resolves release-candidate notes to their base release path.
 - `git-recover doctor` finds the per-worktree HEAD reflog in a linked worktree

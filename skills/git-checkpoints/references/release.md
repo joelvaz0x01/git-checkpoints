@@ -60,7 +60,12 @@ Then update the changelog: move all unreleased entries under a heading for the n
 version with today's date (`## [1.4.0] - YYYY-MM-DD` or the file's own style), and
 mark closed tracker/debt entries. Write human-readable notes, not a raw list of
 commit subjects: cover Added, Changed, Fixed and Security for every user-visible
-change since the previous tag and explain what changed for users. Audit the range
+change since the previous tag and explain what changed for users. Write notes
+against the previous release, not the repository's pre-release history: never
+add entries for internal churn or for removing something no released version
+ever added. For a first release, describe what the release contains rather than
+its pre-release history. Re-read the whole version section and remove stale,
+contradictory or never-released entries before tagging. Audit the range
 with `git log --oneline <previous-tag>..HEAD` before tagging so nothing is
 missing, and never tag a version whose changelog section is missing, empty or
 stale. PEP 440 spellings count as equal (`1.4.0rc1` is recognized for

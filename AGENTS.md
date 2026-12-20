@@ -30,8 +30,13 @@ or a bare `git commit`.
   entries under the exact version heading with the date, cover
   Added/Changed/Fixed/Security from every commit since the previous tag (audit
   the range with `git log` or the local `git-history` skill), and describe
-  behavior and impact instead of bare commit hashes or internal churn. Never
-  tag a version whose changelog section is missing, empty or stale;
+  behavior and impact instead of bare commit hashes or internal churn. Only
+  describe changes relative to the last released version: never add entries
+  for internal churn or for removing something no released version ever
+  added. For a first release, describe what the release contains rather than
+  its pre-release history. Re-read the whole `Unreleased` section and remove
+  stale, contradictory or never-released entries before adding a new one.
+  Never tag a version whose changelog section is missing, empty or stale;
   `release-check` blocks the bump and final stages until the section is real.
 - **Full GitHub Release description.** When creating a tag and the user
   explicitly asked to publish the GitHub Release, extract the complete version

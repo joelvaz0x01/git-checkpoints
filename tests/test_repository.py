@@ -211,6 +211,8 @@ class Repository(unittest.TestCase):
         release = " ".join(self.read("skills/git-checkpoints/references/release.md").split())
         self.assertIn("gh release create", release)
         self.assertIn("never replace it with the one-line tag summary", release.lower())
+        for text in (agents, release):
+            self.assertIn("no released version", text)
 
     def test_graphify_output_is_ignored(self):
         self.assertIn("graphify-out/", self.read(".gitignore"))
