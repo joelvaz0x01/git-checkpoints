@@ -101,11 +101,14 @@ First public release.
   never checks out, rewrites history or reaches the network. References cover
   queries, blame and untrusted-history safety.
 - `checkpoint.py release-notes X.Y.Z` extracts the complete changelog section
-  for one version, including its Added/Changed/Fixed/Security subsections, so a
-  GitHub Release description is derived from `CHANGELOG.md` rather than shortened
-  to the tag summary. `--output` writes the notes atomically and refuses a
-  symlinked destination. Release checks reject missing or empty version
-  sections.
+  for one version, including all of its subsections, so a GitHub Release
+  description is derived from `CHANGELOG.md` rather than shortened to the tag
+  summary. `--output` writes the notes atomically and refuses a symlinked
+  destination. Release checks reject missing or empty version sections.
+- `release-check` rejects `Changed` and `Fixed` changelog sections for a first
+  release (no earlier version tag), since there is no prior release to compare
+  with: first-release notes describe what the release contains under `Added`
+  (and `Security`).
 - A gate that refuses to commit while conflict stages or `<<<<<<<`, `>>>>>>>`
   and `|||||||` lines remain, and a verification step that proves the merged
   branch is an ancestor of `HEAD`.
@@ -123,6 +126,11 @@ First public release.
   kernel docs are treated as untrusted text and never executed; only `latest`,
   an uncached `notes`, `linux` and `conventional` without a local clone reach
   the network.
+- Standalone skill folders: `git-upstream check` fails when a relative
+  Markdown link leaves a skill folder or does not resolve there, when a doc or
+  script names another skill's path, when a symlink escapes the folder, or when
+  a helper entrypoint fails from a copy of the folder alone. Cross-skill mentions
+  are optional same-author prose handoffs only.
 - Merge references for conflicts, merge shapes and post-merge verification, and
   portable merge rules for agents that cannot load skills.
 - The security workflow discovers every skill under `skills/` and audits each
@@ -155,76 +163,6 @@ First public release.
   REST API with the standard library and `GITHUB_TOKEN` (no `gh` and no
   third-party action), creates a missing release, completes a draft, and leaves
   an already published release unchanged.
-
-### Changed
-
-- Every published skill and the internal `git-upstream` skill are validated as
-  standalone folders: `git-upstream check` fails when a relative Markdown link
-  leaves its skill folder or does not resolve there, when a doc or script names
-  another skill's path, when a symlink leaves the folder, or when a helper
-  entrypoint fails from a copy of the folder alone. Cross-skill mentions are
-  optional same-author prose handoffs only, and `AGENTS.md` registers the rule
-  for creating, reviewing and validating skills.
-- Release guidance requires every version in `CHANGELOG.md` to have complete,
-  human-readable Added/Changed/Fixed/Security notes, and GitHub Releases use
-  that full version section as their description.
-- Requests to update, refresh, review or maintain the skills or repository
-  trigger the internal `git-upstream` skill to run its offline checks first.
-- The workflow runs on every push to `master` and refreshes each skill through
-  the official skills CLI, keeping its skills.sh listing and audits current.
-- CI and security workflows use the current tooling: GitHub Actions checkout v7,
-  setup-python v7, setup-node v7, upload-artifact v7 and download-artifact v8 on
-  Ubuntu 24.04, Node 24 for the audit CLI, and `skills` 1.12.1. Checkout
-  credentials are not persisted in jobs that do not push.
-
-### Fixed
-
-- `git-bundle verify` suggests `git fetch` for an incremental range bundle that
-  has prerequisites instead of a fresh clone, while complete bundles still point
-  to `git clone`.
-- `git-bisect` accurately documents that a finished bisect leaves `HEAD` at the
-  last tested candidate rather than always at the reported first bad commit, and
-  `git-rebase verify` notes `--upstream` for a local branch without a configured
-  upstream.
-- `git-upstream check --notes` attributes a flag to the command the release-note
-  line names, so `git repack --dry-run` no longer matches a documented
-  `git worktree --dry-run`; a continuation line that names no command keeps the
-  documented command.
-- `git-patch` commits a raw diff with core `git commit -F` and only points to
-  `git-checkpoints` as an optional helper, so the skill works when installed on
-  its own; a repository test checks that no skill's docs invoke another skill's
-  script.
-- `git-upstream` reads release notes from `.adoc` paths for Git 2.49+ tags
-  and resolves release-candidate notes to their base release path.
-- `git-recover doctor` finds the per-worktree HEAD reflog in a linked worktree
-  instead of looking only under the main `.git` directory, and the skill warns
-  that `git reflog drop` (Git 2.50+) destroys reflog evidence.
-- `git-rebase` scans unmerged paths and staged conflict markers repo-wide when
-  run from a subdirectory; `quit` documentation and warnings correctly say
-  unmerged paths stay unmerged rather than staged. `git-rebase` and `git-merge`
-  document `git add --resolved` from Git 2.56.
-- `git-checkpoints` consistently documents `Why: ` as optional house style for
-  commit bodies rather than implying it is required.
-- `checkpoint.py commit -F` warns when the message file is not the absolute draft
-  path printed by `draft-path`, and only removes that exact draft file after a
-  successful commit; any other message file is read and left in place.
-- The security audit refresh polls the configured API endpoints and fails the
-  run when the skills CLI request fails, instead of publishing stale badges
-  behind a green workflow.
-- The skill frontmatter descriptions are quoted as valid YAML, so skills.sh
-  publishes `git-rebase` and `git-recover` instead of rejecting them.
-- `git-recover` refuses restore destinations inside `.git`, inside the real git
-  directory of a linked worktree, or through a symlink; it parses `ls-tree -z`
-  so non-ASCII and newline paths restore correctly, and quotes every path and
-  ref in the commands it prints.
-- `checkpoint.py` writes agent rules, hook files and the secrets cache through
-  atomic replacements, refuses symlinked hook and rule targets, and quotes the
-  branch and tag in the release push hint.
-- `git-cherry-pick` and `git-rebase` quote branch, revision and upstream names
-  in the next command they print.
-- `git-upstream` reads documented flags only from command-like code spans and
-  fenced blocks, and reports an ambiguous command instead of guessing when a
-  flag belongs to more than one documented command.
 
 ### Security
 

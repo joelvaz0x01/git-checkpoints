@@ -415,26 +415,71 @@ def _parse_headings(active: Sequence[str]) -> List[Tuple[int, int, str, int]]:
     return found
 
 
-def changelog_section(root: str, rel: str, version: str) -> Optional[str]:
-    """The body of the `version` section, without its heading; None when there is no heading."""
+def _section_body(lines: Sequence[str], headings: Sequence[Tuple[int, int, str, int]],
+                  pos: int, level: int, start: int) -> str:
+    end = len(lines)
+    for other, other_level, _other_text, _start in headings[pos + 1:]:
+        if other_level <= level:
+            end = other
+            break
+    body = list(lines[start:end])
+    while body and (not body[-1].strip() or _LINK_DEF_RE.match(body[-1].strip())):
+        body.pop()
+    return "\n".join(body).strip("\n")
+
+
+def _sections(root: str, rel: str) -> Optional[Tuple[List[str], List[Tuple[int, int, str, int]]]]:
     text = _changelog_text(root, rel)
     if not text:
         return None
     lines = text.splitlines()
-    headings = _parse_headings(_active_lines(lines))
+    return lines, _parse_headings(_active_lines(lines))
+
+
+def _heading_label(text: str) -> str:
+    label = re.sub(r"^(?:\*{2,}|_{2,}|={2,})\s*", "", text.strip())
+    label = re.sub(r"\s*(?:\*{2,}|_{2,}|={2,})$", "", label)
+    return label.strip().strip("[]").strip().lower()
+
+
+def changelog_section(root: str, rel: str, version: str) -> Optional[str]:
+    """The body of the `version` section, without its heading; None when there is no heading."""
+    parsed = _sections(root, rel)
+    if parsed is None:
+        return None
+    lines, headings = parsed
     for pos, (_index, level, heading_text, start) in enumerate(headings):
-        if not _is_version_heading_text(heading_text, version):
-            continue
-        end = len(lines)
-        for other, other_level, _other_text, _start in headings[pos + 1:]:
-            if other_level <= level:
-                end = other
-                break
-        body = list(lines[start:end])
-        while body and (not body[-1].strip() or _LINK_DEF_RE.match(body[-1].strip())):
-            body.pop()
-        return "\n".join(body).strip("\n")
+        if _is_version_heading_text(heading_text, version):
+            return _section_body(lines, headings, pos, level, start)
     return None
+
+
+def changelog_unreleased(root: str, rel: str) -> Optional[str]:
+    """The body of the `Unreleased` section, without its heading; None when there is none."""
+    parsed = _sections(root, rel)
+    if parsed is None:
+        return None
+    lines, headings = parsed
+    for pos, (_index, level, heading_text, start) in enumerate(headings):
+        if _heading_label(heading_text) == "unreleased":
+            return _section_body(lines, headings, pos, level, start)
+    return None
+
+
+_FIRST_RELEASE_TYPES = {
+    "changed": "Changed", "changes": "Changed",
+    "fixed": "Fixed", "fixes": "Fixed", "bug fixes": "Fixed",
+}
+
+
+def disallowed_first_release_sections(section: str) -> List[str]:
+    """`Changed`/`Fixed` subsection headings present in a first release's notes."""
+    found: List[str] = []
+    for _index, _level, heading_text, _start in _parse_headings(_active_lines(section.splitlines())):
+        kind = _FIRST_RELEASE_TYPES.get(_heading_label(heading_text))
+        if kind and kind not in found:
+            found.append(kind)
+    return found
 
 
 def _section_has_content(section: str) -> bool:
@@ -499,6 +544,28 @@ def _status(root: str) -> Tuple[List[str], List[str]]:
     return tracked, untracked
 
 
+def _prior_version_tags(tags: Sequence[str], current: Optional[str] = None) -> List[Tuple[tuple, str]]:
+    out = []
+    for tag in tags:
+        if current is not None and tag == current:
+            continue
+        key = _semver_key(tag.lstrip("vV"))
+        if key is not None:
+            out.append((key, tag))
+    return sorted(out, key=lambda kt: kt[0])
+
+
+def _check_first_release_sections(rep: Report, label: str, section: str) -> None:
+    found = disallowed_first_release_sections(section)
+    if found:
+        rep.fail("first release changelog",
+                 "the %s section has %s; a first release has no earlier version to compare with, "
+                 "so describe what the release contains under Added (and Security) and remove them"
+                 % (label, " and ".join(found)))
+    else:
+        rep.ok("first release changelog", "no Changed/Fixed sections in %s" % label)
+
+
 def _infer_prefix(tags: Sequence[str]) -> str:
     """Follow the newest version tag: projects change convention over time (v1.0 ... 12.2.1)."""
     keyed = [(_semver_key(t.lstrip("vV")), t) for t in tags]
@@ -547,13 +614,16 @@ def cmd_release_check(a: argparse.Namespace) -> int:
 
     tag_exists = tag in tags
     tracked, untracked = _status(root)
+    first_release = not _prior_version_tags(tags, tag)
 
     if a.stage == "pre":
         _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, sources, changelog, a.tag_only)
     elif a.stage == "bump":
-        _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only)
+        _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only,
+                    first_release)
     else:
-        _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only)
+        _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only,
+                     first_release)
     return finish(rep, a.json)
 
 
@@ -592,8 +662,7 @@ def cmd_release_notes(a: argparse.Namespace) -> int:
 def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, sources, changelog, tag_only):
     rep.fail("tag is new", "tag %s already exists" % tag) if tag_exists else rep.ok("tag is new", tag)
     mine = _semver_key(version)
-    prior = sorted(((_semver_key(t.lstrip("vV")), t) for t in tags if _semver_key(t.lstrip("vV"))),
-                   key=lambda kt: kt[0])
+    prior = _prior_version_tags(tags, tag)
     if not prior:
         rep.warn("version is newest", "no earlier version tags found (first release?)")
     elif mine <= prior[-1][0]:
@@ -647,8 +716,8 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
             if hits:
                 rep.info("other mentions of %s" % cur,
                          "review, update only if it is THIS project's version: " + "; ".join(hits[:10]))
+    section = changelog_section(root, changelog, version) if changelog else None
     if changelog:
-        section = changelog_section(root, changelog, version)
         if section is not None:
             if _section_has_content(section):
                 rep.warn("changelog", "%s already has an entry for %s" % (changelog, version))
@@ -660,11 +729,17 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
                      "release notes" % (changelog, version))
     else:
         rep.info("changelog", "none found; release notes are up to the project")
+    if changelog and not prior:
+        body, label = (section, version) if section is not None else (
+            changelog_unreleased(root, changelog), "Unreleased")
+        if body is not None:
+            _check_first_release_sections(rep, label, body)
     _secrets_hint(rep)
     rep.info("next", "edit the version files, then: release-check %s --stage bump" % version)
 
 
-def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only):
+def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only,
+                first_release):
     rep.fail("tag is new", "tag %s already exists" % tag) if tag_exists else rep.ok("tag is new", tag)
     if not tag_only:
         if not sources:
@@ -686,6 +761,8 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
                      % (changelog, version))
         else:
             rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
+            if first_release:
+                _check_first_release_sections(rep, version, section)
     if tag_only:
         rep.info("version bump", "--tag-only: the tag is the version, so there is nothing to bump")
     else:
@@ -703,7 +780,8 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
              "`checkpoint.py commit` with a chore(release): %s message, then tag" % tag)
 
 
-def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only):
+def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only,
+                 first_release):
     if not tag_exists:
         rep.fail("tag exists", "tag %s not found" % tag)
     else:
@@ -735,6 +813,8 @@ def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, source
                      % (changelog, version))
         else:
             rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
+            if first_release:
+                _check_first_release_sections(rep, version, section)
             rep.info("release notes", "full %s section: checkpoint.py release-notes %s --output <notes path>"
                      % (version, version))
     rc, subject, _ = git(["log", "-1", "--format=%s", "HEAD"], root)

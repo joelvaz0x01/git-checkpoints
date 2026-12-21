@@ -263,6 +263,13 @@ class Repository(unittest.TestCase):
         self.assertIn("never replace it with the one-line tag summary", release.lower())
         for text in (agents, release):
             self.assertIn("no released version", text)
+            self.assertIn("first release", text.lower())
+            self.assertRegex(text, r"Changed.*Fixed|Fixed.*Changed")
+        for rel in ("skills/git-checkpoints/SKILL.md",
+                    "skills/git-checkpoints/agents/portable-rules.md"):
+            self.assertIn("first release", " ".join(self.read(rel).split()).lower(), rel)
+        readme = " ".join(self.read("README.md").split())
+        self.assertIn("Changed and Fixed sections are rejected", readme)
 
     def test_graphify_output_is_ignored(self):
         self.assertIn("graphify-out/", self.read(".gitignore"))

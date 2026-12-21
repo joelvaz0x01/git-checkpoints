@@ -34,11 +34,16 @@ or a bare `git commit`.
   behavior and impact instead of bare commit hashes or internal churn. Only
   describe changes relative to the last released version: never add entries
   for internal churn or for removing something no released version ever
-  added. For a first release, describe what the release contains rather than
-  its pre-release history. Re-read the whole `Unreleased` section and remove
-  stale, contradictory or never-released entries before adding a new one.
-  Never tag a version whose changelog section is missing, empty or stale;
-  `release-check` blocks the bump and final stages until the section is real.
+  added. For a first release (no earlier version tag), use Added (and
+  Security) only and never Changed or Fixed: describe what the release
+  contains rather than its pre-release history, and `release-check` rejects
+  first-release Changed/Fixed sections. Verify every entry against the git
+  history and the current code (the local `git-history` skill is read-only;
+  compare the diff between version tags when there is a previous release).
+  Re-read the whole `Unreleased` section and remove stale, contradictory or
+  never-released entries before adding a new one. Never tag a version whose
+  changelog section is missing, empty or stale; `release-check` blocks the
+  bump and final stages until the section is real.
 - **Full GitHub Release description.** When creating a tag and the user
   explicitly asked to publish the GitHub Release, extract the complete version
   section with `$CP release-notes X.Y.Z --output <notes path>`. Pushing the tag

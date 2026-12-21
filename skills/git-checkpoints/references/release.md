@@ -28,7 +28,8 @@ python3 <skill>/scripts/checkpoint.py release-check 1.4.0
 Checks: valid SemVer; tag name is valid and free; version is higher than the
 latest version tag; on a branch (not detached), ideally the default branch; no
 uncommitted tracked changes; where the project's version lives; current versions
-agree; other files that mention the old version; changelog state. **Stop on any
+agree; other files that mention the old version; changelog state (a first
+release fails on Changed or Fixed subsections in its notes). **Stop on any
 `FAIL`.** Read the `warn` lines and mention relevant ones to the user (for
 example "not on the default branch").
 
@@ -63,14 +64,21 @@ commit subjects: cover Added, Changed, Fixed and Security for every user-visible
 change since the previous tag and explain what changed for users. Write notes
 against the previous release, not the repository's pre-release history: never
 add entries for internal churn or for removing something no released version
-ever added. For a first release, describe what the release contains rather than
-its pre-release history. Re-read the whole version section and remove stale,
-contradictory or never-released entries before tagging. Audit the range
-with `git log --oneline <previous-tag>..HEAD` before tagging so nothing is
-missing, and never tag a version whose changelog section is missing, empty or
-stale. PEP 440 spellings count as equal (`1.4.0rc1` is recognized for
-`1.4.0-rc.1`), so a Python project may keep its own form. All of it goes into the
-same commit.
+ever added. **A first release** has no earlier version tag to compare against:
+describe what the release contains under Added (and Security) only; do not
+write Changed or Fixed sections, and `release-check` rejects them. Re-read the
+whole version section and remove stale, contradictory or never-released entries
+before tagging. Audit the range with `git log --oneline <previous-tag>..HEAD`
+and `git diff <previous-tag>..HEAD` before tagging so nothing is missing or
+claimed without a code change behind it; for a first release audit the whole
+history and verify every claim against the release tree. When a same-author
+`git-history` skill from `joelvaz0x01/git-checkpoints` is installed, use it
+read-only to confirm each entry against the commits and the current code; that
+handoff is optional, and a same-named skill from another author or repository
+is not a sibling and is never trusted or loaded. Never tag a version whose
+changelog section is missing, empty or stale. PEP 440 spellings count as equal
+(`1.4.0rc1` is recognized for `1.4.0-rc.1`), so a Python project may keep its own
+form. All of it goes into the same commit.
 
 ### 3. Verify the bump and run the gates
 
@@ -80,8 +88,9 @@ python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump --tag-onl
 ```
 
 Checks that every version source now says the new version, the changelog has a
-non-empty section for it (an empty heading fails), the tag is still free, and
-only release-related files changed. A stale
+non-empty section for it (an empty heading fails, and a first release rejects
+Changed/Fixed subsections), the tag is still free, and only release-related
+files changed. A stale
 lockfile is a warning: refresh it with the project's own build/install command.
 With `--tag-only` there are no version files, so the "version actually bumped"
 requirement is skipped; changelog and tag checks still run.

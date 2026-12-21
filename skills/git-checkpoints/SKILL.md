@@ -208,9 +208,10 @@ missing or ambiguous. Tag is `v` + version unless the user or existing tags diff
    (version valid and newest, tag free, clean tree, right branch) and where the
    version lives. Stop on any `FAIL`.
 2. Bump the version in every file it listed (CMake: `project(<name> VERSION X.Y.Z)`),
-   and move the changelog's unreleased entries under `X.Y.Z` as complete,
-   human-readable release notes (Added/Changed/Fixed/Security), audited against
-   every commit since the previous tag. `release-check` rejects an empty section.
+   and move unreleased entries under `X.Y.Z` as complete human-readable notes
+   (Added/Changed/Fixed/Security), audited against history and current code. A
+   first release uses Added/Security only; `release-check` rejects empty and
+   first-release Changed/Fixed sections.
 3. Run the gates on the bumped tree, release gates included, then
    `release-check X.Y.Z --stage bump`. If gitleaks is installed, also
    `checkpoint.py secrets --since-last-tag` (commits since the previous release).
@@ -218,10 +219,9 @@ missing or ambiguous. Tag is `v` + version unless the user or existing tags diff
    `checkpoint.py commit` as `chore(release): vX.Y.Z`.
 5. `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary> (see CHANGELOG.md)"`, then
    `release-check X.Y.Z --stage final`.
-6. When the user asked to publish a GitHub Release, extract the exact version
-   section with `checkpoint.py release-notes X.Y.Z --output <notes path>` and use
-   that full file as the description — never the tag summary. Do not push or
-   publish unless asked; otherwise give the user the commands.
+6. When asked to publish a GitHub Release, extract the version section with
+   `checkpoint.py release-notes X.Y.Z --output <notes path>` and use that file
+   as the description — never the tag summary. Do not push unless asked.
 
 Tag rules: published tags are immutable (fix forward with a patch version); a
 local-only wrong tag may be recreated, but tell the user; never rewrite a tagged commit.
