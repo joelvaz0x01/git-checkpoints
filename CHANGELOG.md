@@ -149,6 +149,12 @@ First public release.
   commits, and release guidance for replacing an unpublished remote commit
   without a `git pull`.
 - Copyright and SPDX (MIT) headers on every source file.
+- A release workflow (`.github/workflows/release.yml`) that publishes the
+  matching `CHANGELOG.md` version section as the GitHub Release description when
+  a version tag is pushed. `.github/scripts/publish_release.py` uses the GitHub
+  REST API with the standard library and `GITHUB_TOKEN` (no `gh` and no
+  third-party action), creates a missing release, completes a draft, and leaves
+  an already published release unchanged.
 
 ### Changed
 
@@ -231,3 +237,5 @@ First public release.
   passes matrix names through `env` and refuses to publish symlinked artifacts.
 - `tools/list_skills.py` rejects skill folder names that are not safe path
   components, so the audit matrix cannot be poisoned by a crafted folder name.
+- The release script refuses API redirects and reports API errors without the
+  token.

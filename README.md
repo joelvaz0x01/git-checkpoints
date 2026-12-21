@@ -121,6 +121,9 @@ python3 skills/git-checkpoints/scripts/checkpoint.py release-notes 1.4.0 --outpu
 `release-check` verifies the release and requires a non-empty changelog section
 for the version. When a GitHub Release is requested, `release-notes` extracts
 that complete section for its description; the tag message is only a pointer.
+Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml),
+which extracts that section again on the tagged commit and publishes it through
+the GitHub REST API without `gh` or a third-party action.
 
 Write the commit message to the absolute path printed by `draft-path`;
 `commit -F` warns when given another file and leaves that file in place. See
@@ -431,8 +434,8 @@ The test packages are named after the skills they cover (`tests/git-bisect/`,
 `tests/git-rebase/`, `tests/git-recover/`, `tests/git-stash/`,
 `tests/git-undo/`, `tests/git-upstream/` and `tests/git-worktree/`), with
 shared fixtures in `tests/support.py` and
-repository-wide contracts in `tests/test_repository.py` and
-`tests/test_security_audit.py`.
+repository-wide contracts in `tests/test_repository.py`,
+`tests/test_publish_release.py` and `tests/test_security_audit.py`.
 
 The suite is hermetic: it writes only to temporary directories, disables the
 user's Git configuration, and skips the real-gitleaks tests unless

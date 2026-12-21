@@ -134,11 +134,28 @@ class Repository(unittest.TestCase):
         self.assertIn('git rm -q -- "$path"', text)
 
     def test_no_release_archive_is_built(self):
-        self.assertFalse(os.path.exists(os.path.join(ROOT, ".github", "workflows", "release.yml")))
         self.assertFalse(os.path.exists(os.path.join(TOOLS, "package_skills.py")))
         readme = self.read("README.md")
-        for stale in ("release.yml", ".zip", "SHA-256 checksum", "Renaming the repository"):
+        for stale in (".zip", "SHA-256 checksum", "Renaming the repository"):
             self.assertNotIn(stale, readme)
+
+    def test_release_workflow_publishes_the_changelog_section_without_gh(self):
+        rel = os.path.join(".github", "workflows", "release.yml")
+        self.assertTrue(os.path.exists(os.path.join(ROOT, rel)), rel)
+        text = self.read(rel)
+        self.assertIn("tags: [\"v*.*.*\"]", text)
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("permissions:\n      contents: write", text)
+        self.assertIn("persist-credentials: false", text)
+        self.assertIn("checkpoint.py release-notes", text)
+        self.assertIn("publish_release.py", text)
+        self.assertIn("${{ github.token }}", text)
+        for forbidden in ("gh release", "gh api", "softprops/action-gh-release",
+                          "actions/github-script", "pull_request_target"):
+            self.assertNotIn(forbidden, text, forbidden)
+        script = self.read(os.path.join(".github", "scripts", "publish_release.py"))
+        self.assertIn("HTTPRedirectHandler", script)
+        self.assertNotIn("gh ", script)
 
     def test_skill_docs_declare_provenance_and_standalone_same_author_handoffs(self):
         targets = [(name, os.path.join("skills", name))
@@ -214,10 +231,13 @@ class Repository(unittest.TestCase):
             self.assertRegex(text, r"(?:full|complete) .*section|section .*complete", rel)
         agents = " ".join(self.read("AGENTS.md").split())
         self.assertIn("Full GitHub Release description", agents)
-        self.assertIn("--notes-file", agents)
+        self.assertIn("release.yml", agents)
+        self.assertIn("release-notes", agents)
         self.assertIn("release-check", agents)
         release = " ".join(self.read("skills/git-checkpoints/references/release.md").split())
-        self.assertIn("gh release create", release)
+        self.assertIn("release.yml", release)
+        self.assertIn("release-notes", release)
+        self.assertNotIn("gh release create", release)
         self.assertIn("never replace it with the one-line tag summary", release.lower())
         for text in (agents, release):
             self.assertIn("no released version", text)

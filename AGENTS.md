@@ -41,12 +41,15 @@ or a bare `git commit`.
   `release-check` blocks the bump and final stages until the section is real.
 - **Full GitHub Release description.** When creating a tag and the user
   explicitly asked to publish the GitHub Release, extract the complete version
-  section with `$CP release-notes X.Y.Z --output <notes path>` and pass that
-  file to `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes path>`
-  (or `gh release edit` for an unpublished release). Never substitute the
-  one-line tag summary or generated notes. If the release is fixed before
-  publishing, keep the tag and release notes in sync. Do not push, tag or
-  publish a release unless the user asked for that exact action.
+  section with `$CP release-notes X.Y.Z --output <notes path>`. Pushing the tag
+  runs `.github/workflows/release.yml`, which extracts the same section on the
+  tagged commit and creates the GitHub Release (or completes an existing draft
+  for that tag) through the REST API with `GITHUB_TOKEN`; it never uses `gh`.
+  Never substitute the one-line tag summary or generated notes. An already
+  published release is immutable: fix it forward with a new patch release. If
+  the release is fixed before publishing, keep the tag and release notes in
+  sync. Do not push, tag or publish a release unless the user asked for that
+  exact action.
 - **Never create a merge commit as part of a checkpoint.** Do not run `git pull`
   or `git merge` while recording work. If `origin/master` and local `master`
   have diverged, stop and report it: the user decides between

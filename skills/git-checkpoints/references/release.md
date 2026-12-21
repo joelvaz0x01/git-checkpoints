@@ -170,22 +170,16 @@ When the user explicitly asked to push and publish a GitHub Release:
    ```sh
    git push origin <branch> v1.4.0
    ```
-3. Create the release with that file as its description:
-
-   ```sh
-   gh release create v1.4.0 --title "v1.4.0" --notes-file <notes path>
-   ```
-
-   If an unpublished release already exists, update it instead:
-
-   ```sh
-   gh release edit v1.4.0 --notes-file <notes path>
-   ```
-
-   If `gh` is unavailable or not authenticated, report the exact commands and
-   notes file path; do not install tools or choose another network path without
-   asking. A published release that is wrong is fixed forward with a new patch
-   version; never move its tag or replace its notes with a shorter summary.
+3. Publish the release from that file. Pushing the tag runs the project's
+   release workflow — this repository's is `.github/workflows/release.yml` —
+   which extracts the same complete section on the tagged commit and creates
+   or completes the GitHub Release through the REST API. It does not use `gh`,
+   and an already published release is left unchanged. If the project has no
+   release workflow, create the release through its API or web UI with the
+   notes file as the body; do not install tools or choose another network path
+   without asking. A published release that is wrong is fixed forward with a
+   new patch version; never move its tag or replace its notes with a shorter
+   summary.
 
 If a push is rejected, the remote already has a commit the local branch
 does not - often an earlier version of the same `chore(release)` commit pushed
