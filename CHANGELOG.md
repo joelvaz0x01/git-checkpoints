@@ -74,6 +74,23 @@ First public release.
   deleted files, found through the reflog and `fsck`. `recover.py` provides
   `doctor`, `lost`, `blobs`, `find`, `show`, `rescue`, `file`, `blob` and
   `verify`, and none of them moves `HEAD` or overwrites a file.
+- The `git-undo` skill: choose between `restore`, `reset --soft/--mixed/--hard`,
+  `revert`, `clean` and branch-pointer moves based on which copy holds the
+  mistake. `undo_guard.py` provides `doctor`, `snapshot`, `snapshots`, `check`
+  and `verify`: a read-only state report; a safety ref under `refs/undo/` built
+  with `git stash create` without touching the worktree or index; gates that
+  refuse a discard while uncommitted work exists and a rewrite when a commit is
+  contained in a remote-tracking ref or tag; and post-undo checks for `HEAD`,
+  a clean tree and retained commits. References cover every scenario and the
+  boundaries of `clean`, snapshots and published commits.
+- The `git-stash` skill: plan what a stash captures, inspect the stack, and
+  verify or gate an apply before dropping. `stash_guard.py` provides `doctor`,
+  `plan`, `list`, `show`, `check` and `verify`: staged/unstaged/untracked and
+  ignored path plans; entry details including base, index and untracked
+  parents; a worktree comparison over the paths an entry touched; and
+  `check --drop`/`--clear` gates that refuse an entry not already in `HEAD` or
+  currently applied. The helper never creates, applies, pops, drops or clears
+  a stash. References cover workflows and safety.
 - The `git-history` skill: read history as evidence with core Git (`git log`
   ranges, `--follow`, `-S` and `-G` pickaxe searches, `git blame`, `git show`,
   `git diff`, `git grep` at a revision, `merge-base` and `git describe`).

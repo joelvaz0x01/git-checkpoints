@@ -25,6 +25,8 @@ The published skills do not use the network.
 | [`git-patch`](skills/git-patch/SKILL.md) | Exchanges commits as local patch files with `git format-patch`, `git am` and `git apply`, verifies mailbox patches and raw diffs before applying them, and gates `git am --continue`. |
 | [`git-history`](skills/git-history/SKILL.md) | Reads history without changing it: `git log` ranges, `--follow`, `-S` and `-G` pickaxe searches, `git blame` for a bounded line range, `git show`, `git diff`, `git grep`, ancestry checks and `git describe`. |
 | [`git-recover`](skills/git-recover/SKILL.md) | Finds work no branch points at after a reset, amend, rebase, branch delete or dropped stash, rescues it to a `recover/*` branch without moving `HEAD`, restores files or blobs, and verifies the rescue. |
+| [`git-undo`](skills/git-undo/SKILL.md) | Classifies an undo as a worktree, index, local-commit, published-commit or untracked-file problem, snapshots tracked work without touching it, gates destructive discards and history rewrites, and verifies the result. |
+| [`git-stash`](skills/git-stash/SKILL.md) | Plans what a stash captures, inspects the stack and one entry's parents, verifies an apply, and refuses to drop or clear an entry that is not applied or committed. |
 
 Each skill works on its own. These descriptions are written so an agent can
 load the right skill automatically for the task; the `SKILL.md` files list the
@@ -60,6 +62,12 @@ is usable without installing anything.
 - `git-history` uses `git log -S`, `git log -G`, `git blame` and
   `git rev-list`; `git blame --ignore-rev` and `--ignore-revs-file` need
   Git 2.23+, and the helper reports when they are missing.
+- `git-undo` prefers `git restore` and `git switch`, which need Git 2.23+;
+  older Git uses `git checkout`. `git-undo` and `git-stash` helpers report the
+  installed version.
+- `git-stash` uses `git stash push`; `show --include-untracked` needs
+  Git 2.32+ and `push --staged` needs Git 2.35+. The helper reports when they
+  are missing.
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret
   scanning.
 
@@ -292,6 +300,47 @@ python3 skills/git-recover/scripts/recover.py verify recover/<sha> --matches <sh
 still named by the reflog even when `fsck` does not call it unreachable.
 Nothing in the helper moves `HEAD` or overwrites a file.
 
+### git-undo
+
+Ask the agent to unstage, discard, uncommit, revert or clean something, or how
+to take back a change safely. The helper is
+`skills/git-undo/scripts/undo_guard.py`:
+
+```sh
+python3 skills/git-undo/scripts/undo_guard.py doctor
+python3 skills/git-undo/scripts/undo_guard.py snapshot --name before-reset
+python3 skills/git-undo/scripts/undo_guard.py snapshots
+python3 skills/git-undo/scripts/undo_guard.py check --discard
+python3 skills/git-undo/scripts/undo_guard.py check --rewrite HEAD~1
+python3 skills/git-undo/scripts/undo_guard.py verify --head <sha> --clean --contains <sha>
+```
+
+`snapshot` records the tracked worktree and index under `refs/undo/` without
+touching either one. `check` refuses a discard while uncommitted work exists
+and refuses a rewrite when the commit is in a remote-tracking ref or tag. The
+helper never runs `reset`, `restore`, `revert`, `clean`, `switch` or `checkout`.
+
+### git-stash
+
+Ask the agent to stash work, inspect or apply an entry, or decide whether a
+stash can be dropped. The helper is
+`skills/git-stash/scripts/stash_guard.py`:
+
+```sh
+python3 skills/git-stash/scripts/stash_guard.py doctor
+python3 skills/git-stash/scripts/stash_guard.py plan --include-untracked
+python3 skills/git-stash/scripts/stash_guard.py list
+python3 skills/git-stash/scripts/stash_guard.py show 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py verify 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py check --drop 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py check --clear
+```
+
+`verify` compares the worktree with the paths the entry touched, including its
+untracked-files commit. `check --drop` passes only when the entry is already in
+`HEAD` or currently applied in the worktree. The helper never creates, applies,
+pops, drops or clears a stash.
+
 ## Automatic triggering and optional sibling skills
 
 Every skill is authored by Joel Vaz and published from this repository
@@ -336,6 +385,8 @@ skills.sh.
 | git-patch | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/snyk) |
 | git-history | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/snyk) |
 | git-recover | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/snyk) |
+| git-undo | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/snyk) |
+| git-stash | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/snyk) |
 
 The three providers cannot be run locally: Gen Agent Trust Hub only scans its
 own catalogue, and Socket and Snyk need account tokens, so skills.sh is the
@@ -376,8 +427,9 @@ python3 -m unittest discover -s tests -p "test_*.py"
 The test packages are named after the skills they cover (`tests/git-bisect/`,
 `tests/git-bundle/`, `tests/git-checkpoints/`, `tests/git-cherry-pick/`,
 `tests/git-history/`, `tests/git-merge/`, `tests/git-patch/`,
-`tests/git-rebase/`, `tests/git-recover/`, `tests/git-upstream/` and
-`tests/git-worktree/`), with shared fixtures in `tests/support.py` and
+`tests/git-rebase/`, `tests/git-recover/`, `tests/git-stash/`,
+`tests/git-undo/`, `tests/git-upstream/` and `tests/git-worktree/`), with
+shared fixtures in `tests/support.py` and
 repository-wide contracts in `tests/test_repository.py` and
 `tests/test_security_audit.py`.
 
