@@ -74,7 +74,7 @@ in full:
 
 For a branch that is ahead *and* behind its upstream, reparenting and merging
 are both legitimate and they produce different histories. Present the choice
-per [`skills/git-merge/SKILL.md`](../git-merge/SKILL.md) instead of assuming
+per `git-merge` instead of assuming
 the team wants a linear log.
 
 ## Run it
@@ -166,7 +166,7 @@ every commit onto a tree it was never tested against.
 
 The pre-rebase tip is in `ORIG_HEAD` and in the reflog, so an unwanted rebase
 is recoverable until garbage collection — see
-[`skills/git-recover/SKILL.md`](../git-recover/SKILL.md).
+`git-recover`.
 
 ```sh
 git reset --hard ORIG_HEAD     # before anything else has moved

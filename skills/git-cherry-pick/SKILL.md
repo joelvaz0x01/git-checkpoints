@@ -159,7 +159,7 @@ without testing the tree they landed on.
 - Leave `-x` on backports to release branches so the source sha is in the
   message; it is provenance, not a substitute for the test run.
 - If a pick goes wrong, `--abort` is the first choice; a commit already made
-  is still in the reflog — see [`skills/git-recover/SKILL.md`](../git-recover/SKILL.md).
+  is still in the reflog — see `git-recover`.
 
 ## References
 

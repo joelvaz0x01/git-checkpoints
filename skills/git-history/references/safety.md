@@ -25,12 +25,12 @@ Avoid commands that change state, even when they look harmless:
 - `git checkout <rev> -- path`, `git restore` and `git switch` change the
   worktree or index. Use `git show <rev>:path` to read a blob instead.
 - `git reset`, `git rebase`, `git cherry-pick` and `git commit` rewrite or
-  create history. Use [`git-recover`](../../git-recover/SKILL.md) for lost work
-  and [`git-checkpoints`](../../git-checkpoints/SKILL.md) to record new work.
+  create history. Use `git-recover` for lost work
+  and `git-checkpoints` to record new work.
 - `git fetch`, `git pull` and `git push` reach a remote. This workflow does not
   use them; local tags already present are enough for `git describe --tags`.
 - Do not run `git bisect` here. It checks out revisions and runs tests; follow
-  [`git-bisect`](../../git-bisect/SKILL.md) when the question is which commit
+  `git-bisect` when the question is which commit
   introduced a regression.
 
 ## Untrusted history text

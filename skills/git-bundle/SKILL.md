@@ -95,7 +95,7 @@ a disposable container without credentials or network access.
 - Never treat a bundle as a full backup. It has no config, hooks, reflogs,
   worktrees, index or untracked files, and a ref deleted before the create is
   not in it. Keep a copy of what matters before cleanup; if work was already
-  lost, follow [`skills/git-recover/SKILL.md`](../git-recover/SKILL.md).
+  lost, follow `git-recover`.
 - Prefer explicit refs over `--all`. When `--all` is necessary, run `plan --all`
   first and read every exported ref, because `refs/stash` and remote-tracking
   refs travel too.

@@ -46,6 +46,24 @@ class Docs(unittest.TestCase):
         self.assertIn("update, refresh, review or maintain",
                       read(os.path.join("references", "updating-skills.md")))
 
+    def test_standalone_skill_validation_is_documented(self):
+        text = " ".join(read("SKILL.md").split())
+        for phrase in ("validates every maintained skill folder",
+                       "FAIL standalone",
+                       "must resolve inside its own folder",
+                       "copy of the folder alone",
+                       "creating, reviewing or validating a skill",
+                       "Keep every skill folder standalone"):
+            self.assertIn(phrase, text, phrase)
+        ref = " ".join(read(os.path.join("references", "updating-skills.md")).split())
+        for phrase in ("2b. Creating, reviewing or validating a skill",
+                       "FAIL standalone",
+                       "copied alone",
+                       "relative Markdown link",
+                       "optional prose by name only",
+                       "same-author provenance block"):
+            self.assertIn(phrase, ref, phrase)
+
     def test_this_skill_is_internal_not_published(self):
         self.assertFalse(os.path.exists(os.path.join(SKILLS, "git-upstream")))
         self.assertFalse(os.path.islink(SKILL))

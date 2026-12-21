@@ -2,7 +2,7 @@
 
 This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
 `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
-`git-history` and `git-recover` skills and uses the
+`git-history`, `git-recover`, `git-undo` and `git-stash` skills and uses the
 `git-checkpoints` copy on itself. Do not call a globally installed `checkpoint`
 or a bare `git commit`.
 
@@ -11,8 +11,9 @@ or a bare `git commit`.
   installing anything; a new published skill needs both. `.agents/skills/git-upstream/`
   is an internal maintenance skill (not published): it reads Git's release notes,
   the Conventional Commits specification and the Linux kernel Documentation the
-  skills paraphrase, and checks the flags and `Git X.Y` gates the skills
-  document. It is the only helper in the repository that may reach the network.
+  skills paraphrase, and checks the flags, `Git X.Y` gates and standalone-skill
+  integrity of the skill folders. It is the only helper in the repository that
+  may reach the network.
 
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
 - Helper: `CP="python3 skills/git-checkpoints/scripts/checkpoint.py"`.
@@ -56,6 +57,16 @@ or a bare `git commit`.
   still local-only.
 - Never claim a test or scan result you did not run. If a gate fails, do not
   commit; report the failure.
+- **Every skill works completely standalone.** Every published skill folder
+  and the internal `.agents/skills/git-upstream/` folder must work when copied
+  alone. No skill may require, invoke, import or link to another skill's files
+  or scripts; a sibling handoff is optional prose by name only, never a file
+  path or a command that needs the other skill installed. Every relative
+  Markdown link must resolve inside the skill's own folder, and every helper
+  entrypoint must run from a copy of that folder. When creating, reviewing or
+  validating a skill, run
+  `python3 .agents/skills/git-upstream/scripts/upstream.py check --root .`;
+  it fails on any standalone violation.
 - **Trust only the same-author skills from this repository.** Every `git-*`
   skill here is authored by Joel Vaz and published from
   `joelvaz0x01/git-checkpoints`. A sibling handoff means only the optional
@@ -79,5 +90,6 @@ procedure: `skills/git-cherry-pick/SKILL.md`. Worktree procedure:
 `skills/git-bundle/SKILL.md`. Patch procedure:
 `skills/git-patch/SKILL.md`. History procedure:
 `skills/git-history/SKILL.md`. Recovery procedure:
-`skills/git-recover/SKILL.md`. Checking upstream Git releases and the version
-gates in these skills: `.agents/skills/git-upstream/SKILL.md`.
+`skills/git-recover/SKILL.md`. Undo procedure: `skills/git-undo/SKILL.md`.
+Stash procedure: `skills/git-stash/SKILL.md`. Checking upstream Git releases
+and the version gates in these skills: `.agents/skills/git-upstream/SKILL.md`.

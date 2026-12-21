@@ -164,7 +164,7 @@ a branch if you started detached. See [`references/safety.md`](references/safety
   command that changed the checkout. `bisect_guard.py check` enforces this.
 - Verify and save the first bad commit before `git bisect reset`; reset
   deletes `refs/bisect` and the `BISECT_*` files. If a reset or checkout lost
-  work, follow [`skills/git-recover/SKILL.md`](../git-recover/SKILL.md).
+  work, follow `git-recover`.
 
 ## References
 

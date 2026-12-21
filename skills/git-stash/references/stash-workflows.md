@@ -125,5 +125,5 @@ exist, and dropping does not depend on staging.
 A dropped or cleared entry becomes unreachable through `refs/stash`, but the
 commit objects usually stay in the object database until garbage collection.
 Recovery is covered in
-[`../git-recover/SKILL.md`](../git-recover/SKILL.md); stop and read it before
+`git-recover`; stop and read it before
 running another stash command that might overwrite the stack.

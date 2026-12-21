@@ -10,7 +10,7 @@ started it. In the main worktree that is `.git/`; in a linked worktree it is
 `.git/worktrees/<id>/`. The state is per-worktree, so a bisect in one worktree
 does not appear in another, and `git -C <worktree> bisect ...` only touches
 that worktree's session. Use a separate linked worktree when you want a bisect
-side by side with normal work (see `skills/git-worktree/SKILL.md`).
+side by side with normal work (use the `git-worktree` skill when available).
 
 ## State files
 

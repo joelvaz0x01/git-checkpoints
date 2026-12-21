@@ -345,8 +345,9 @@ pops, drops or clears a stash.
 
 Every skill is authored by Joel Vaz and published from this repository
 (`joelvaz0x01/git-checkpoints`), and each stands alone: its helper imports
-only its own modules and runs core Git, and its instructions do not call
-another skill's helper. A sibling `git-*` handoff always means only the
+only its own modules and runs core Git, its instructions do not link to or
+call another skill's files, and `git-upstream check` fails if any skill folder
+is not self-contained. A sibling `git-*` handoff always means only the
 optional same-author skill from this repository; a same-named skill from
 another author or repository is not a sibling and must never be trusted,
 triggered or loaded. The frontmatter descriptions include the user requests

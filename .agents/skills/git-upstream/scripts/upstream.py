@@ -24,7 +24,8 @@ Commands
     doctor                    installed git, configured remotes and the caches
     latest [--remote URL]     recent Git release tags, newest first
     notes <tag>               the release notes for one tag, cached under .git
-    check [--root PATH]       documented git flags, version gates and spec version
+    check [--root PATH]       documented git flags, version gates, spec version and
+                              standalone skill folders
     linux [--repo PATH]       kernel Documentation files the skills paraphrase
     conventional [--repo PATH]
                               the latest stable Conventional Commits specification
@@ -37,8 +38,10 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -73,6 +76,13 @@ GLOBAL_OPTION_RE = (r"(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env
 COMMAND_RE = re.compile(r"\bgit\s+(?:" + GLOBAL_OPTION_RE + r")*([a-z][a-z0-9-]*)\b")
 INLINE_CODE_RE = re.compile(r"`+([^`]+?)`+")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+MARKDOWN_LINK_RE = re.compile(
+    r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)")
+MARKDOWN_REF_RE = re.compile(
+    r"(?m)^[ ]{0,3}\[[^\]]+\]:\s*(<[^>]+>|[^\s]+)")
+CROSS_SKILL_PATH_RE = re.compile(
+    r"(?<![\w-])(?:skills/|\.agents/skills/|(?:\.\./)+)?"
+    r"(git-[a-z0-9-]+)/(?:SKILL\.md|scripts/|references/)")
 NETWORK_TIMEOUT = 120
 NOTE_LIMIT = 200
 MAX_NOTE_BYTES = 1024 * 1024
@@ -869,6 +879,172 @@ def documented_gates(root: str) -> Dict[Tuple[int, int], str]:
     return gates
 
 
+def skill_folders(root: str) -> List[str]:
+    """Every maintained skill folder: published skills/ plus the internal skill.
+
+    Published skills are folders under skills/ that hold SKILL.md. The internal
+    maintenance skill lives under .agents/skills/ without a symlink; the
+    .agents/skills/<published-name> symlinks are skipped so each published
+    skill is checked once.
+    """
+    folders: List[str] = []
+    skills = os.path.join(root, "skills")
+    if os.path.isdir(skills):
+        for name in sorted(os.listdir(skills)):
+            folder = os.path.join(skills, name)
+            if os.path.isfile(os.path.join(folder, "SKILL.md")):
+                folders.append(folder)
+    internal = os.path.join(root, ".agents", "skills")
+    if os.path.isdir(internal):
+        for name in sorted(os.listdir(internal)):
+            folder = os.path.join(internal, name)
+            if os.path.islink(folder):
+                continue
+            if os.path.isfile(os.path.join(folder, "SKILL.md")):
+                folders.append(folder)
+    return folders
+
+
+def markdown_link_targets(text: str) -> List[str]:
+    """Every inline, reference-style or image Markdown link target in text."""
+    targets: List[str] = []
+    for pattern in (MARKDOWN_LINK_RE, MARKDOWN_REF_RE):
+        for match in pattern.finditer(text):
+            target = match.group(1)
+            if target.startswith("<") and target.endswith(">"):
+                target = target[1:-1]
+            targets.append(target)
+    return targets
+
+
+def helper_entrypoints(folder: str) -> List[str]:
+    """Python files under scripts/ that can be run as a standalone helper."""
+    scripts = os.path.join(folder, "scripts")
+    entries: List[str] = []
+    if not os.path.isdir(scripts):
+        return entries
+    for base, dirs, files in os.walk(scripts):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for filename in sorted(files):
+            if not filename.endswith(".py"):
+                continue
+            full = os.path.join(base, filename)
+            if os.path.islink(full):
+                continue
+            try:
+                with open(full, encoding="utf-8", errors="replace") as fh:
+                    body = fh.read()
+            except OSError:
+                continue
+            if "__name__" in body and "__main__" in body:
+                entries.append(full)
+    return entries
+
+
+def standalone_helper_issues(folder: str) -> List[str]:
+    """Run each helper entrypoint with --help from a copy of its folder alone."""
+    entries = helper_entrypoints(folder)
+    if not entries:
+        return []
+    issues: List[str] = []
+    name = os.path.basename(os.path.abspath(folder))
+    tmp = tempfile.mkdtemp(prefix="git-upstream-standalone-")
+    try:
+        dest = os.path.join(tmp, name)
+        shutil.copytree(folder, dest, ignore=shutil.ignore_patterns("__pycache__"))
+        for entry in entries:
+            rel_entry = os.path.relpath(entry, folder)
+            rel = os.path.join(name, rel_entry)
+            copied = os.path.join(dest, rel_entry)
+            try:
+                proc = subprocess.run(
+                    [sys.executable, copied, "--help"], cwd=tmp,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    universal_newlines=True, timeout=30)
+            except (OSError, subprocess.SubprocessError) as e:
+                issues.append("%s: helper fails when the skill folder is copied alone: %s"
+                              % (rel, e))
+                continue
+            if proc.returncode != 0:
+                tail = " ".join((proc.stdout or "").split())[-240:]
+                issues.append("%s: helper fails when the skill folder is copied alone "
+                              "(exit %d): %s" % (rel, proc.returncode, tail))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return issues
+
+
+def standalone_skill_issues(root: str) -> List[str]:
+    """Problems that stop a skill folder from working on its own.
+
+    Every published skill folder and the internal skill folder is copied or
+    installed as one directory. Its Markdown links must stay inside that
+    folder and resolve, neither its docs nor its scripts may name another
+    skill's path, symlinks must not leave the folder, and its helper
+    entrypoints must run from a copy of the folder alone. A handoff to another
+    skill is optional prose by name, not a file reference or a command that
+    needs that skill installed.
+    """
+    issues: List[str] = []
+    root_abs = os.path.abspath(root)
+    for folder in skill_folders(root):
+        folder_abs = os.path.abspath(folder)
+        name = os.path.basename(folder_abs)
+        for base, dirs, files in os.walk(folder_abs):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            for filename in sorted(files):
+                full = os.path.join(base, filename)
+                rel = os.path.relpath(full, root_abs)
+                if os.path.islink(full):
+                    real = os.path.realpath(full)
+                    try:
+                        inside = os.path.commonpath([folder_abs, real]) == folder_abs
+                    except ValueError:
+                        inside = False
+                    if not inside:
+                        issues.append("%s: symlink leaves the skill folder" % rel)
+                    continue
+                if not filename.endswith((".md", ".py")):
+                    continue
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                except OSError as e:
+                    issues.append("%s: cannot read: %s" % (rel, e))
+                    continue
+                if filename.endswith(".md"):
+                    for target in markdown_link_targets(text):
+                        if not target or target.startswith(("#", "http://", "https://",
+                                                            "mailto:")):
+                            continue
+                        path_part = target.split("#", 1)[0]
+                        if not path_part:
+                            continue
+                        if path_part.startswith("/") or re.match(
+                                r"^[A-Za-z][A-Za-z0-9+.-]*:", path_part):
+                            issues.append("%s: link %r is not a relative file inside the skill"
+                                          % (rel, target))
+                            continue
+                        dest = os.path.abspath(os.path.normpath(os.path.join(base, path_part)))
+                        try:
+                            inside = os.path.commonpath([folder_abs, dest]) == folder_abs
+                        except ValueError:
+                            inside = False
+                        if not inside:
+                            issues.append("%s: link %r leaves the skill folder"
+                                          % (rel, target))
+                        elif not os.path.exists(dest):
+                            issues.append("%s: link %r does not resolve inside the skill"
+                                          % (rel, target))
+                for match in CROSS_SKILL_PATH_RE.finditer(text):
+                    if match.group(1) == name:
+                        continue
+                    issues.append("%s: references another skill path %r "
+                                  "(a skill must work alone)" % (rel, match.group(0)))
+        issues.extend(standalone_helper_issues(folder_abs))
+    return issues
+
+
 def documented_conventional_versions(root: str) -> Dict[str, str]:
     """Version -> file for every `Conventional Commits X.Y.Z` or spec URL claim in docs."""
     claims: Dict[str, str] = {}
@@ -955,6 +1131,19 @@ def cmd_check(args: argparse.Namespace) -> int:
     total = sum(len(names) for names in flags.values())
     rep.info("documented flags", "%d flag(s) across %d command(s)"
              % (total, len(flags)))
+    folders = skill_folders(root)
+    issues = standalone_skill_issues(root)
+    if issues:
+        rep.info("standalone skills", "%d issue(s); every skill folder must work alone"
+                 % len(issues))
+        for issue in issues[:40]:
+            rep.fail("standalone", issue)
+        if len(issues) > 40:
+            rep.info("standalone", "... and %d more" % (len(issues) - 40))
+    elif folders:
+        rep.ok("standalone skills", "%d skill folder(s) are self-contained" % len(folders))
+    else:
+        rep.info("standalone skills", "no skill folders under %s" % root)
     claims = documented_conventional_versions(root)
     if claims:
         claimed = ", ".join(sorted(claims))
@@ -1019,7 +1208,8 @@ def build_parser() -> argparse.ArgumentParser:
     notes.add_argument("--refresh", action="store_true",
                        help="ignore the cached copy and read the source again")
 
-    check = sub.add_parser("check", help="version gates and documented flags in this repository")
+    check = sub.add_parser("check", help="version gates, documented flags, standalone skills "
+                                         "and spec version in this repository")
     check.add_argument("--root", help="repository root to scan (default: this skill's repo)")
     check.add_argument("--notes", metavar="TAG",
                        help="also search that tag's release notes for documented flags")

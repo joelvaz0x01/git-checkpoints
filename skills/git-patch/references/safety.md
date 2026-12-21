@@ -65,12 +65,12 @@ pushes, tags or creates a release. `git format-patch` only writes files, `git
 am` and `git apply` only read local files, and the helper never runs any of
 them. Copy patch files between machines by hand or through the file channel
 you already trust. For offline history transfer with refs, merges and
-prerequisites, use [`git-bundle`](../../git-bundle/SKILL.md) instead.
+prerequisites, use `git-bundle` instead.
 
 A patch series is not a backup of the source repository: it carries only the
 selected commits' diffs and messages, without refs, reflogs, config, hooks,
 untracked files or merge structure. If work was lost, follow
-[`git-recover`](../../git-recover/SKILL.md).
+`git-recover`.
 
 ## Size and state limits
 

@@ -58,7 +58,7 @@ git commit -F <draft>
 no commit and does not stage anything, so review `git status` and stage only
 the paths you intend. Add `--index` or `--cached` only when you deliberately
 want the index updated as well. `git commit -F <draft>` records the commit; if
-the repository uses the [`git-checkpoints`](../../git-checkpoints/SKILL.md)
+the repository uses the `git-checkpoints`
 skill, commit through its helper so the project's lint and secret scan run too.
 
 ## Resolve an `am` conflict

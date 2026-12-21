@@ -117,7 +117,7 @@ git reflog --date=iso           # when ORIG_HEAD is not enough
 `ORIG_HEAD` is one ref and the next operation replaces it, so it is a
 convenience and not a backup. When several operations have happened, use the
 reflog; when the reflog itself has expired, use `git fsck` — the procedure is in
-[`skills/git-recover/SKILL.md`](../../git-recover/SKILL.md).
+`git-recover`.
 
 ## Worktrees, hooks and signatures
 

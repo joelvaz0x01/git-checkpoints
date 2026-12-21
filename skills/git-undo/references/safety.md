@@ -61,10 +61,10 @@ and fails `check --discard` and `check --rewrite` while one is active.
 Finish it (`--continue`), abort it (`--abort`), or reset the bisect before
 starting the undo. The operation's own skill has the exact procedure:
 
-- merge: [`git-merge`](../git-merge/SKILL.md);
-- rebase: [`git-rebase`](../git-rebase/SKILL.md);
-- cherry-pick or revert: [`git-cherry-pick`](../git-cherry-pick/SKILL.md);
-- bisect: [`git-bisect`](../git-bisect/SKILL.md).
+- merge: `git-merge`;
+- rebase: `git-rebase`;
+- cherry-pick or revert: `git-cherry-pick`;
+- bisect: `git-bisect`.
 
 ## `git clean` boundaries
 
@@ -104,7 +104,7 @@ previous content is still in the object database.
 
 If a reset, clean, branch delete or dropped stash already ran, do not run
 another destructive command to "fix" it. Read
-[`git-recover`](../git-recover/SKILL.md): it reads the reflog and `fsck`, rescues
+`git-recover`: it reads the reflog and `fsck`, rescues
 candidates to a `recover/*` branch without moving `HEAD`, and verifies the
 rescue. Every extra reset, prune or checkout reduces what can still be found.
 

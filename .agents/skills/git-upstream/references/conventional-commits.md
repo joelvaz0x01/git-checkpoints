@@ -71,14 +71,15 @@ and linter need review.
 2. Compare it with the previous snapshot with
    `git diff --no-index .git/git-upstream/conventional/v<old>.md <temp file>`,
    or read the new version. Find every linter rule and documentation claim
-   affected. The mapping is in `skills/git-checkpoints/references/commit-rules.md`:
+   affected. The mapping is in `references/commit-rules.md` in the
+   `git-checkpoints` skill:
    `CC01`-`CC07` map to the specification items; house and Linux-kernel rules
    are separate.
 3. Update the code and prose together:
    - `commit_lint.py` in `git-checkpoints` (and `RULES` descriptions if a
      rule changes);
-   - `skills/git-checkpoints/references/commit-rules.md`;
-   - version claims in `skills/git-checkpoints/SKILL.md`, `README.md`,
+   - `references/commit-rules.md` in the `git-checkpoints` skill;
+   - version claims in the `git-checkpoints` skill's `SKILL.md`, `README.md`,
      `CHANGELOG.md` if they name the specification version, and any portable
      rules that repeat it;
    - tests in `tests/git-checkpoints/test_commit_lint.py` and the docs

@@ -121,4 +121,4 @@ git branch --list
 
 Removing a worktree never pushes, never deletes branches, and never runs gc.
 If work was lost despite the checks, stop using the object database before
-rescuing it and follow [`skills/git-recover/SKILL.md`](../../git-recover/SKILL.md).
+rescuing it and follow `git-recover`.

@@ -91,7 +91,7 @@ with `--matches`, that the rescued tree is identical to the source. After that:
 - Read the rescued log with the user and identify the commits they want.
 - Reattach them through a normal Git operation, one commit at a time if the
   history is mixed: `git cherry-pick`, or merge the rescued branch per
-  [`skills/git-merge/SKILL.md`](../git-merge/SKILL.md).
+  `git-merge`.
 - Run the project's tests before claiming the work is back. A rescued commit is
   a commit, not a working tree: untracked files and ignored build output do not
   come back with it.

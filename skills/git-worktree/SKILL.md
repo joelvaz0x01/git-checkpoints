@@ -176,7 +176,7 @@ entry disconnects it from the repository's refs and config. See
 - Run the project's tests in the new worktree after adding it; a clean
   checkout does not prove the branch builds in that directory.
 - For work lost by a removal, deletion or gc, follow
-  [`skills/git-recover/SKILL.md`](../git-recover/SKILL.md).
+  `git-recover`.
 
 ## References
 

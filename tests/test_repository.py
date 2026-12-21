@@ -196,6 +196,14 @@ class Repository(unittest.TestCase):
         self.assertIn("draft-path", text)
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
+        self.assertIn("Every skill works completely standalone", text)
+
+    def test_agent_rules_enforce_standalone_skills_through_git_upstream(self):
+        text = " ".join(self.read("AGENTS.md").split())
+        self.assertIn("creating, reviewing or validating a skill", text)
+        self.assertIn(".agents/skills/git-upstream/scripts/upstream.py check --root .",
+                      text)
+        self.assertIn("No skill may require, invoke, import or link to another skill", text)
 
     def test_release_rules_require_complete_changelog_notes(self):
         for rel in ("AGENTS.md", "skills/git-checkpoints/references/release.md",
@@ -270,6 +278,56 @@ class Repository(unittest.TestCase):
                             name, match.group(1),
                             "%s invokes another skill's helper"
                             % os.path.relpath(path, ROOT))
+
+    def test_skill_folders_are_self_contained(self):
+        targets = [(name, os.path.join(ROOT, "skills", name))
+                   for name in list_skills.find_skills(ROOT)]
+        targets.append(("git-upstream", os.path.join(ROOT, ".agents", "skills", "git-upstream")))
+
+        def normalize(target):
+            return target[1:-1] if target.startswith("<") and target.endswith(">") else target
+
+        link_re = re.compile(
+            r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)")
+        ref_re = re.compile(
+            r"(?m)^[ ]{0,3}\[[^\]]+\]:\s*(<[^>]+>|[^\s]+)")
+        cross_re = re.compile(
+            r"(?<![\w-])(?:skills/|\.agents/skills/|(?:\.\./)+)?"
+            r"(git-[a-z0-9-]+)/(?:SKILL\.md|scripts/|references/)")
+        for name, folder in targets:
+            folder_abs = os.path.abspath(folder)
+            for base, dirs, files in os.walk(folder_abs):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+                for filename in sorted(files):
+                    path = os.path.join(base, filename)
+                    rel = os.path.relpath(path, ROOT)
+                    self.assertFalse(os.path.islink(path) and not os.path.realpath(path).startswith(
+                        folder_abs + os.sep), "%s is a symlink outside its skill" % rel)
+                    if not filename.endswith((".md", ".py")):
+                        continue
+                    text = self.read(rel)
+                    if filename.endswith(".md"):
+                        targets_found = (sorted({normalize(m.group(1)) for m in link_re.finditer(text)}
+                                                | {normalize(m.group(1)) for m in ref_re.finditer(text)}))
+                        for target in targets_found:
+                            if not target or target.startswith(("#", "http://", "https://", "mailto:")):
+                                continue
+                            path_part = target.split("#", 1)[0]
+                            if not path_part:
+                                continue
+                            self.assertFalse(path_part.startswith("/") or re.match(
+                                r"^[A-Za-z][A-Za-z0-9+.-]*:", path_part),
+                                "%s: link %r is not relative" % (rel, target))
+                            dest = os.path.abspath(os.path.normpath(os.path.join(base, path_part)))
+                            self.assertEqual(folder_abs, os.path.commonpath([folder_abs, dest]),
+                                             "%s: link %r leaves its skill folder" % (rel, target))
+                            self.assertTrue(os.path.exists(dest),
+                                            "%s: link %r does not resolve inside its skill"
+                                            % (rel, target))
+                    for match in cross_re.finditer(text):
+                        self.assertEqual(name, match.group(1),
+                                         "%s references another skill path %r"
+                                         % (rel, match.group(0)))
 
     def test_every_skill_folder_runs_standalone_when_copied_alone(self):
         targets = [(name, os.path.join("skills", name))

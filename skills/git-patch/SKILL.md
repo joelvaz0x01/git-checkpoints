@@ -22,9 +22,9 @@ two formats, and Git has a different command for each:
 The files stay local: `git format-patch` writes files, `git am` and `git apply`
 read them, and nothing in this skill sends mail, pushes, tags or reaches the
 network. For commits already in another branch in the same repository, use
-[`git-cherry-pick`](../git-cherry-pick/SKILL.md) or
-[`git-rebase`](../git-rebase/SKILL.md). For full history including merges, use
-[`git-bundle`](../git-bundle/SKILL.md).
+`git-cherry-pick` or
+`git-rebase`. For full history including merges, use
+`git-bundle`.
 
 `patch_guard.py` is read-only: it plans what `git format-patch` would export,
 inspects and checks existing patch files without applying them, and gates
@@ -140,7 +140,7 @@ on it until you choose `git am --empty=drop`, `git am --empty=keep`,
   the base blobs are present.
 - Verify the result after applying: check `git log` for mailbox patches, or
   stage and commit raw diffs with
-  [`git-checkpoints`](../git-checkpoints/SKILL.md).
+  `git-checkpoints`.
 
 ## References
 

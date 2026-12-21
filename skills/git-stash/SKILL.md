@@ -31,9 +31,9 @@ the helper never runs `push`, `apply`, `pop`, `drop` or `clear` for you.
 - **Stash** when the change is too small or too unfinished for a commit, and
   you need a clean tree for a checkout, rebase, pull or test run.
 - **A linked worktree** when the work will live alongside the current branch
-  for longer than an hour. See [`git-worktree`](../git-worktree/SKILL.md).
+  for longer than an hour. See `git-worktree`.
 - **A snapshot** when the goal is to protect work before a destructive undo;
-  [`git-undo`](../git-undo/SKILL.md) owns that job.
+  `git-undo` owns that job.
 
 ## Inspect and plan
 
@@ -113,7 +113,7 @@ in the commands it prints.
 
    A dropped stash is still recoverable from the reflog for a while. If the
    entry was dropped before its work was verified, stop and read
-   [`git-recover`](../git-recover/SKILL.md) instead of stashing again.
+   `git-recover` instead of stashing again.
 
 ## Workflows beyond the one-entry case
 
@@ -149,7 +149,7 @@ in the commands it prints.
   active.
 - **Stashes are local.** They are not pushed by `git push` and do not exist on
   another clone or in a bundle. If work must travel, commit it or use
-  [`git-bundle`](../git-bundle/SKILL.md) / [`git-patch`](../git-patch/SKILL.md).
+  `git-bundle` / `git-patch`.
 - **Avoid `git stash save`.** It is the legacy spelling; `git stash push` has
   pathspecs, `--staged` and clear error messages. On older Git without
   `push --staged`, use `--keep-index` or a pathspec.

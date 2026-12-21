@@ -34,7 +34,7 @@ safety snapshot when asked, gates the dangerous cases, and verifies the result.
 | Untracked files should go | filesystem | `git clean -n`, then `git clean -f -- <path>` |
 | Ignored files should go | filesystem | `git clean -nX`, then `git clean -fX` |
 | A local branch points at the wrong commit | ref | `git branch -f <branch> <rev>` when not checked out, otherwise `git reset` |
-| A stash entry is the problem | `refs/stash` | use [`git-stash`](../git-stash/SKILL.md) instead |
+| A stash entry is the problem | `refs/stash` | use `git-stash` instead |
 
 `git checkout -- <path>` still works, but `checkout` also switches branches, so
 an agent or a tired human can turn "discard this file" into "move `HEAD`".
@@ -95,7 +95,7 @@ worktree. The mode is the whole decision:
 `git reset --hard` is the only one that destroys worktree content. Snapshot
 first, or rescue the old tip to a branch instead. The previous tip is also
 named by `ORIG_HEAD` and the reflog for a while, which is why
-[`git-recover`](../git-recover/SKILL.md) can often still find it — but that is
+`git-recover` can often still find it — but that is
 a second chance, not a plan.
 
 `git reset <path>` is the old spelling of `git restore --staged <path>`: it
@@ -108,7 +108,7 @@ a new commit with the inverse diff, so every clone stays consistent and can
 pull the fix. Revert a merge with `git revert -m 1 <sha>`, where `1` names the
 mainline parent. Reverting a revert restores the original change.
 
-This is the same boundary [`git-cherry-pick`](../git-cherry-pick/SKILL.md)
+This is the same boundary `git-cherry-pick`
 documents for published commits. Use that skill for merge-commit details and
 conflict handling; use this one to decide *whether* to revert.
 
@@ -133,7 +133,7 @@ conflict handling; use this one to decide *whether* to revert.
   tree; it does not move commits, and it does not bring back a file that was
   never committed.
 - **When the work is already gone**, stop and read
-  [`git-recover`](../git-recover/SKILL.md) before running another command.
+  `git-recover` before running another command.
   Recovery reads the reflog and fsck; another reset destroys evidence.
 - Quote paths and revisions in commands you print for a user. A path beginning
   with `-` or containing a space is otherwise read as an option or two paths.

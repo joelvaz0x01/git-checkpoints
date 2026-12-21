@@ -449,6 +449,7 @@ class Check(Fixture):
         self.assertIn("version gates", r.stdout)
         self.assertNotIn("FAIL", r.stdout)
         self.assertIn("documented flags", r.stdout)
+        self.assertIn("standalone skills", r.stdout)
 
     def test_check_warns_when_a_gate_is_newer_than_this_git(self):
         root = self.make_root(gate="Git 99.0")
@@ -476,7 +477,119 @@ class Check(Fixture):
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("documented flags", r.stdout)
         self.assertIn("version gates", r.stdout)
+        self.assertIn("standalone skills", r.stdout)
+        self.assertIn("self-contained", r.stdout)
         self.assertRegex(r.stdout, r"flag\(s\) across \d+ command\(s\)")
+
+
+class Standalone(Fixture):
+    def make_root(self):
+        root = os.path.join(self.tmp, "standalone-root")
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nSee [safety](references/safety.md), "
+              "https://example.com/docs and `python3 "
+              "skills/git-merge/scripts/merge_guard.py --help`.\n")
+        write(os.path.join(root, "skills", "git-merge", "references", "safety.md"),
+              "# Safety\n\nBack to [the skill](../SKILL.md).\n")
+        write(os.path.join(root, "skills", "git-merge", "scripts", "merge_guard.py"),
+              "import argparse\n\n"
+              "def main():\n"
+              "    parser = argparse.ArgumentParser(description='fixture helper')\n"
+              "    parser.parse_args()\n\n"
+              "if __name__ == '__main__':\n"
+              "    main()\n")
+        return root
+
+    def test_a_clean_skill_folder_passes(self):
+        root = self.make_root()
+        self.assertEqual([], upstream.standalone_skill_issues(root))
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("1 skill folder(s) are self-contained", r.stdout)
+
+    def test_the_internal_skill_folder_is_validated_too(self):
+        root = self.make_root()
+        internal = os.path.join(root, ".agents", "skills", "git-upstream")
+        write(os.path.join(internal, "SKILL.md"),
+              "# Upstream\n\nRead [missing](references/missing.md).\n")
+        self.assertIn(internal, upstream.skill_folders(root))
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any(".agents/skills/git-upstream/SKILL.md" in issue
+                            and "does not resolve inside the skill" in issue
+                            for issue in issues), issues)
+
+    def test_a_link_that_leaves_the_skill_folder_fails(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nSee [other](../git-other/SKILL.md).\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("leaves the skill folder" in issue for issue in issues), issues)
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("FAIL  standalone", r.stdout)
+
+    def test_a_reference_style_link_that_leaves_the_skill_folder_fails(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nSee [other][o].\n\n[o]: ../git-other/SKILL.md\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("leaves the skill folder" in issue for issue in issues), issues)
+
+    def test_a_relative_link_that_does_not_resolve_fails(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nRead [safety](references/missing.md).\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("does not resolve inside the skill" in issue for issue in issues), issues)
+
+    def test_absolute_and_escaping_scheme_links_fail(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nRead [root](/etc/passwd) and [file](file:///tmp/x).\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertEqual(2, sum("is not a relative file inside the skill" in issue
+                                for issue in issues), issues)
+
+    def test_docs_or_scripts_naming_another_skill_path_fail(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nRun `python3 skills/git-other/scripts/other_guard.py`.\n")
+        write(os.path.join(root, "skills", "git-merge", "scripts", "merge_guard.py"),
+              "# see skills/git-other/references/safety.md\n"
+              "import argparse\n"
+              "parser = argparse.ArgumentParser()\n"
+              "if __name__ == '__main__':\n"
+              "    parser.parse_args()\n")
+        issues = upstream.standalone_skill_issues(root)
+        matches = [issue for issue in issues if "references another skill path" in issue]
+        self.assertTrue(any(issue.endswith("SKILL.md: references another skill path "
+                                           "'skills/git-other/scripts/' "
+                                           "(a skill must work alone)") for issue in matches), issues)
+        self.assertTrue(any("merge_guard.py: references another skill path "
+                            "'skills/git-other/references/' (a skill must work alone)" in issue
+                            for issue in matches), issues)
+
+    def test_a_helper_that_needs_the_repository_fails_from_a_copy(self):
+        root = self.make_root()
+        write(os.path.join(root, "README.md"), "repository only\n")
+        write(os.path.join(root, "skills", "git-merge", "scripts", "needs_repo.py"),
+              "import os\n"
+              "path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "
+              "'..', '..', '..', 'README.md')\n"
+              "if __name__ == '__main__':\n"
+              "    with open(path, encoding='utf-8') as fh:\n"
+              "        print(fh.read())\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("helper fails when the skill folder is copied alone" in issue
+                            and "needs_repo.py" in issue for issue in issues), issues)
+
+    def test_a_symlink_leaving_the_skill_folder_fails(self):
+        root = self.make_root()
+        outside = os.path.join(root, "outside.txt")
+        write(outside, "outside\n")
+        os.symlink(outside, os.path.join(root, "skills", "git-merge", "references", "leak.txt"))
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("symlink leaves the skill folder" in issue for issue in issues), issues)
 
 
 class Linux(Fixture):

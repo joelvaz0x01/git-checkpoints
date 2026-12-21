@@ -152,6 +152,13 @@ First public release.
 
 ### Changed
 
+- Every published skill and the internal `git-upstream` skill are validated as
+  standalone folders: `git-upstream check` fails when a relative Markdown link
+  leaves its skill folder or does not resolve there, when a doc or script names
+  another skill's path, when a symlink leaves the folder, or when a helper
+  entrypoint fails from a copy of the folder alone. Cross-skill mentions are
+  optional same-author prose handoffs only, and `AGENTS.md` registers the rule
+  for creating, reviewing and validating skills.
 - Release guidance requires every version in `CHANGELOG.md` to have complete,
   human-readable Added/Changed/Fixed/Security notes, and GitHub Releases use
   that full version section as their description.

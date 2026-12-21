@@ -54,8 +54,7 @@ carry:
 - the index, the stash stack as a stack, or untracked and ignored files;
 - refs that were deleted before the create, or remote URLs.
 
-If history was lost before you made a bundle, follow [`skills/git-recover/
-SKILL.md`](../../git-recover/SKILL.md) to look for it in the reflog and object
+If history was lost before you made a bundle, follow `git-recover` to look for it in the reflog and object
 database instead of assuming the bundle has it.
 
 ## Shallow repositories and prerequisites

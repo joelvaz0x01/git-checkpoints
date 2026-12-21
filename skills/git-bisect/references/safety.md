@@ -81,7 +81,8 @@ it will refuse or warn when they conflict with the checkout; `git bisect reset
 --hard` discards uncommitted changes and must be used deliberately. If the
 result commit was only reachable from `refs/bisect`, it can become unreachable
 after reset; the reflog usually still finds it until garbage collection. For
-lost work, follow `skills/git-recover/SKILL.md` rather than guessing at shas.
+lost work, follow the `git-recover` skill when available rather than guessing at
+shas.
 
 An interrupted or aborted `git bisect run` leaves the bisect active. Do not
 start over blindly: `doctor` or `check` shows the current candidate and terms,

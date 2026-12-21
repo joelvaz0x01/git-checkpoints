@@ -98,7 +98,7 @@ If the merged result is wrong after all, revert it with a new commit, never by
 rewriting a pushed branch: `git reset --hard` on a shared branch discards other
 people's commits. The full procedure — choosing `-m 1`, checking the parents,
 and reverting the revert when the branch is merged again — is in the
-[`git-cherry-pick`](../../git-cherry-pick/SKILL.md) skill.
+`git-cherry-pick` skill.
 
 ## What cannot be verified locally
 

@@ -72,7 +72,7 @@ If an entry was dropped before its work was verified:
 
 1. Stop. Do not push, drop or clear anything else, and do not run `git gc`,
    `git prune` or `git reflog expire`.
-2. Read [`git-recover`](../git-recover/SKILL.md). A stash commit is an
+2. Read `git-recover`. A stash commit is an
    unreachable commit whose parents are the base and index commits, and the
    recovery skill lists candidates and rescues them to a branch.
 3. Apply the rescued commit like a stash only after checking what it contains.

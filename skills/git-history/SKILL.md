@@ -19,9 +19,9 @@ a content search ("which commit added or removed this text?") and a range
 This skill changes nothing. It never checks out, resets, restores, rebases,
 cherry-picks, commits, tags, fetches, pushes or writes a file, and it
 never reaches the network. For work that no branch points at, use
-[`git-recover`](../git-recover/SKILL.md). To find the first bad commit in a
-regression range, use [`git-bisect`](../git-bisect/SKILL.md). To record or
-integrate history, use [`git-checkpoints`](../git-checkpoints/SKILL.md).
+`git-recover`. To find the first bad commit in a
+regression range, use `git-bisect`. To record or
+integrate history, use `git-checkpoints`.
 
 `history_guard.py` is read-only too: it searches added and removed text,
 attributes a line range, and summarizes a range. It never runs a write
