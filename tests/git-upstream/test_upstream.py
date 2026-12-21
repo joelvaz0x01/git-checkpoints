@@ -610,13 +610,149 @@ class Linux(Fixture):
             upstream.linux_plain_url("https://example.test/plain/", "Documentation/a/b.rst", "abc123"))
 
 
+class Conventional(Fixture):
+    """Conventional Commits specification tracking against a local spec repository."""
+
+    def setUp(self):
+        super().setUp()
+        self.spec = os.path.join(self.tmp, "spec")
+        os.makedirs(self.spec)
+        self.assertEqual(0, git(self.spec, "init", "-q", "-b", "main").returncode)
+        write(os.path.join(self.spec, "content", "v1.0.0", "index.md"),
+              "# Conventional Commits 1.0.0\n\nRule one.\n")
+        write(os.path.join(self.spec, "content", "next", "index.md"), "# Draft\n")
+        write(os.path.join(self.spec, "content", "v2.0.0-alpha.1", "index.md"), "# Alpha\n")
+        write(os.path.join(self.spec, "content", "v2.0.0-beta.1", "index.md"), "# Beta\n")
+        self.assertEqual(0, git(self.spec, "add", "-A").returncode)
+        self.assertEqual(0, git(self.spec, "commit", "-q", "-m", "spec 1.0.0").returncode)
+        self.spec_bare = os.path.join(self.tmp, "spec.git")
+        self.assertEqual(0, git(self.tmp, "clone", "-q", "--bare", self.spec, self.spec_bare).returncode)
+
+    def snapshot(self, version):
+        return os.path.join(self.work, ".git", "git-upstream", "conventional",
+                            "v%s.md" % version)
+
+    def test_only_stable_versions_count(self):
+        versions = upstream.parse_conventional_versions([
+            "content/v1.0.0/index.md",
+            "content/v1.1.0/index.md",
+            "content/v2.0.0-alpha.1/index.md",
+            "content/v2.0.0-beta.2/index.md",
+            "content/v2.0.0-rc1/index.md",
+            "content/next/index.md",
+            "content/v1.0.0/other.md",
+        ])
+        self.assertEqual({"1.0.0": "content/v1.0.0/index.md",
+                          "1.1.0": "content/v1.1.0/index.md"}, versions)
+        self.assertEqual("1.1.0", upstream.latest_conventional_version(versions))
+        self.assertIsNone(upstream.latest_conventional_version({}))
+
+    def test_local_clone_reports_accepts_and_detects_changes(self):
+        r = up(self.work, "conventional", "--repo", self.spec)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("Conventional Commits v1.0.0", r.stdout)
+        self.assertIn("no snapshot yet", r.stdout)
+        self.assertIn("check git-checkpoints", r.stdout)
+        self.assertIn("warn", r.stdout)
+        self.assertNotIn("alpha", r.stdout)
+        self.assertNotIn("Draft", r.stdout)
+
+        accepted = up(self.work, "conventional", "--repo", self.spec, "--accept")
+        self.assertEqual(0, accepted.returncode, accepted.stderr)
+        self.assertIn("snapshot recorded", accepted.stdout)
+        self.assertTrue(os.path.isfile(self.snapshot("1.0.0")))
+        with open(self.snapshot("1.0.0"), encoding="utf-8") as fh:
+            self.assertIn("Rule one.", fh.read())
+
+        same = up(self.work, "conventional", "--repo", self.spec)
+        self.assertEqual(0, same.returncode, same.stderr)
+        self.assertIn("same as the last snapshot", same.stdout)
+        self.assertIn("RESULT: ok", same.stdout)
+
+        write(os.path.join(self.spec, "content", "v1.0.0", "index.md"),
+              "# Conventional Commits 1.0.0\n\nRule one changed.\n")
+        self.assertEqual(0, git(self.spec, "add", "-A").returncode)
+        self.assertEqual(0, git(self.spec, "commit", "-q", "-m", "edit 1.0.0").returncode)
+        changed = up(self.work, "conventional", "--repo", self.spec)
+        self.assertEqual(0, changed.returncode, changed.stderr)
+        self.assertIn("changed since the last snapshot", changed.stdout)
+        self.assertIn("update git-checkpoints", changed.stdout)
+
+        write(os.path.join(self.spec, "content", "v1.2.0", "index.md"),
+              "# Conventional Commits 1.2.0\n")
+        self.assertEqual(0, git(self.spec, "add", "-A").returncode)
+        self.assertEqual(0, git(self.spec, "commit", "-q", "-m", "spec 1.2.0").returncode)
+        newer = up(self.work, "conventional", "--repo", self.spec)
+        self.assertEqual(0, newer.returncode, newer.stderr)
+        self.assertIn("Conventional Commits v1.2.0", newer.stdout)
+        self.assertIn("no snapshot yet", newer.stdout)
+        self.assertIn("latest cached snapshot is v1.0.0", newer.stdout)
+
+        up(self.work, "conventional", "--repo", self.spec, "--accept")
+        self.assertTrue(os.path.isfile(self.snapshot("1.2.0")))
+        self.assertIn("same as the last snapshot",
+                      up(self.work, "conventional", "--repo", self.spec).stdout)
+
+    def test_remote_fetch_and_configured_remote(self):
+        r = up(self.work, "conventional", "--remote", "file://" + self.spec_bare)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("Conventional Commits v1.0.0", r.stdout)
+        self.assertEqual(0, git(self.work, "config", "git-upstream.conventional-remote",
+                                "file://" + self.spec_bare).returncode)
+        configured = up(self.work, "conventional", "--accept")
+        self.assertEqual(0, configured.returncode, configured.stderr)
+        self.assertIn("snapshot recorded", configured.stdout)
+        self.assertTrue(os.path.isfile(self.snapshot("1.0.0")))
+
+    def test_remote_failure_and_missing_stable_spec_are_errors(self):
+        r = up(self.work, "conventional", "--remote",
+               "file://" + os.path.join(self.tmp, "missing"))
+        self.assertEqual(2, r.returncode)
+        self.assertIn("cannot fetch Conventional Commits", r.stderr)
+
+        tiny = os.path.join(self.tmp, "tiny")
+        os.makedirs(tiny)
+        git(tiny, "init", "-q", "-b", "main")
+        write(os.path.join(tiny, "content", "next", "index.md"), "# Draft\n")
+        write(os.path.join(tiny, "content", "v2.0.0-beta.1", "index.md"), "# Beta\n")
+        git(tiny, "add", "-A")
+        git(tiny, "commit", "-q", "-m", "draft only")
+        missing = up(self.work, "conventional", "--repo", tiny)
+        self.assertEqual(2, missing.returncode)
+        self.assertIn("no stable content/vX.Y.Z/index.md", missing.stderr)
+
+    def test_check_compares_documented_versions_with_the_snapshot(self):
+        root = os.path.join(self.tmp, "docs")
+        write(os.path.join(root, "README.md"),
+              "Uses Conventional Commits 1.0.0 (https://www.conventionalcommits.org/en/v1.0.0/).\n")
+        self.assertEqual({"1.0.0": "README.md"},
+                         upstream.documented_conventional_versions(root))
+
+        first = up(self.work, "check", "--root", root)
+        self.assertEqual(0, first.returncode, first.stdout + first.stderr)
+        self.assertIn("docs claim 1.0.0; no snapshot yet", first.stdout)
+
+        write(self.snapshot("1.0.0"), "# spec\n")
+        matched = up(self.work, "check", "--root", root)
+        self.assertEqual(0, matched.returncode, matched.stdout + matched.stderr)
+        self.assertIn("docs claim 1.0.0; latest accepted snapshot is v1.0.0", matched.stdout)
+
+        write(self.snapshot("1.1.0"), "# newer spec\n")
+        stale = up(self.work, "check", "--root", root)
+        self.assertEqual(0, stale.returncode, stale.stdout + stale.stderr)
+        self.assertIn("warn", stale.stdout)
+        self.assertIn("docs claim 1.0.0 but the latest accepted snapshot is v1.1.0", stale.stdout)
+
+
 class Cli(Fixture):
     def test_doctor_prints_the_environment(self):
         r = up(self.work, "doctor")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("ok    git:", r.stdout)
         self.assertIn("remote:", r.stdout)
+        self.assertIn("conventional remote:", r.stdout)
         self.assertIn("note cache", r.stdout)
+        self.assertIn("conventional cache", r.stdout)
         self.assertIn("RESULT: ok", r.stdout)
 
     def test_no_command_prints_help_and_exits_2(self):

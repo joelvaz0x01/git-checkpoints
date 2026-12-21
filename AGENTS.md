@@ -9,10 +9,10 @@ or a bare `git commit`.
 - `skills/` is the published set. `.agents/skills/<name>` symlinks each published
   skill so an agent working in this checkout loads the same files without
   installing anything; a new published skill needs both. `.agents/skills/git-upstream/`
-  is an internal maintenance skill (not published): it reads Git's release notes
-  and the Linux kernel Documentation the skills paraphrase, and checks the flags
-  and `Git X.Y` gates the skills document. It is the only helper in the
-  repository that may reach the network.
+  is an internal maintenance skill (not published): it reads Git's release notes,
+  the Conventional Commits specification and the Linux kernel Documentation the
+  skills paraphrase, and checks the flags and `Git X.Y` gates the skills
+  document. It is the only helper in the repository that may reach the network.
 
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
 - Helper: `CP="python3 skills/git-checkpoints/scripts/checkpoint.py"`.

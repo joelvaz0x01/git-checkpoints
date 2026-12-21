@@ -4,25 +4,30 @@
 # SPDX-License-Identifier: MIT
 
 # -*- coding: utf-8 -*-
-"""upstream.py - read what changed in Git and Linux, so the skills stay correct.
+"""upstream.py - read what changed in Git, Linux and Conventional Commits, so the skills stay correct.
 
-The skills document Git flags, version gates and some rules paraphrased from
-the Linux kernel's Documentation. When Git removes a flag or adds one the
+The skills document Git flags, version gates and rules paraphrased from the
+Linux kernel's Documentation, and they lint commit messages against the
+Conventional Commits specification. When Git removes a flag or adds one the
 skills should use, its release notes say so; when a kernel Documentation file
-that a skill cites changes, the file itself says so. This helper reads both.
-It is the only helper here that may touch the network, and only for `latest`,
-for `notes` without a cached copy or a local clone, and for `linux` without a
-local clone.
+or the Conventional Commits specification that a skill cites changes, the file
+itself says so. This helper reads all three. It is the only helper here that
+may touch the network, and only for `latest`, for `notes` without a cached
+copy or a local clone, for `linux` without a local clone, and for
+`conventional` without a local clone.
 
-Release notes and kernel docs are untrusted data: they are printed, quoted and
-searched, never executed. Nothing in them can make this helper run a command.
+Release notes, kernel docs and the specification are untrusted data: they are
+printed, quoted and searched, never executed. Nothing in them can make this
+helper run a command.
 
 Commands
-    doctor                  installed git, configured remotes and the caches
-    latest [--remote URL]   recent Git release tags, newest first
-    notes <tag>             the release notes for one tag, cached under .git
-    check [--root PATH]     documented git flags and version gates
-    linux [--repo PATH]     kernel Documentation files the skills paraphrase
+    doctor                    installed git, configured remotes and the caches
+    latest [--remote URL]     recent Git release tags, newest first
+    notes <tag>               the release notes for one tag, cached under .git
+    check [--root PATH]       documented git flags, version gates and spec version
+    linux [--repo PATH]       kernel Documentation files the skills paraphrase
+    conventional [--repo PATH]
+                              the latest stable Conventional Commits specification
 
 Exit status: 0 ok, 1 check failed, 2 usage or environment error.
 """
@@ -43,13 +48,22 @@ VERSION = "1.0.0"
 DEFAULT_REMOTE = "https://git.kernel.org/pub/scm/git/git.git"
 DEFAULT_LINUX_REMOTE = "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
 DEFAULT_LINUX_PLAIN = ("https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain")
+DEFAULT_CONVENTIONAL_REMOTE = "https://github.com/conventional-commits/conventionalcommits.org.git"
 # Kernel Documentation files the skills paraphrase, and the skill that cites each.
 LINUX_DOCS = {
     "Documentation/process/submitting-patches.rst": "git-checkpoints",
     "Documentation/process/handling-regressions.rst": "git-checkpoints",
     "Documentation/maintainer/rebasing-and-merging.rst": "git-rebase",
 }
+# Stable spec directories only: content/next and any vX.Y.Z-alpha/beta/rc are ignored.
+CONVENTIONAL_SPEC_RE = re.compile(r"^content/v(\d+)\.(\d+)\.(\d+)/index\.md$")
+CONVENTIONAL_CITED_BY = "git-checkpoints"
+CC_CLAIM_RE = re.compile(
+    r"Conventional Commits\s+(\d+)\.(\d+)\.(\d+)"
+    r"|conventionalcommits\.org/(?:en/)?v(\d+)\.(\d+)\.(\d+)"
+)
 MAX_LINUX_BYTES = 1024 * 1024
+MAX_SPEC_BYTES = 1024 * 1024
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-rc(\d+))?$")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 HEADING_UNDERLINE_RE = re.compile(r"^[=-]{3,}\s*$")
@@ -383,6 +397,130 @@ def collect_linux(args: argparse.Namespace) -> List[Tuple[str, str, str, str]]:
     return rows
 
 
+# ---------------------------------------------------------------------------
+# Conventional Commits specification
+# ---------------------------------------------------------------------------
+
+
+def spec_version_key(version: str) -> Tuple[int, int, int]:
+    major, minor, patch = [int(part) for part in version.split(".")]
+    return major, minor, patch
+
+
+def parse_conventional_versions(paths: Sequence[str]) -> Dict[str, str]:
+    """Stable version -> its content/vX.Y.Z/index.md path; drafts/prereleases excluded."""
+    versions: Dict[str, str] = {}
+    for path in paths:
+        match = CONVENTIONAL_SPEC_RE.match(path)
+        if match:
+            version = "%s.%s.%s" % match.groups()
+            versions[version] = path
+    return versions
+
+
+def latest_conventional_version(versions: Dict[str, str]) -> Optional[str]:
+    if not versions:
+        return None
+    return max(versions, key=spec_version_key)
+
+
+def conventional_snapshot_path(version: str) -> str:
+    return os.path.join(git_dir(), "git-upstream", "conventional", "v%s.md" % version)
+
+
+def conventional_snapshots() -> Dict[str, str]:
+    """Accepted snapshot version -> path under .git/git-upstream/conventional/."""
+    directory = os.path.join(git_dir(), "git-upstream", "conventional")
+    if not os.path.isdir(directory):
+        return {}
+    found: Dict[str, str] = {}
+    for name in os.listdir(directory):
+        match = re.match(r"^v(\d+)\.(\d+)\.(\d+)\.md$", name)
+        if match:
+            version = "%s.%s.%s" % match.groups()
+            found[version] = os.path.join(directory, name)
+    return found
+
+
+def latest_conventional_snapshot() -> Optional[str]:
+    found = conventional_snapshots()
+    if not found:
+        return None
+    return max(found, key=spec_version_key)
+
+
+def read_conventional_snapshot(version: str) -> Optional[str]:
+    path = conventional_snapshot_path(version)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
+def write_conventional_snapshot(version: str, content: str) -> str:
+    path = conventional_snapshot_path(version)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp-%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8", errors="replace") as fh:
+        fh.write(content)
+    os.replace(tmp, path)
+    return path
+
+
+def read_conventional_from_repo(repo: str, ref: str, label: str) -> Tuple[str, str, str]:
+    """(latest stable version, spec text, source sha) from a clone at `ref`."""
+    rc, sha_out, _err = git_text(["-C", repo, "rev-parse", ref])
+    if rc != 0 or not sha_out.strip():
+        raise UpstreamError("%s has no ref %s" % (label, ref))
+    sha = sha_out.strip()
+    rc, out, err = git_text(["-C", repo, "ls-tree", "-r", "--name-only", ref, "--", "content"])
+    if rc != 0:
+        raise UpstreamError("cannot list %s content in %s: %s"
+                            % (ref, label, clean(err.strip() or "exit %d" % rc)))
+    versions = parse_conventional_versions(out.splitlines())
+    latest = latest_conventional_version(versions)
+    if latest is None:
+        raise UpstreamError("%s has no stable content/vX.Y.Z/index.md" % label)
+    path = versions[latest]
+    rc, spec, err = git_text(["-C", repo, "show", "%s:%s" % (ref, path)])
+    if rc != 0 or not spec.strip():
+        raise UpstreamError("%s has no %s at %s: %s"
+                            % (label, path, ref, clean(err.strip() or "exit %d" % rc)))
+    if len(spec.encode("utf-8", "replace")) > MAX_SPEC_BYTES:
+        raise UpstreamError("the v%s specification in %s is over %d bytes; not reading it"
+                            % (latest, label, MAX_SPEC_BYTES))
+    return latest, spec, sha
+
+
+def fetch_conventional(remote: str) -> Tuple[str, str, str]:
+    """Shallow-fetch HEAD into a throwaway repository inside .git, then read the stable spec."""
+    remote = check_remote(remote)
+    scratch = os.path.join(git_dir(), "git-upstream", "fetch-conventional-%d" % os.getpid())
+    try:
+        rc, _out, err = git_text(["init", "-q", "--bare", scratch])
+        if rc != 0:
+            raise UpstreamError("cannot create a scratch repository: " + err.strip())
+        rc, _out, err = git_text(["-C", scratch, "fetch", "-q", "--depth", "1", "--no-tags",
+                                  remote, "HEAD"], timeout=NETWORK_TIMEOUT)
+        if rc != 0:
+            raise UpstreamError("cannot fetch Conventional Commits from %s: %s"
+                                % (remote, clean(err.strip().splitlines()[-1]
+                                                 if err.strip() else "exit %d" % rc)))
+        return read_conventional_from_repo(scratch, "FETCH_HEAD", remote)
+    finally:
+        _remove_tree(scratch)
+
+
+def collect_conventional(args: argparse.Namespace) -> Tuple[str, str, str]:
+    if args.repo:
+        if not os.path.isdir(args.repo):
+            raise UpstreamError("%s is not a directory" % args.repo)
+        return read_conventional_from_repo(args.repo, "HEAD", args.repo)
+    remote = (args.remote or config_get("git-upstream.conventional-remote")
+              or DEFAULT_CONVENTIONAL_REMOTE)
+    return fetch_conventional(remote)
+
+
 def load_notes(args: argparse.Namespace) -> Tuple[str, str]:
     """(tag, notes text) from the cache, a local clone, or one shallow fetch."""
     tag = validate_tag(args.tag)
@@ -481,6 +619,11 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     rep.ok("git", "%d.%d.%d at %s" % (version[0], version[1], version[2], toplevel()))
     rep.info("remote", default_remote() + ("" if config_get("git-upstream.remote")
                                            else " (default; set git-upstream.remote to change it)"))
+    conventional_remote = config_get("git-upstream.conventional-remote")
+    rep.info("conventional remote",
+             (conventional_remote or DEFAULT_CONVENTIONAL_REMOTE)
+             + ("" if conventional_remote
+                else " (default; set git-upstream.conventional-remote to change it)"))
     directory = cache_dir()
     cached = sorted(name[:-4] for name in os.listdir(directory) if name.endswith(".txt"))
     if cached:
@@ -490,8 +633,14 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         rep.info("note cache", "empty; `notes <tag>` fills it")
     rep.info("linux docs", "%d kernel Documentation file(s) tracked; `upstream.py linux` checks them"
              % len(LINUX_DOCS))
-    rep.info("network", "only `latest`, an uncached `notes` and `linux` without `--repo` reach out; "
-             "`check` and `doctor` do not")
+    latest_spec = latest_conventional_snapshot()
+    if latest_spec:
+        rep.ok("conventional cache", "v%s snapshot under %s"
+               % (latest_spec, os.path.join(git_dir(), "git-upstream", "conventional")))
+    else:
+        rep.info("conventional cache", "empty; `upstream.py conventional` checks the latest stable spec")
+    rep.info("network", "only `latest`, an uncached `notes`, `linux` and `conventional` without "
+             "`--repo` reach out; `check` and `doctor` do not")
     rep.info("next step", "upstream.py latest, then upstream.py notes <tag> --section 'UI'")
     return finish(rep)
 
@@ -520,6 +669,40 @@ def cmd_linux(args: argparse.Namespace) -> int:
         else:
             rep.ok(rel, "same as the last snapshot (%d bytes, cited by %s, source %s)"
                    % (size, citing, source))
+    return finish(rep)
+
+
+def cmd_conventional(args: argparse.Namespace) -> int:
+    rep = Report()
+    version, content, sha = collect_conventional(args)
+    size = len(content.encode("utf-8", "replace"))
+    previous = read_conventional_snapshot(version)
+    cached_latest = latest_conventional_snapshot()
+    older = ""
+    if cached_latest and spec_version_key(cached_latest) < spec_version_key(version):
+        older = "; latest cached snapshot is v%s" % cached_latest
+    source = sha[:12]
+    name = "Conventional Commits v%s" % version
+    if args.accept:
+        if previous == content:
+            rep.ok(name, "snapshot already current (%d bytes, cited by %s, source %s)"
+                   % (size, CONVENTIONAL_CITED_BY, source))
+        else:
+            write_conventional_snapshot(version, content)
+            rep.ok(name, "snapshot recorded (%d bytes, cited by %s, source %s)"
+                   % (size, CONVENTIONAL_CITED_BY, source))
+        return finish(rep)
+    if previous is None:
+        rep.warn(name, "no snapshot yet: read it, check %s, then run `conventional --accept`%s "
+                 "(%d bytes, source %s)"
+                 % (CONVENTIONAL_CITED_BY, older, size, source))
+    elif previous != content:
+        rep.warn(name, "changed since the last snapshot: read it, update %s, then run "
+                 "`conventional --accept` (%d bytes, source %s)"
+                 % (CONVENTIONAL_CITED_BY, size, source))
+    else:
+        rep.ok(name, "same as the last snapshot (%d bytes, cited by %s, source %s)"
+               % (size, CONVENTIONAL_CITED_BY, source))
     return finish(rep)
 
 
@@ -686,6 +869,22 @@ def documented_gates(root: str) -> Dict[Tuple[int, int], str]:
     return gates
 
 
+def documented_conventional_versions(root: str) -> Dict[str, str]:
+    """Version -> file for every `Conventional Commits X.Y.Z` or spec URL claim in docs."""
+    claims: Dict[str, str] = {}
+    for path in doc_files(root):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        for match in CC_CLAIM_RE.finditer(text):
+            groups = match.groups()
+            version = ("%s.%s.%s" % groups[:3]) if groups[0] is not None else ("%s.%s.%s" % groups[3:])
+            claims.setdefault(version, os.path.basename(path))
+    return claims
+
+
 def note_matches(text: str, flags: Dict[str, set]) -> List[Tuple[str, str, str]]:
     """(flag, command, line) for every documented flag a release note mentions.
 
@@ -756,6 +955,19 @@ def cmd_check(args: argparse.Namespace) -> int:
     total = sum(len(names) for names in flags.values())
     rep.info("documented flags", "%d flag(s) across %d command(s)"
              % (total, len(flags)))
+    claims = documented_conventional_versions(root)
+    if claims:
+        claimed = ", ".join(sorted(claims))
+        latest_spec = latest_conventional_snapshot()
+        if latest_spec is None:
+            rep.info("conventional commits", "docs claim %s; no snapshot yet (`conventional` "
+                     "checks upstream, `conventional --accept` records it)" % claimed)
+        elif any(version != latest_spec for version in claims):
+            rep.warn("conventional commits", "docs claim %s but the latest accepted snapshot is "
+                     "v%s; review %s" % (claimed, latest_spec, CONVENTIONAL_CITED_BY))
+        else:
+            rep.ok("conventional commits", "docs claim %s; latest accepted snapshot is v%s"
+                   % (claimed, latest_spec))
 
     if args.notes:
         tag, text = load_notes(argparse.Namespace(tag=args.notes, repo=args.repo,
@@ -782,7 +994,8 @@ def cmd_check(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="upstream.py",
-        description="read Git's own release notes and check the skills against this git")
+        description="read upstream release notes, the Conventional Commits spec "
+                    "and check the skills against this git")
     parser.add_argument("--version", action="version", version="upstream.py " + VERSION)
     sub = parser.add_subparsers(dest="command")
 
@@ -821,6 +1034,13 @@ def build_parser() -> argparse.ArgumentParser:
     linux.add_argument("--plain", help="plain-file base URL (default: git.kernel.org .../plain)")
     linux.add_argument("--accept", action="store_true",
                        help="record the current files as the snapshot to compare against")
+
+    conventional = sub.add_parser(
+        "conventional", help="the latest stable Conventional Commits specification")
+    conventional.add_argument("--repo", help="read from a local spec clone instead of the network")
+    conventional.add_argument("--remote", help="spec repository URL to fetch from")
+    conventional.add_argument("--accept", action="store_true",
+                              help="record the current spec as the snapshot to compare against")
     return parser
 
 
@@ -830,6 +1050,7 @@ COMMANDS: Dict[str, object] = {
     "notes": cmd_notes,
     "check": cmd_check,
     "linux": cmd_linux,
+    "conventional": cmd_conventional,
 }
 
 

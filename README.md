@@ -307,12 +307,13 @@ example, `git-rebase` can point to `git-merge` for choosing between rebasing
 and merging, and several skills point to `git-recover` when work may be
 lost). They are never runtime dependencies.
 
-Requests to update, refresh, review or maintain these skills trigger the
+A request to update, refresh, review or maintain these skills triggers the
 internal [`git-upstream`](.agents/skills/git-upstream/SKILL.md) skill. It checks
 the documented flags and Git version gates against the installed Git, reads
-release notes when asked, and compares the cited Linux Documentation snapshots,
-then reports whether any repository or skill change is needed. It is the only
-helper that may reach the network, and only for its explicit fetch commands.
+release notes when asked, compares the cited Linux Documentation snapshots, and
+tracks the latest stable Conventional Commits specification, then reports
+whether any repository or skill change is needed. It is the only helper that
+may reach the network, and only for its explicit fetch commands.
 
 ## Security audits
 
@@ -351,7 +352,7 @@ skills/git-<name>/             one standalone published skill per folder
   references/                 deeper notes for the skill
   agents/                     portable rule block where the skill ships one
 .agents/skills/<name>          symlink to skills/<name> for every published skill
-.agents/skills/git-upstream/   internal skill for tracking Git and Linux docs
+.agents/skills/git-upstream/   internal skill for tracking Git, Conventional Commits and Linux docs
 tools/                         skill listing and security badge helpers
 tests/git-<name>/              tests for the matching skill folder
 tests/test_repository.py       repository-wide layout, docs and workflow contracts
