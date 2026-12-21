@@ -172,6 +172,10 @@ First public release.
   trigger the internal `git-upstream` skill to run its offline checks first.
 - The workflow runs on every push to `master` and refreshes each skill through
   the official skills CLI, keeping its skills.sh listing and audits current.
+- CI and security workflows use the current tooling: GitHub Actions checkout v7,
+  setup-python v7, setup-node v7, upload-artifact v7 and download-artifact v8 on
+  Ubuntu 24.04, Node 24 for the audit CLI, and `skills` 1.12.1. Checkout
+  credentials are not persisted in jobs that do not push.
 
 ### Fixed
 
@@ -237,5 +241,7 @@ First public release.
   passes matrix names through `env` and refuses to publish symlinked artifacts.
 - `tools/list_skills.py` rejects skill folder names that are not safe path
   components, so the audit matrix cannot be poisoned by a crafted folder name.
+- The gitleaks archive downloaded in CI is checked against its pinned SHA-256
+  before extraction.
 - The release script refuses API redirects and reports API errors without the
   token.

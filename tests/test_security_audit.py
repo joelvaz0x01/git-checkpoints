@@ -125,6 +125,17 @@ class AuditParsing(unittest.TestCase):
         self.assertTrue(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (200, {"private": False})))
         self.assertIsNone(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (500, None)))
 
+    def test_repository_visibility_uses_the_current_github_api_version(self):
+        seen = {}
+
+        def fetch(url, timeout=15, headers=None):
+            seen.update(headers or {})
+            return 200, {"private": False}
+
+        self.assertTrue(sa.repository_is_public("o/r", "token", fetch=fetch))
+        self.assertEqual("2026-03-10", seen["X-GitHub-Api-Version"])
+        self.assertEqual("Bearer token", seen["Authorization"])
+
     def test_request_audit_runs_the_pinned_cli(self):
         calls = []
         seen = {}
@@ -153,7 +164,7 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
         self.assertEqual(1, len(calls))
         command = calls[0]
-        self.assertIn("skills@1.11.0", command)
+        self.assertIn("skills@1.12.1", command)
         self.assertIn("--bypass-audit", command)
         self.assertIn("--no-lockfile", command)
         self.assertIn("--metadata", command)

@@ -157,6 +157,28 @@ class Repository(unittest.TestCase):
         self.assertIn("HTTPRedirectHandler", script)
         self.assertNotIn("gh ", script)
 
+    def test_workflows_use_current_actions_and_runners(self):
+        expected = {
+            "actions/checkout@v7",
+            "actions/setup-python@v7",
+            "actions/setup-node@v7",
+            "actions/upload-artifact@v7",
+            "actions/download-artifact@v8",
+        }
+        found = set()
+        for name in ("ci.yml", "security.yml", "release.yml"):
+            text = self.read(os.path.join(".github", "workflows", name))
+            found.update(re.findall(r"uses:\s*([^\s#]+)", text))
+            self.assertIn("runs-on: ubuntu-24.04", text, name)
+            self.assertNotIn("ubuntu-22.04", text, name)
+            self.assertNotIn("ubuntu-latest", text, name)
+        self.assertEqual(expected, found)
+        # Checkouts drop persisted git credentials except in the badge-pushing job.
+        counts = {"ci.yml": 1, "security.yml": 2, "release.yml": 1}
+        for name, count in counts.items():
+            text = self.read(os.path.join(".github", "workflows", name))
+            self.assertEqual(count, text.count("persist-credentials: false"), name)
+
     def test_skill_docs_declare_provenance_and_standalone_same_author_handoffs(self):
         targets = [(name, os.path.join("skills", name))
                    for name in list_skills.find_skills(ROOT)]

@@ -17,16 +17,17 @@ concurrency:
 jobs:
   skills:
     name: Find the skills to audit
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     outputs:
       list: ${{ steps.find.outputs.list }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
-      - uses: actions/setup-python@v6
+          persist-credentials: false
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.8"
       - name: List the skill folders
@@ -36,7 +37,7 @@ jobs:
   audit:
     name: Audit ${{ matrix.skill }}
     needs: skills
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     strategy:
@@ -44,13 +45,14 @@ jobs:
       matrix:
         skill: ${{ fromJSON(needs.skills.outputs.list) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
-      - uses: actions/setup-python@v6
+          node-version: "24"
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.8"
       - name: Collect the audit results for ${{ matrix.skill }}
@@ -66,7 +68,7 @@ jobs:
           --interval 20
           --badges "$RUNNER_TEMP/security/badges/$SKILL"
           --summary "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: security-results-${{ matrix.skill }}
           path: ${{ runner.temp }}/security
@@ -75,14 +77,14 @@ jobs:
   publish:
     name: Publish the badges branch
     needs: audit
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: security-results-*
           path: ${{ runner.temp }}/security

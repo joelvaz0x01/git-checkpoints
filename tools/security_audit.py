@@ -41,6 +41,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 DEFAULT_API = "https://skills.sh"
 COMPACT_URL = "https://www.skills.sh/tele/audit"
+GITHUB_API_VERSION = "2026-03-10"
 PROVIDERS = (
     ("gen", "Gen", "Gen Agent Trust Hub", "agent-trust-hub"),
     ("socket", "Socket", "Socket", "socket"),
@@ -239,7 +240,7 @@ def write_badges(directory: str, entries: Dict[str, Dict]) -> List[str]:
 
 
 def repository_is_public(source: str, token: Optional[str], fetch: Callable = fetch_json) -> Optional[bool]:
-    headers = {}
+    headers = {"X-GitHub-Api-Version": GITHUB_API_VERSION}
     if token:
         headers["Authorization"] = "Bearer " + token
     status, data = fetch("https://api.github.com/repos/" + source, headers=headers)
@@ -294,7 +295,7 @@ def request_audit(
     command = [
         npx,
         "--yes",
-        "skills@1.11.0",
+        "skills@1.12.1",
         "add",
         source,
         "--skill",
