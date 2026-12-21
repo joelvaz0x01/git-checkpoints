@@ -162,7 +162,6 @@ KNOWN_TRAILERS = frozenset((
     "see-also", "reverts", "breaking change", "breaking-change",
 ))
 # trailers that must live in the footer, never glued to body text
-FOOTER_ONLY = frozenset(("fixes", "closes", "resolves", "refs", "breaking change", "breaking-change"))
 ATTRIBUTION = frozenset(("co-authored-by", "signed-off-by"))
 
 FIXES_RE = re.compile(r'^Fixes: (?P<sha>[0-9a-f]{12,64}) \("(?P<subj>.+)"\)$')
@@ -291,9 +290,10 @@ def _parse_footer(par: Sequence[Tuple[int, str]], only_paragraph: bool) -> Optio
     """Return the trailers if `par` is a footer paragraph, else None.
 
     Every line must be a `token: value` / `token #value` line or a continuation
-    (indented, or any line after BREAKING CHANGE). A lone paragraph directly
-    after the header only counts as a footer if it holds a well-known trailer,
-    so a body that starts with e.g. 'Why: ...' stays a body.
+    of the previous footer's value (the spec lets values span newlines until the
+    next valid token/separator pair). A lone paragraph directly after the header
+    only counts as a footer if it holds a well-known trailer, so a body that
+    starts with e.g. 'Why: ...' stays a body.
     """
     trailers: List[Trailer] = []
     for lineno, text in par:
@@ -304,11 +304,8 @@ def _parse_footer(par: Sequence[Tuple[int, str]], only_paragraph: bool) -> Optio
         if not trailers:
             return None
         prev = trailers[-1]
-        if text[:1] in (" ", "\t") or prev.token.lower().replace("-", " ") == "breaking change":
-            prev.extra_lines += 1
-            prev.value += "\n" + text.strip()
-            continue
-        return None
+        prev.extra_lines += 1
+        prev.value += "\n" + text.strip()
     if only_paragraph and not any(t.token.lower() in KNOWN_TRAILERS for t in trailers):
         return None
     return trailers
@@ -433,10 +430,14 @@ def lint_message(text: str, o: Optional[Options] = None) -> LintResult:
         if key == "breaking change":
             if t.token not in ("BREAKING CHANGE", "BREAKING-CHANGE"):
                 add("CC07", "'%s' must be written in uppercase: 'BREAKING CHANGE:'" % t.token, t.line)
-            if t.sep == " #":
+            if t.sep not in (": ", " #"):
+                add("CC07", "BREAKING CHANGE needs ': ' followed by a description", t.line)
+            elif t.sep == " #":
                 add("CC07", "BREAKING CHANGE needs ': ' and a description, not ' #'", t.line)
             if not t.value.strip():
                 add("CC07", "BREAKING CHANGE needs a description of the break", t.line)
+        elif t.sep not in (": ", " #"):
+            add("CC06", "footer '%s' must use ': ' or ' #' after the token" % t.token, t.line)
         elif not t.value.strip():
             add("CC06", "footer '%s' has no value" % t.token, t.line)
         if key == "fixes":
@@ -465,9 +466,12 @@ def lint_message(text: str, o: Optional[Options] = None) -> LintResult:
         last = paras[-1]
         for idx, (ln, t) in enumerate(last):
             m = TRAILER_RE.match(t)
-            if idx and m and m.group("token").lower().replace("-", " ") in FOOTER_ONLY | {"breaking change"}:
-                if not TRAILER_RE.match(last[idx - 1][1]):
-                    add("CC06", "footer '%s' must be in its own paragraph, after a blank line" % m.group("token"), ln)
+            if idx and m:
+                token = m.group("token").lower().replace("-", " ")
+                if token in KNOWN_TRAILERS or m.group("token").lower() in KNOWN_TRAILERS:
+                    if not TRAILER_RE.match(last[idx - 1][1]):
+                        add("CC06", "footer '%s' must be in its own paragraph, after a blank line"
+                            % m.group("token"), ln)
 
     # ---- body checks ------------------------------------------------------
     in_fence = False

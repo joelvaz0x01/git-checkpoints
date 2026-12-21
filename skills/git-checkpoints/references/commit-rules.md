@@ -3,6 +3,8 @@
 Sources:
 
 - **Conventional Commits 1.0.0** — https://www.conventionalcommits.org/en/v1.0.0/
+  (the latest stable version; the internal `git-upstream` skill tracks changes
+  with `upstream.py conventional`)
 - **Linux kernel** `Documentation/process/submitting-patches.rst` — imperative
   mood, ~75 column wrapping, the exact `Fixes:` tag format.
 - **House rules** of the git-checkpoints skill (attribution trailers,
@@ -35,7 +37,7 @@ Fixes: <12+ hex sha> ("<subject of the introducing commit>")
 | CC03 | Scope, if present, is a non-empty noun (`parser`, `api/v2`); several are written `api,cli` (monorepo style, used widely although the spec does not define it). `--require-scope` / `--scopes a,b` tighten it | 4 |
 | CC04 | Description is non-empty and follows `: ` with exactly one space | 5 |
 | CC05 | One blank line between header and body | 6, 7 |
-| CC06 | Footers are `Token: value` or `Token #value` lines in the last paragraph, after a blank line; tokens use `-` instead of spaces; values are non-empty | 8, 9, 10 |
+| CC06 | Footers are `Token: value` or `Token #value` lines in the last paragraph, after a blank line; tokens use `-` instead of spaces; the separator is `: ` or ` #`; values are non-empty and may continue over newlines until the next valid footer token/separator | 8, 9, 10 |
 | CC07 | `BREAKING CHANGE` (or `BREAKING-CHANGE`) is uppercase and has a description; `!` before the colon is the alternative marker | 11, 12, 13, 15, 16 |
 
 Item 2 and 3 (`feat` for features, `fix` for bug fixes) are about meaning and
@@ -74,7 +76,14 @@ is why the type list is configurable.
   The `Why:` label is house style, not a required trailer; a plain body is also
   valid.
 - **Message encodings:** message files may be UTF-8, UTF-8 with BOM, UTF-16 with BOM (what `echo msg > file` writes in Windows PowerShell 5) or use CRLF line endings; all are decoded to the same clean text, and `checkpoint.py commit` commits the cleaned message.
-- **Footers only where they belong:** a `Fixes:`, `Closes:` or `BREAKING CHANGE:` line glued directly onto body text (no blank line) is flagged (CC06) because it silently is not a footer. Such lines in their own paragraph earlier in the body, as in GitHub squash merges, are left alone.
+- **Footers only where they belong:** a known footer (such as `Fixes:`,
+  `Closes:`, `Reviewed-by:` or `BREAKING CHANGE:`) glued directly onto body
+  text (no blank line) is flagged (CC06) because it silently is not a footer.
+  Such lines in their own paragraph earlier in the body, as in GitHub squash
+  merges, are left alone.
+- **Footer values may span lines:** a line after a footer that is not itself a
+  valid `Token: value` or `Token #value` line continues the previous footer's
+  value, indented or not, as the specification's footer parsing requires.
 - **`feat!(scope):`** is rejected with a precise hint: the `!` goes right before the colon, `feat(scope)!:`.
 - **Editor comments:** with `--strip-comments` (used by the installed hook)
   `#` lines and everything after git's scissors line are ignored, like git does.

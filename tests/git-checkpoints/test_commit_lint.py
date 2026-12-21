@@ -218,6 +218,19 @@ class BodyAndFooterRules(unittest.TestCase):
                "continues here without indentation\n")
         self.assertEqual(rules(msg), [])
 
+    def test_footer_value_may_continue_on_unindented_lines(self):
+        msg = ("docs: record the reviewers\n\nWhy.\n\n"
+               "Reviewed-by: Alice Example\nBob Example <bob@example.com>\n")
+        self.assertEqual(rules(msg), [])
+
+    def test_footer_separator_must_be_colon_space_or_space_hash(self):
+        self.assertIn("CC06", rules("docs: add x\n\nWhy.\n\nCloses:\n#12\n"))
+        self.assertIn("CC07", rules("feat: add x\n\nWhy.\n\nBREAKING CHANGE:\n"
+                                    "the old flag is gone\n"))
+
+    def test_known_footer_glued_to_body_is_flagged(self):
+        self.assertIn("CC06", rules("docs: add x\n\nWhy.\nReviewed-by: Alice\n"))
+
     def test_body_starting_with_token_is_not_a_footer(self):
         msg = "feat: add x\n\nWhy: because.\nMore text here follows.\n"
         res = cl.lint_message(msg)
