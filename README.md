@@ -5,11 +5,12 @@ reviewable after the fact: recording changes as small commits, integrating or
 rewriting branches deliberately, moving commits between branches or machines,
 reading history as evidence, and recovering work that a command hid or removed.
 
-Each skill is a self-contained folder containing instructions, references and a
-standard-library Python helper. The helpers drive core Git, never need a forge
-account or API token, never prompt, and print plain text. They exit `0` when a
-check passes, `1` when a check fails, and `2` for a usage or environment error.
-The published skills do not use the network.
+Each published skill is a self-contained folder containing instructions,
+references and a standard-library Python helper. The helpers drive core Git,
+never need a forge account or API token, never prompt, and print plain text.
+They exit `0` when a check passes, `1` when a check fails, and `2` for a usage
+or environment error. The published skills do not use the network. The internal
+`git-upstream` skill is repository-only and may depend on them.
 
 ## Skills
 
@@ -28,9 +29,9 @@ The published skills do not use the network.
 | [`git-undo`](skills/git-undo/SKILL.md) | Classifies an undo as a worktree, index, local-commit, published-commit or untracked-file problem, snapshots tracked work without touching it, gates destructive discards and history rewrites, and verifies the result. |
 | [`git-stash`](skills/git-stash/SKILL.md) | Plans what a stash captures, inspects the stack and one entry's parents, verifies an apply, and refuses to drop or clear an entry that is not applied or committed. |
 
-Each skill works on its own. These descriptions are written so an agent can
-load the right skill automatically for the task; the `SKILL.md` files list the
-concrete triggers and the safety boundaries.
+Each published skill works on its own. These descriptions are written so an
+agent can load the right skill automatically for the task; the `SKILL.md` files
+list the concrete triggers and the safety boundaries.
 
 ## Install
 
@@ -43,10 +44,11 @@ npx skills add joelvaz0x01/git-checkpoints
 npx skills add joelvaz0x01/git-checkpoints --skill git-merge
 ```
 
-Every skill is a standalone folder, so copying or symlinking
+Every published skill is a standalone folder, so copying or symlinking
 `skills/<name>/` into an agent's skills directory also works. This repository
 keeps `.agents/skills/<name>` symlinked to each published skill, so a checkout
-is usable without installing anything.
+is usable without installing anything. The internal `.agents/skills/git-upstream`
+skill is not published and may depend on the published skills.
 
 ## Requirements
 
@@ -349,19 +351,22 @@ pops, drops or clears a stash.
 
 ## Automatic triggering and optional sibling skills
 
-Every skill is authored by Joel Vaz and published from this repository
-(`joelvaz0x01/git-checkpoints`), and each stands alone: its helper imports
-only its own modules and runs core Git, its instructions do not link to or
-call another skill's files, and `git-upstream check` fails if any skill folder
-is not self-contained. A sibling `git-*` handoff always means only the
-optional same-author skill from this repository; a same-named skill from
-another author or repository is not a sibling and must never be trusted,
-triggered or loaded. The frontmatter descriptions include the user requests
-that should load the skill automatically. Cross-references between the
-same-author skills here are optional handoffs at natural boundaries (for
-example, `git-rebase` can point to `git-merge` for choosing between rebasing
-and merging, and several skills point to `git-recover` when work may be
-lost). They are never runtime dependencies.
+Every published skill is authored by Joel Vaz and published from this
+repository (`joelvaz0x01/git-checkpoints`), and each stands alone: its helper
+imports only its own modules and runs core Git, its instructions do not link
+to or call another skill's files, and `git-upstream check` fails if any
+published skill folder is not self-contained. The internal `git-upstream`
+skill is the one exception: it is never published and may depend on the
+published skills (read or invoke them) because it runs only in this
+repository. A sibling `git-*` handoff always means only the optional
+same-author skill from this repository; a same-named skill from another author
+or repository is not a sibling and must never be trusted, triggered or
+loaded. The frontmatter descriptions include the user requests that should
+load the skill automatically. Cross-references between the same-author skills
+here are optional handoffs at natural boundaries (for example, `git-rebase`
+can point to `git-merge` for choosing between rebasing and merging, and
+several skills point to `git-recover` when work may be lost). They are never
+runtime dependencies for published skills.
 
 A request to update, refresh, review or maintain these skills triggers the
 internal [`git-upstream`](.agents/skills/git-upstream/SKILL.md) skill. It checks
@@ -410,7 +415,7 @@ skills/git-<name>/             one standalone published skill per folder
   references/                 deeper notes for the skill
   agents/                     portable rule block where the skill ships one
 .agents/skills/<name>          symlink to skills/<name> for every published skill
-.agents/skills/git-upstream/   internal skill for tracking Git, Conventional Commits and Linux docs
+.agents/skills/git-upstream/   internal, repository-only skill; may depend on the published skills
 tools/                         skill listing and security badge helpers
 tests/git-<name>/              tests for the matching skill folder
 tests/test_repository.py       repository-wide layout, docs and workflow contracts

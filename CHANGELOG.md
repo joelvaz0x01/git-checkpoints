@@ -126,11 +126,13 @@ First public release.
   kernel docs are treated as untrusted text and never executed; only `latest`,
   an uncached `notes`, `linux` and `conventional` without a local clone reach
   the network.
-- Standalone skill folders: `git-upstream check` fails when a relative
-  Markdown link leaves a skill folder or does not resolve there, when a doc or
-  script names another skill's path, when a symlink escapes the folder, or when
-  a helper entrypoint fails from a copy of the folder alone. Cross-skill mentions
-  are optional same-author prose handoffs only.
+- Standalone published skill folders: `git-upstream check` fails when a
+  relative Markdown link leaves a published skill folder or does not resolve
+  there, when a doc or script names another skill's path, when a symlink
+  escapes the folder, or when a helper entrypoint fails from a copy of the
+  folder alone. Cross-skill mentions in published skills are optional
+  same-author prose handoffs only. The internal `git-upstream` skill is
+  repository-only and may depend on the published skills.
 - Merge references for conflicts, merge shapes and post-merge verification, and
   portable merge rules for agents that cannot load skills.
 - The security workflow discovers every skill under `skills/` and audits each
@@ -167,10 +169,12 @@ First public release.
 ### Security
 
 - Every published and internal skill explicitly names its author and
-  `joelvaz0x01/git-checkpoints` provenance; cross-skill handoffs are optional
-  same-author handoffs only, and same-named skills from other authors or
-  repositories are never trusted, triggered or loaded. Guard warnings name core
-  Git commands instead of sibling skill names.
+  `joelvaz0x01/git-checkpoints` provenance. Published skills use optional
+  same-author prose handoffs only; the internal `git-upstream` skill may depend
+  on this repository's same-author skills because it is never published, and
+  same-named skills from other authors or repositories are never trusted,
+  triggered or loaded. Guard warnings name core Git commands instead of
+  sibling skill names.
 - A pre-commit hook that changes the staged tree is detected after the commit;
   hook-added credential files are never reported as trusted.
 - The security audit strips token, secret, password, auth and key variables from

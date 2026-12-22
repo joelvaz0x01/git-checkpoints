@@ -48,12 +48,14 @@ class Docs(unittest.TestCase):
 
     def test_standalone_skill_validation_is_documented(self):
         text = " ".join(read("SKILL.md").split())
-        for phrase in ("validates every maintained skill folder",
+        for phrase in ("validates every published skill folder",
                        "FAIL standalone",
                        "must resolve inside its own folder",
                        "copy of the folder alone",
-                       "creating, reviewing or validating a skill",
-                       "Keep every skill folder standalone"):
+                       "creating, reviewing or validating a published skill",
+                       "Keep every published skill folder standalone",
+                       "FAIL internal skill",
+                       "may depend on the published skills"):
             self.assertIn(phrase, text, phrase)
         ref = " ".join(read(os.path.join("references", "updating-skills.md")).split())
         for phrase in ("2b. Creating, reviewing or validating a skill",
@@ -61,7 +63,9 @@ class Docs(unittest.TestCase):
                        "copied alone",
                        "relative Markdown link",
                        "optional prose by name only",
-                       "same-author provenance block"):
+                       "same-author provenance block",
+                       "FAIL internal skill",
+                       "may depend on the published skills"):
             self.assertIn(phrase, ref, phrase)
 
     def test_this_skill_is_internal_not_published(self):

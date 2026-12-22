@@ -505,18 +505,33 @@ class Standalone(Fixture):
         self.assertEqual([], upstream.standalone_skill_issues(root))
         r = up(self.work, "check", "--root", root)
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
-        self.assertIn("1 skill folder(s) are self-contained", r.stdout)
+        self.assertIn("1 published skill folder(s) are self-contained", r.stdout)
 
-    def test_the_internal_skill_folder_is_validated_too(self):
+    def test_the_internal_skill_may_depend_on_published_skills(self):
         root = self.make_root()
         internal = os.path.join(root, ".agents", "skills", "git-upstream")
         write(os.path.join(internal, "SKILL.md"),
-              "# Upstream\n\nRead [missing](references/missing.md).\n")
+              "# Upstream\n\nRead [merge](../../../skills/git-merge/SKILL.md) and "
+              "run `python3 skills/git-merge/scripts/merge_guard.py --help`.\n")
         self.assertIn(internal, upstream.skill_folders(root))
-        issues = upstream.standalone_skill_issues(root)
+        self.assertEqual([], upstream.standalone_skill_issues(root))
+        self.assertEqual([], upstream.internal_skill_issues(root))
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("may depend on the published skills", r.stdout)
+
+    def test_the_internal_skill_links_must_resolve_in_the_repository(self):
+        root = self.make_root()
+        internal = os.path.join(root, ".agents", "skills", "git-upstream")
+        write(os.path.join(internal, "SKILL.md"),
+              "# Upstream\n\nRead [missing](../../../skills/git-merge/missing.md).\n")
+        issues = upstream.internal_skill_issues(root)
         self.assertTrue(any(".agents/skills/git-upstream/SKILL.md" in issue
-                            and "does not resolve inside the skill" in issue
+                            and "does not resolve inside the repository" in issue
                             for issue in issues), issues)
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("FAIL  internal skill", r.stdout)
 
     def test_a_link_that_leaves_the_skill_folder_fails(self):
         root = self.make_root()

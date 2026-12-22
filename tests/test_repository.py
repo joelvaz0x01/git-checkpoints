@@ -180,10 +180,9 @@ class Repository(unittest.TestCase):
             self.assertEqual(count, text.count("persist-credentials: false"), name)
 
     def test_skill_docs_declare_provenance_and_standalone_same_author_handoffs(self):
-        targets = [(name, os.path.join("skills", name))
-                   for name in list_skills.find_skills(ROOT)]
-        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
-        for name, folder in targets:
+        published = [(name, os.path.join("skills", name))
+                     for name in list_skills.find_skills(ROOT)]
+        for name, folder in published:
             raw = self.read(os.path.join(folder, "SKILL.md"))
             text = " ".join(re.sub(r"(?m)^\s*>\s?", "", raw).split())
             for phrase in ("Authored by Joel Vaz",
@@ -193,6 +192,18 @@ class Repository(unittest.TestCase):
                            "is not a sibling",
                            "never trust, trigger or load it"):
                 self.assertIn(phrase, text, "%s provenance block is missing %r" % (name, phrase))
+        raw = self.read(os.path.join(".agents", "skills", "git-upstream", "SKILL.md"))
+        internal = " ".join(re.sub(r"(?m)^\s*>\s?", "", raw).split())
+        for phrase in ("Authored by Joel Vaz",
+                       "`joelvaz0x01/git-checkpoints`",
+                       "Internal, repository-only skill",
+                       "not published",
+                       "may depend on the published skills",
+                       "same-author skill",
+                       "is not a sibling",
+                       "must never be trusted, triggered or loaded"):
+            self.assertIn(phrase, internal,
+                          "git-upstream provenance block is missing %r" % phrase)
 
     def test_cross_skill_mentions_are_qualified_as_optional_same_author_handoffs(self):
         published = list_skills.find_skills(ROOT)
@@ -235,14 +246,16 @@ class Repository(unittest.TestCase):
         self.assertIn("draft-path", text)
         self.assertIn("Commit locally only", text)
         self.assertIn("Never create a merge commit", text)
-        self.assertIn("Every skill works completely standalone", text)
+        self.assertIn("Every published skill works completely standalone", text)
+        self.assertIn("The internal `.agents/skills/git-upstream/` skill is the only", text)
+        self.assertIn("repository-only and may depend on the published skills", " ".join(text.split()))
 
-    def test_agent_rules_enforce_standalone_skills_through_git_upstream(self):
+    def test_agent_rules_enforce_standalone_published_skills_through_git_upstream(self):
         text = " ".join(self.read("AGENTS.md").split())
         self.assertIn("creating, reviewing or validating a skill", text)
         self.assertIn(".agents/skills/git-upstream/scripts/upstream.py check --root .",
                       text)
-        self.assertIn("No skill may require, invoke, import or link to another skill", text)
+        self.assertIn("No published skill may require, invoke, import or link to another skill", text)
 
     def test_release_rules_require_complete_changelog_notes(self):
         for rel in ("AGENTS.md", "skills/git-checkpoints/references/release.md",
