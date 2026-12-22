@@ -254,6 +254,42 @@ class ReleaseCheck(Repo):
         self.write("CHANGELOG.md", "## 1.4.0rc1\n- thing\n")
         self.assertTrue(checkpoint_release.changelog_has(self.tmp, "CHANGELOG.md", "1.4.0-rc.1"))  # PEP 440 spelling
 
+    def test_changelog_style_checks_raw_subjects_placeholders_duplicates_and_length(self):
+        clean = ("### Added\n- Adds offline bundles.\n- Supports undo snapshots.\n\n"
+                 "```md\n- feat(parser): code example is ignored\n- TODO ignored\n```\n"
+                 "<!-- - FIXME ignored -->\n")
+        self.assertEqual([], checkpoint_release.changelog_style_issues(clean))
+        issues = checkpoint_release.changelog_style_issues(
+            "### Added\n- feat(parser): handle nested fields\n- TODO finish this\n"
+            "- Adds offline bundles.\n- Adds offline bundles.\n- " + "word " * 130 + "\n")
+        self.assertTrue(any("raw commit subject" in i for i in issues), issues)
+        self.assertTrue(any("placeholder" in i for i in issues), issues)
+        self.assertTrue(any("duplicates" in i for i in issues), issues)
+        self.assertTrue(any("characters" in i for i in issues), issues)
+
+    def test_changelog_style_is_enforced_in_pre_and_bump(self):
+        self.cmake_repo(version="0.9.0", tag=None)
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n"
+                   "- feat(parser): raw commit subject\n")
+        self.commit_all("docs(changelog): add first release notes\n")
+        r = self.check("1.0.0")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("changelog style", r.stdout)
+        self.assertIn("raw commit subject", r.stdout)
+
+        self.write("CMakeLists.txt", "project(demo VERSION 1.0.0 LANGUAGES C)\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## [1.0.0] - 2026-12-21\n\n### Added\n"
+                   "- Adds offline bundles.\n- Adds offline bundles.\n")
+        r = self.check("1.0.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("changelog style", r.stdout)
+        self.assertIn("duplicates", r.stdout)
+        self.write("CHANGELOG.md", "# Changelog\n\n## [1.0.0] - 2026-12-21\n\n### Added\n"
+                   "- Adds offline bundles.\n- Supports undo snapshots.\n")
+        r = self.check("1.0.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("concise user-facing notes", r.stdout)
+
     def test_first_release_pre_rejects_changed_and_fixed_in_unreleased(self):
         self.cmake_repo(version="0.9.0", tag=None)
         self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n- thing\n\n"

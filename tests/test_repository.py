@@ -18,9 +18,12 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TOOLS = os.path.join(ROOT, "tools")
+SCRIPTS = os.path.join(ROOT, "skills", "git-checkpoints", "scripts")
 sys.dont_write_bytecode = True
 sys.path.insert(0, TOOLS)
+sys.path.insert(0, SCRIPTS)
 
+import checkpoint_release  # noqa: E402
 import list_skills  # noqa: E402
 
 
@@ -283,6 +286,36 @@ class Repository(unittest.TestCase):
             self.assertIn("first release", " ".join(self.read(rel).split()).lower(), rel)
         readme = " ".join(self.read("README.md").split())
         self.assertIn("Changed and Fixed sections are rejected", readme)
+
+    def test_readme_is_concise_user_documentation(self):
+        readme = self.read("README.md")
+        lower = readme.lower()
+        for heading in ("## Skills", "## Install", "## Requirements", "## Usage", "## Tests"):
+            self.assertIn(heading, readme)
+        self.assertIn("[CHANGELOG.md](CHANGELOG.md)", readme)
+        self.assertIn("[LICENSE](LICENSE)", readme)
+        # A command block repeated verbatim (for example the test command) is
+        # noise in user documentation.
+        blocks = re.findall(r"(?ms)^```[^\n]*\n(.*?)^```\s*$", readme)
+        self.assertTrue(blocks)
+        self.assertEqual(len(blocks), len(set(blocks)), "README repeats a fenced code block")
+        # Avoid the same formulaic opener for every skill.
+        self.assertLessEqual(len(re.findall(r"(?i)\bask (?:the|an) agent\b", readme)), 1)
+        self.assertLessEqual(lower.count("the helper never"), 1)
+        for filler in ("in today's fast-paced", "delve into", "seamlessly",
+                       "game-changer", "cutting-edge", "it is important to note"):
+            self.assertNotIn(filler, lower)
+
+    def test_changelog_reads_like_curated_release_notes(self):
+        changelog = self.read("CHANGELOG.md")
+        self.assertIn("Keep a Changelog", changelog)
+        self.assertIn("Semantic Versioning", changelog)
+        self.assertLessEqual(len(changelog.splitlines()), 120)
+        section = changelog.split("## [Unreleased]", 1)[1]
+        self.assertEqual(["Added", "Security"], re.findall(r"(?m)^### (.+)$", section))
+        self.assertNotIn("References cover", changelog)
+        self.assertNotIn("The helper never", changelog)
+        self.assertEqual([], checkpoint_release.changelog_style_issues(section))
 
     def test_graphify_output_is_ignored(self):
         self.assertIn("graphify-out/", self.read(".gitignore"))

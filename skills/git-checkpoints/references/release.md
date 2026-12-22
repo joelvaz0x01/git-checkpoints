@@ -17,6 +17,32 @@ Release description. Pass `--changelog <file>` if the changelog is not detected
 automatically. Every step below that says "stop" means: report to the user
 instead of continuing.
 
+## Writing release notes and user docs
+
+Changelog notes are for people deciding whether to upgrade, not a dump of the
+change history. Write curated bullets in the present or past tense that state
+what users can now do or what changed for them:
+
+- Group entries under Added, Changed, Fixed, and Security. Use one short bullet
+  per user-visible change (usually well under 60 words).
+- Never paste `git log` output, raw commit subjects (such as
+  `feat(parser): ...`), bare commit hashes, or a file-by-file inventory.
+- Leave out internal construction detail: private helper functions, test names,
+  documentation section lists ("References cover ..."), and pre-release churn.
+  For a first release, describe what the release contains rather than how it
+  was built.
+- No placeholders (`TODO`, `TBD`, `FIXME`, `XXX`), duplicate entries,
+  contradictory claims, or stale entries. Re-read the whole version section
+  before finishing.
+- `release-check` rejects raw conventional-commit subjects, placeholders,
+  duplicate entries, and entries longer than 600 characters.
+- Keep READMEs concise and user-focused too: overview and purpose, install,
+  requirements, usage, tests, and license. Avoid marketing filler, repeated
+  meta explanations, duplicated command blocks, and internal implementation
+  inventories.
+
+Audit the entries against the actual commits and current code before tagging.
+
 ## Steps
 
 ### 1. Preconditions — `release-check X.Y.Z` (stage `pre`)
@@ -59,9 +85,11 @@ version.
 
 Then update the changelog: move all unreleased entries under a heading for the new
 version with today's date (`## [1.4.0] - YYYY-MM-DD` or the file's own style), and
-mark closed tracker/debt entries. Write human-readable notes, not a raw list of
-commit subjects: cover Added, Changed, Fixed and Security for every user-visible
-change since the previous tag and explain what changed for users. Write notes
+mark closed tracker/debt entries. Write concise, human-readable notes for users,
+not a raw list of commit subjects: cover Added, Changed, Fixed and Security for
+every user-visible change since the previous tag and explain what changed for
+users. Avoid internal file or helper inventories, placeholders, duplicate
+entries, and entries longer than 600 characters. Write notes
 against the previous release, not the repository's pre-release history: never
 add entries for internal churn or for removing something no released version
 ever added. **A first release** has no earlier version tag to compare against:

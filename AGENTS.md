@@ -38,7 +38,10 @@ or a bare `git commit`.
   added. For a first release (no earlier version tag), use Added (and
   Security) only and never Changed or Fixed: describe what the release
   contains rather than its pre-release history, and `release-check` rejects
-  first-release Changed/Fixed sections. Verify every entry against the git
+  first-release Changed/Fixed sections. Write concise user-facing entries for
+  people, not a raw change log: no commit subjects or hashes, placeholders,
+  duplicates, internal file inventories, or entries over 600 characters.
+  Verify every entry against the git
   history and the current code (the local `git-history` skill is read-only;
   compare the diff between version tags when there is a previous release).
   Re-read the whole `Unreleased` section and remove stale, contradictory or

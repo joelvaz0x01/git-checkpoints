@@ -471,6 +471,72 @@ _FIRST_RELEASE_TYPES = {
     "fixed": "Fixed", "fixes": "Fixed", "bug fixes": "Fixed",
 }
 
+_RAW_COMMIT_SUBJECT_RE = re.compile(
+    r"^(?:feat|fix|docs|chore|refactor|test|perf|ci|build|style|revert|security)"
+    r"(?:\([^)]*\))?!?:\s+", re.I)
+_PLACEHOLDER_RE = re.compile(r"\b(?:TODO|TBD|FIXME|XXX)\b")
+_MAX_CHANGELOG_ENTRY = 600
+
+
+def changelog_style_issues(section: str) -> List[str]:
+    """Style problems that make release notes read like a raw change log.
+
+    Checks bullets in the section for raw commit subjects, unresolved
+    placeholders, duplicate entries and entries too long to scan quickly.
+    Fenced code blocks and HTML comments are ignored.
+    """
+    entries: List[str] = []
+    current: Optional[str] = None
+
+    def flush() -> None:
+        nonlocal current
+        if current is not None:
+            entries.append(" ".join(current.split()))
+            current = None
+
+    for line in _active_lines(section.splitlines()):
+        m = _LIST_ITEM_RE.match(line) and re.match(r"^\s*(?:[-*+]|\d+[.)])\s+(.*)$", line)
+        if m:
+            flush()
+            current = m.group(1).strip()
+            continue
+        if current is None:
+            continue
+        stripped = line.strip()
+        if (not stripped or _ATX_HEADING_RE.match(line) or _setext_level(line)
+                or _pseudo_heading_level(line) or _LINK_DEF_RE.match(stripped)):
+            flush()
+        else:
+            current += " " + stripped
+    flush()
+
+    issues: List[str] = []
+    seen = {}
+    for index, entry in enumerate(entries, 1):
+        if _RAW_COMMIT_SUBJECT_RE.match(entry):
+            issues.append("entry %d looks like a raw commit subject; describe what changed for users" % index)
+        if _PLACEHOLDER_RE.search(entry):
+            issues.append("entry %d contains a placeholder (TODO/TBD/FIXME/XXX)" % index)
+        if len(entry) > _MAX_CHANGELOG_ENTRY:
+            issues.append("entry %d is %d characters; keep entries concise (max %d)"
+                          % (index, len(entry), _MAX_CHANGELOG_ENTRY))
+        key = re.sub(r"[.!?]+$", "", entry).lower()
+        if key in seen:
+            issues.append("entry %d duplicates entry %d" % (index, seen[key]))
+        else:
+            seen[key] = index
+    return issues
+
+
+def _check_changelog_style(rep: Report, label: str, section: str) -> None:
+    issues = changelog_style_issues(section)
+    if issues:
+        more = "" if len(issues) <= 4 else " (and %d more)" % (len(issues) - 4)
+        rep.fail("changelog style",
+                 "%s: %s%s; write concise, user-facing entries" % (label, "; ".join(issues[:4]), more))
+    else:
+        rep.ok("changelog style", "%s entries are concise user-facing notes" % label)
+
 
 def disallowed_first_release_sections(section: str) -> List[str]:
     """`Changed`/`Fixed` subsection headings present in a first release's notes."""
@@ -721,6 +787,7 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
         if section is not None:
             if _section_has_content(section):
                 rep.warn("changelog", "%s already has an entry for %s" % (changelog, version))
+                _check_changelog_style(rep, version, section)
             else:
                 rep.warn("changelog", "%s already has an empty %s section; write complete release notes"
                          % (changelog, version))
@@ -734,6 +801,8 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
             changelog_unreleased(root, changelog), "Unreleased")
         if body is not None:
             _check_first_release_sections(rep, label, body)
+            if label == "Unreleased" and _section_has_content(body):
+                _check_changelog_style(rep, label, body)
     _secrets_hint(rep)
     rep.info("next", "edit the version files, then: release-check %s --stage bump" % version)
 
@@ -761,6 +830,7 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
                      % (changelog, version))
         else:
             rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
+            _check_changelog_style(rep, version, section)
             if first_release:
                 _check_first_release_sections(rep, version, section)
     if tag_only:
@@ -813,6 +883,7 @@ def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, source
                      % (changelog, version))
         else:
             rep.ok("changelog", "%s has a %s section with release notes" % (changelog, version))
+            _check_changelog_style(rep, version, section)
             if first_release:
                 _check_first_release_sections(rep, version, section)
             rep.info("release notes", "full %s section: checkpoint.py release-notes %s --output <notes path>"

@@ -198,6 +198,16 @@ class Files(unittest.TestCase):
             for stale in ("install_hook.sh", "$SKILL_DIR", "mktemp", "tests/git_", "tests/test_powershell"):
                 self.assertNotIn(stale, text, "%s still mentions %s" % (os.path.basename(path), stale))
 
+    def test_release_docs_require_human_readable_notes_and_readme_docs(self):
+        release = read(os.path.join(SKILL, "references", "release.md"))
+        for phrase in ("Writing release notes and user docs",
+                       "raw commit subjects", "placeholders", "duplicate entries",
+                       "600 characters", "READMEs concise"):
+            self.assertIn(phrase, release)
+        portable = read(os.path.join(SKILL, "agents", "portable-rules.md"))
+        for phrase in ("concise", "user-facing", "placeholders", "duplicates"):
+            self.assertIn(phrase, portable)
+
     def test_portable_rules_template_has_the_placeholder(self):
         self.assertIn("{{SKILL}}", read(os.path.join(SKILL, "agents", "portable-rules.md")))
         self.assertLess(len(read(os.path.join(SKILL, "agents", "portable-rules.md")).splitlines()), 60)
