@@ -1,16 +1,17 @@
 # Commit message rules enforced by `scripts/commit_lint.py`
 
+`<skill>` below is the folder containing this skill's `SKILL.md`.
+
 Sources:
 
 - **Conventional Commits 1.0.0** — https://www.conventionalcommits.org/en/v1.0.0/
-  (the latest stable version; the internal `git-upstream` skill tracks changes
-  with `upstream.py conventional`)
+  (the latest stable version)
 - **Linux kernel** `Documentation/process/submitting-patches.rst` — imperative
   mood, ~75 column wrapping, the exact `Fixes:` tag format.
 - **House rules** of the git-checkpoints skill (attribution trailers,
   bug-fix provenance).
 
-Run `python3 scripts/commit_lint.py --list-rules` for the live table.
+Run `python3 <skill>/scripts/commit_lint.py --list-rules` for the live table.
 Severity: **error** fails the lint; **warning** fails only with `--strict`
 (agents run with `--strict`, so for them warnings are errors too).
 
@@ -153,26 +154,26 @@ tree, a 60 MB dump). Public certificates (`*.pem`) and `id_rsa.pub` are not refu
 ## Using the linter
 
 ```sh
-python3 scripts/commit_lint.py --strict msg.txt                    # a message file
-python3 scripts/commit_lint.py --strict -m 'fix(io): handle EOF'   # inline
-python3 scripts/commit_lint.py --commit HEAD --strict              # the commit you just made
-python3 scripts/commit_lint.py --range origin/main..HEAD           # audit a branch
-python3 scripts/commit_lint.py --format json msg.txt               # machine-readable
-python3 scripts/commit_lint.py --list-rules                        # live rule table
+python3 <skill>/scripts/commit_lint.py --strict msg.txt                    # a message file
+python3 <skill>/scripts/commit_lint.py --strict -m 'fix(io): handle EOF'   # inline
+python3 <skill>/scripts/commit_lint.py --commit HEAD --strict              # the commit you just made
+python3 <skill>/scripts/commit_lint.py --range origin/main..HEAD           # audit a branch
+python3 <skill>/scripts/commit_lint.py --format json msg.txt               # machine-readable
+python3 <skill>/scripts/commit_lint.py --list-rules                        # live rule table
 ```
 
 Exit status: `0` pass, `1` lint failure, `2` usage, input or config error.
 
-For the agent flow prefer `python3 scripts/checkpoint.py commit -F <draft>`, which
+For the agent flow prefer `python3 <skill>/scripts/checkpoint.py commit -F <draft>`, which
 lints and commits in one call and refuses unsafe git options (see `SKILL.md` §3).
-Write the draft to the absolute path from `python3 scripts/checkpoint.py draft-path`;
+Write the draft to the absolute path from `python3 <skill>/scripts/checkpoint.py draft-path`;
 `commit` warns if `-F` points elsewhere and does not remove that other file.
 
 Optional enforcement for everyone who commits in a repository:
 
 ```sh
-python3 scripts/checkpoint.py install-hook              # copies the linter into the hooks dir, adds commit-msg
-python3 scripts/checkpoint.py install-hook --uninstall
+python3 <skill>/scripts/checkpoint.py install-hook              # copies the linter into the hooks dir, adds commit-msg
+python3 <skill>/scripts/checkpoint.py install-hook --uninstall
 COMMIT_LINT_ARGS="--strict --require-scope" git commit ...
 ```
 

@@ -128,11 +128,14 @@ First public release.
   the network.
 - Standalone published skill folders: `git-upstream check` fails when a
   relative Markdown link leaves a published skill folder or does not resolve
-  there, when a doc or script names another skill's path, when a symlink
-  escapes the folder, or when a helper entrypoint fails from a copy of the
-  folder alone. Cross-skill mentions in published skills are optional
-  same-author prose handoffs only. The internal `git-upstream` skill is
-  repository-only and may depend on the published skills.
+  there, when a doc or script names another skill's path or the repository-only
+  internal skill, when a symlink escapes the folder, or when a helper entrypoint
+  fails from a copy of the folder alone. Each folder carries every instruction
+  it needs, including how to find its scripts after installation; the root
+  `AGENTS.md` and `README.md` are not shipped. Cross-skill mentions in
+  published skills are optional same-author prose handoffs only. The internal
+  `git-upstream` skill is repository-only and may depend on the published
+  skills.
 - Merge references for conflicts, merge shapes and post-merge verification, and
   portable merge rules for agents that cannot load skills.
 - The security workflow discovers every skill under `skills/` and audits each

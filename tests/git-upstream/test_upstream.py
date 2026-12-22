@@ -507,6 +507,17 @@ class Standalone(Fixture):
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("1 published skill folder(s) are self-contained", r.stdout)
 
+    def test_a_published_skill_must_not_reference_the_internal_skill(self):
+        root = self.make_root()
+        write(os.path.join(root, "skills", "git-merge", "SKILL.md"),
+              "# Merge\n\nSee the internal `git-upstream` skill and `.agents/skills`.\n")
+        issues = upstream.standalone_skill_issues(root)
+        self.assertTrue(any("repository-only internal skill" in issue
+                            for issue in issues), issues)
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("FAIL  standalone", r.stdout)
+
     def test_the_internal_skill_may_depend_on_published_skills(self):
         root = self.make_root()
         internal = os.path.join(root, ".agents", "skills", "git-upstream")

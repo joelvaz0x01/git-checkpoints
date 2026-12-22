@@ -10,6 +10,11 @@ description: 'Undo a Git change safely with core Git - unstage or discard worktr
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-undo/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-undo`).
+
 "Undo" is not one command. It is a question about which copy of the data holds
 the mistake: the working tree, the index, a local commit, a published commit,
 or files Git never tracked. Choosing the wrong layer is how people lose work:

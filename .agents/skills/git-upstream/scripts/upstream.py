@@ -83,6 +83,8 @@ MARKDOWN_REF_RE = re.compile(
 CROSS_SKILL_PATH_RE = re.compile(
     r"(?<![\w-])(?:skills/|\.agents/skills/|(?:\.\./)+)?"
     r"(git-[a-z0-9-]+)/(?:SKILL\.md|scripts/|references/)")
+INTERNAL_SKILL_REF_RE = re.compile(
+    r"(?<![\w-])(?:git-upstream|upstream\.py|\.agents/skills)(?![\w-])")
 NETWORK_TIMEOUT = 120
 NOTE_LIMIT = 200
 MAX_NOTE_BYTES = 1024 * 1024
@@ -990,10 +992,11 @@ def standalone_skill_issues(root: str) -> List[str]:
 
     Every published skill folder is copied or installed as one directory. Its
     Markdown links must stay inside that folder and resolve, neither its docs
-    nor its scripts may name another skill's path, symlinks must not leave the
-    folder, and its helper entrypoints must run from a copy of the folder
-    alone. A handoff to another skill is optional prose by name, not a file
-    reference or a command that needs that skill installed.
+    nor its scripts may name another skill's path or the repository-only
+    internal skill, symlinks must not leave the folder, and its helper
+    entrypoints must run from a copy of the folder alone. A handoff to another
+    skill is optional prose by name, not a file reference or a command that
+    needs that skill installed.
 
     The internal skill under .agents/skills/ is repository-only and may depend
     on the published skills, so it is checked by `internal_skill_issues` rather
@@ -1055,6 +1058,10 @@ def standalone_skill_issues(root: str) -> List[str]:
                         continue
                     issues.append("%s: references another skill path %r "
                                   "(a skill must work alone)" % (rel, match.group(0)))
+                for match in INTERNAL_SKILL_REF_RE.finditer(text):
+                    issues.append("%s: references the repository-only internal skill %r "
+                                  "(a published skill must be self-sufficient)"
+                                  % (rel, match.group(0)))
         issues.extend(standalone_helper_issues(folder_abs))
     return issues
 

@@ -77,7 +77,8 @@ skill might now use, even if no current line mentions them.
 
 ## 2b. Creating, reviewing or validating a skill
 
-Every published skill folder must work when copied alone. The internal
+Every published skill folder must work when copied alone: it carries all the
+instructions, references and scripts the skill needs. The internal
 `.agents/skills/git-upstream/` folder is repository-only and may depend on the
 published skills; never publish or copy it to another repository. Run
 `python3 .agents/skills/git-upstream/scripts/upstream.py check --root .`
@@ -94,6 +95,10 @@ A published skill must satisfy all of these:
   provenance block the repository requires. The internal `git-upstream` skill
   may link to, read or invoke the published skills; those references still
   have to resolve in this repository.
+- The folder carries every instruction the skill needs. The root `AGENTS.md`,
+  `README.md`, `tools/` and `tests/` are repository aids, not shipped files, so
+  no published doc or script may require them or name the repository-only
+  `git-upstream` skill, `upstream.py` or `.agents/skills`.
 - No symlink leaves the skill folder.
 - Every published helper entrypoint runs with `--help` when the skill folder
   is copied to an empty directory by itself, using only the standard library

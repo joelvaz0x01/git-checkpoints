@@ -10,6 +10,11 @@ description: 'Read Git history as evidence with core Git - git log ranges, --fol
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-history/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-history`).
+
 History questions have three shapes: a line ("when and why did this change?"),
 a content search ("which commit added or removed this text?") and a range
 ("what is in tip but not in base?"). Core Git answers all three read-only with

@@ -598,7 +598,8 @@ def cmd_check(_args: argparse.Namespace) -> int:
         rep.ok("state", "bisect finished: first %s commit %s (%s)"
                % (state.new_term, short(sha), subject(sha)))
         rep.info("terms", "%s/%s" % (state.old_term, state.new_term))
-        rep.info("verify", "python3 skills/git-bisect/scripts/bisect_guard.py verify " + sha)
+        rep.info("verify", "python3 %s verify %s"
+                 % (shlex.quote(os.path.abspath(__file__)), sha))
         rep.info("cleanup", "git bisect reset returns to %s" % state.start_description())
         return finish(rep)
     if state.only_skipped:

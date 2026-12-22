@@ -10,6 +10,11 @@ description: 'Rebase a branch deliberately - reparent it onto a new base, reorde
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-rebase/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-rebase`).
+
 A rebase writes new commits and moves a branch to them. Two questions decide
 whether it was a good idea, and neither is answered by the command that runs
 it: **what is being replayed onto what**, and **did every commit survive the

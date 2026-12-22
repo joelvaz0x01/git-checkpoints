@@ -10,6 +10,11 @@ description: 'Stash uncommitted Git work safely with core Git - save tracked, st
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-stash/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-stash`).
+
 A stash is a stack of commits, not a folder. Each entry stores a base commit,
 an index state, the tracked worktree changes, and optionally a commit of
 untracked files. Two things follow from that shape:

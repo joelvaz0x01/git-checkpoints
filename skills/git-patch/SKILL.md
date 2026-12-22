@@ -10,6 +10,11 @@ description: 'Create, inspect and apply local Git patch series with core Git - g
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-patch/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-patch`).
+
 A patch series moves commits between repositories without a remote. There are
 two formats, and Git has a different command for each:
 

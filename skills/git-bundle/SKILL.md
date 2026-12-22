@@ -10,6 +10,11 @@ description: 'Create, verify and import Git bundles for offline transfer and bac
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-bundle/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-bundle`).
+
 A git bundle packs a set of refs and the objects they reach into a single
 file. It is the core Git answer to air-gapped transfer, a backup copy before
 cleanup, and sending work to a machine with no network or forge account. A

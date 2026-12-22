@@ -74,6 +74,9 @@ or a bare `git commit`.
   skill's own folder, and every helper entrypoint must run from a copy of that
   folder. The internal `.agents/skills/git-upstream/` skill is the only
   exception: it is repository-only and may depend on the published skills.
+  A published skill folder must carry every instruction it needs: this file
+  and `README.md` are repository aids, not shipped files, and no published doc
+  or script may reference them as required reading or name the internal skill.
   When creating, reviewing or validating a skill, run
   `python3 .agents/skills/git-upstream/scripts/upstream.py check --root .`;
   it fails on any published-skill standalone violation.

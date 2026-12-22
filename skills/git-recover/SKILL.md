@@ -10,6 +10,11 @@ description: 'Recover Git work that a reset, amend, rebase, branch delete or dro
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-recover/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-recover`).
+
 Git rarely deletes anything the moment you ask it to. A commit that loses its
 last ref stays in the object database, a reflog entry names it, and garbage
 collection waits out a grace period before removing it. Recovery is therefore

@@ -180,9 +180,9 @@ When the user explicitly asked to push and publish a GitHub Release:
    git push origin <branch> v1.4.0
    ```
 3. Publish the release from that file. Pushing the tag runs the project's
-   release workflow — this repository's is `.github/workflows/release.yml` —
-   which extracts the same complete section on the tagged commit and creates
-   or completes the GitHub Release through the REST API. It does not use `gh`,
+   release workflow (for example `.github/workflows/release.yml` in a GitHub
+   project), which extracts the same complete section on the tagged commit and
+   creates or completes the GitHub Release through the REST API. It does not use `gh`,
    and an already published release is left unchanged. If the project has no
    release workflow, create the release through its API or web UI with the
    notes file as the body; do not install tools or choose another network path

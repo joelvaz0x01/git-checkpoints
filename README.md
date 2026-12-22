@@ -9,8 +9,10 @@ Each published skill is a self-contained folder containing instructions,
 references and a standard-library Python helper. The helpers drive core Git,
 never need a forge account or API token, never prompt, and print plain text.
 They exit `0` when a check passes, `1` when a check fails, and `2` for a usage
-or environment error. The published skills do not use the network. The internal
-`git-upstream` skill is repository-only and may depend on them.
+or environment error. The published skills do not use the network. Each folder
+carries every instruction it needs; this README and the repository's
+`AGENTS.md` are development aids and are not shipped with the skill. The
+internal `git-upstream` skill is repository-only and may depend on them.
 
 ## Skills
 

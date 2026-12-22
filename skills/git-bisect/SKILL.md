@@ -10,6 +10,11 @@ description: 'Find the first bad commit in a regression range with core Git - us
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-bisect/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-bisect`).
+
 `git bisect` binary-searches a history range to find the first commit that
 changed from good to bad. It checks out each candidate on a detached `HEAD`,
 records your answers in per-worktree `BISECT_*` files and `refs/bisect`, and

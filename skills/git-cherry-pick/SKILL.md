@@ -10,6 +10,11 @@ description: 'Carry one commit onto another branch or undo a published commit wi
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-cherry-pick/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-cherry-pick`).
+
 Both commands build a new commit on `HEAD` from an existing one:
 `git cherry-pick` applies a commit's change forward, and `git revert` applies
 its inverse. Neither rewrites history, so both are safe for published

@@ -10,6 +10,11 @@ description: Use whenever work has to be integrated with Git rather than recorde
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-merge/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-merge`).
+
 A merge is a **decision recorded in history**: two lines of development are
 declared compatible, and from then on the merge commit is evidence that someone
 said so. Treat it that way. The failure mode this skill exists to prevent is the
@@ -47,8 +52,7 @@ generated, and the skill says so in `references/strategies.md`.
 python3 skills/git-merge/scripts/merge_guard.py preflight <ref>
 ```
 
-The paths in this skill assume it is installed at `skills/git-merge/`; use the
-absolute path when it lives somewhere else. `preflight` is read-only. It
+`preflight` is read-only. It
 reports the branch, merge base, divergence, whether a fast-forward is possible,
 and — using `git merge-tree --write-tree`, which does not touch the worktree or
 index — every path whose merge would conflict. It fails (exit `1`) when the tree

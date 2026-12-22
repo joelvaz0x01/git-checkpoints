@@ -48,10 +48,10 @@ notes; `--section` narrows to a section such as `UI, Workflows & Features` or
 documentation names, every `Git X.Y` version gate it claims, and reports them
 against the installed Git. It also validates every published skill folder
 under `skills/` as standalone: every relative Markdown link must resolve
-inside its own folder, no doc or script may name another skill's path,
-symlinks must stay inside the folder, and each helper entrypoint must run with
-`--help` from a copy of the folder alone. Any violation is a `FAIL standalone`
-line and makes `check` exit non-zero. This internal skill is repository-only
+inside its own folder, no doc or script may name another skill's path or the
+repository-only internal skill, symlinks must stay inside the folder, and each
+helper entrypoint must run with `--help` from a copy of the folder alone. Any
+violation is a `FAIL standalone` line and makes `check` exit non-zero. This internal skill is repository-only
 and may depend on the published skills; `check` still verifies that its own
 relative links resolve in the repository and its helper runs there, reporting
 `FAIL internal skill` if not. With `--notes <tag>` `check` also prints the lines
@@ -192,8 +192,11 @@ in that case the claim cannot have been checked locally at all.
   path, and each helper entrypoint must run from a copy of the folder alone. A
   handoff to another skill is optional prose by name only; `check` fails on
   any violation, and must be run when creating, reviewing or validating a
-  published skill. The internal `git-upstream` skill is the only exception:
-  it is repository-only and may depend on the published skills.
+  published skill. The folder must also carry every instruction it needs: the
+  root `AGENTS.md` and `README.md` are repository aids, not shipped files, and
+  a published skill must not reference the internal `git-upstream` skill. The
+  internal `git-upstream` skill is the only exception: it is repository-only
+  and may depend on the published skills.
 - Do not fetch during a task that only asked for a rebase, merge or recovery.
   This skill is the one that reads upstream, on purpose.
 

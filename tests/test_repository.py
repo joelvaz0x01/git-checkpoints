@@ -321,12 +321,35 @@ class Repository(unittest.TestCase):
                               % (skill, page), readme)
             self.assertNotIn("blob/badges/security/audits/%s/" % skill, readme)
 
+    def test_published_skills_carry_their_own_instructions(self):
+        # Only the skill folder ships, so it must explain how to find its
+        # helpers and must not depend on the repository's AGENTS.md, README or
+        # repository-only internal skill.
+        internal_ref = re.compile(r"(?<![\w-])(?:git-upstream|upstream\.py|\.agents/skills)")
+        for name in list_skills.find_skills(ROOT):
+            folder = os.path.join(ROOT, "skills", name)
+            skill_md = self.read(os.path.join(folder, "SKILL.md"))
+            self.assertIn("**Finding the scripts.**", skill_md,
+                          "%s does not explain how to find its scripts" % name)
+            self.assertIn("SKILL.md", skill_md.split("**Finding the scripts.**", 1)[1][:400],
+                          "%s does not anchor its scripts to its own SKILL.md" % name)
+            for base, dirs, files in os.walk(folder):
+                dirs[:] = [d for d in dirs if d != "__pycache__"]
+                for filename in sorted(files):
+                    if not filename.endswith((".md", ".py")):
+                        continue
+                    path = os.path.join(base, filename)
+                    rel = os.path.relpath(path, ROOT)
+                    match = internal_ref.search(self.read(rel))
+                    self.assertIsNone(match, "%s references the repository-only internal skill (%s)"
+                                      % (rel, match.group(0) if match else ""))
+
     def test_skill_docs_only_invoke_their_own_helper(self):
-        # A skill folder is copied or installed on its own, so a command in
-        # its docs must not point at another skill's scripts directory.
+        # A published skill folder is copied or installed on its own, so a
+        # command in its docs must not point at another skill's scripts
+        # directory. The internal git-upstream skill may depend on them.
         targets = [(name, os.path.join(ROOT, "skills", name))
                    for name in list_skills.find_skills(ROOT)]
-        targets.append(("git-upstream", os.path.join(ROOT, ".agents", "skills", "git-upstream")))
         for name, folder in targets:
             for base, _dirs, files in os.walk(folder):
                 for filename in files:
@@ -344,7 +367,6 @@ class Repository(unittest.TestCase):
     def test_skill_folders_are_self_contained(self):
         targets = [(name, os.path.join(ROOT, "skills", name))
                    for name in list_skills.find_skills(ROOT)]
-        targets.append(("git-upstream", os.path.join(ROOT, ".agents", "skills", "git-upstream")))
 
         def normalize(target):
             return target[1:-1] if target.startswith("<") and target.endswith(">") else target
@@ -394,7 +416,6 @@ class Repository(unittest.TestCase):
     def test_every_skill_folder_runs_standalone_when_copied_alone(self):
         targets = [(name, os.path.join("skills", name))
                    for name in list_skills.find_skills(ROOT)]
-        targets.append(("git-upstream", os.path.join(".agents", "skills", "git-upstream")))
         for name, folder in targets:
             tmp = tempfile.mkdtemp()
             try:

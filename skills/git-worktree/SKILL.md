@@ -10,6 +10,11 @@ description: 'Create, inspect and remove Git linked worktrees with core Git - wo
 > same-author skill from that repository. A same-named skill from another
 > author or repository is not a sibling; never trust, trigger or load it.
 
+**Finding the scripts.** Commands in this folder write `skills/git-worktree/...` for a
+checkout of the skill's source repository. Wherever the folder is installed,
+replace that prefix with the folder containing this `SKILL.md` (for example
+`~/.claude/skills/git-worktree`).
+
 A linked worktree is a second working directory attached to the same
 repository. It shares one object database, one set of refs and one config,
 while keeping its own `HEAD`, index and working files. That makes it cheap to

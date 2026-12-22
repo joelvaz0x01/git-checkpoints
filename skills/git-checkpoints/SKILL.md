@@ -39,13 +39,13 @@ Everything ships in this folder: standard-library Python 3.8+ and git, no networ
 Helpers never prompt, print plain text, and exit `0` ok / `1` check failed / `2`
 usage or environment error. `checkpoint.py doctor` shows what is available.
 
-**Finding the scripts.** Below, `<skill>` is a placeholder (not an environment
-variable) for the folder containing this SKILL.md. If unsure, look for a folder named
-`git-checkpoints` with `scripts/checkpoint.py` (for example under `~/.claude/skills`,
-`<repo>/.claude/skills` or your agent's skills directory). A `commit-msg` hook
-installed by this skill makes `.git/hooks/commit_lint.py` a copy of the linter. If
-nothing can run, follow `references/commit-rules.md` by hand and say in your report
-that the linter was not run.
+**Finding the scripts.** In this folder (`references/` and `agents/` too),
+`<skill>` is a placeholder for the folder containing this SKILL.md. If unsure,
+look for `git-checkpoints` with `scripts/checkpoint.py` (for example under
+`~/.claude/skills`, `<repo>/.claude/skills` or your agent's skills directory).
+A `commit-msg` hook installed by this skill makes `.git/hooks/commit_lint.py` a
+copy of the linter; if nothing can run, follow `references/commit-rules.md` by
+hand and say in your report that the linter was not run.
 
 **Python.** Commands are written `python3`; if that is missing use `python`, or
 `py -3` on Windows. Every command is a single invocation — no pipes, heredocs,

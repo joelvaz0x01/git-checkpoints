@@ -855,7 +855,8 @@ def cmd_prune(args: argparse.Namespace) -> int:
                 rep.info("would prune", line)
             rep.warn("moved?", "if a working tree was moved instead of deleted, run "
                      "git worktree repair inside its new path before pruning")
-            next_cmd = "python3 skills/git-worktree/scripts/worktree_guard.py prune --apply"
+            next_cmd = ("python3 %s prune --apply"
+                        % shlex.quote(os.path.abspath(__file__)))
             if expire is not None:
                 next_cmd += " --expire " + shlex.quote(expire)
             rep.info("next", next_cmd)

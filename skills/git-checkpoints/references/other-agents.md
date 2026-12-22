@@ -87,7 +87,8 @@ PowerShell agent invokes `python` or `py -3` directly.
   encodings PowerShell writes (UTF-8 with or without BOM, UTF-16 with BOM and CRLF), and the
   Python tests cover those encodings. Other PowerShell quirks (native-argument quoting of
   embedded double quotes, stderr lines turning into error records under
-  `$ErrorActionPreference = 'Stop'` when you add `2>&1`) are not exercised in this repository.
+  `$ErrorActionPreference = 'Stop'` when you add `2>&1`) are not exercised by
+  this skill's checks.
 
 ## Things a harness can get in the way of
 
