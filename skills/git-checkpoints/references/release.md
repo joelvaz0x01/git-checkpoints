@@ -23,7 +23,8 @@ Changelog notes are for people deciding whether to upgrade, not a dump of the
 change history. Write curated bullets in the present or past tense that state
 what users can now do or what changed for them:
 
-- Group entries under Added, Changed, Fixed, and Security. Use one short bullet
+- Group entries under Added, Changed, Fixed, Removed, and Security. Use one
+  short bullet
   per user-visible change (usually well under 60 words).
 - Never paste `git log` output, raw commit subjects (such as
   `feat(parser): ...`), bare commit hashes, or a file-by-file inventory.
@@ -55,7 +56,7 @@ Checks: valid SemVer; tag name is valid and free; version is higher than the
 latest version tag; on a branch (not detached), ideally the default branch; no
 uncommitted tracked changes; where the project's version lives; current versions
 agree; other files that mention the old version; changelog state (a first
-release fails on Changed or Fixed subsections in its notes). **Stop on any
+release fails on Changed, Fixed or Removed subsections in its notes). **Stop on any
 `FAIL`.** Read the `warn` lines and mention relevant ones to the user (for
 example "not on the default branch").
 
@@ -86,7 +87,7 @@ version.
 Then update the changelog: move all unreleased entries under a heading for the new
 version with today's date (`## [1.4.0] - YYYY-MM-DD` or the file's own style), and
 mark closed tracker/debt entries. Write concise, human-readable notes for users,
-not a raw list of commit subjects: cover Added, Changed, Fixed and Security for
+not a raw list of commit subjects: cover Added, Changed, Fixed, Removed and Security for
 every user-visible change since the previous tag and explain what changed for
 users. Avoid internal file or helper inventories, placeholders, duplicate
 entries, and entries longer than 600 characters. Write notes
@@ -94,7 +95,7 @@ against the previous release, not the repository's pre-release history: never
 add entries for internal churn or for removing something no released version
 ever added. **A first release** has no earlier version tag to compare against:
 describe what the release contains under Added (and Security) only; do not
-write Changed or Fixed sections, and `release-check` rejects them. Re-read the
+write Changed, Fixed or Removed sections, and `release-check` rejects them. Re-read the
 whole version section and remove stale, contradictory or never-released entries
 before tagging. Audit the range with `git log --oneline <previous-tag>..HEAD`
 and `git diff <previous-tag>..HEAD` before tagging so nothing is missing or
@@ -117,7 +118,7 @@ python3 <skill>/scripts/checkpoint.py release-check 1.4.0 --stage bump --tag-onl
 
 Checks that every version source now says the new version, the changelog has a
 non-empty section for it (an empty heading fails, and a first release rejects
-Changed/Fixed subsections), the tag is still free, and only release-related
+Changed/Fixed/Removed subsections), the tag is still free, and only release-related
 files changed. A stale
 lockfile is a warning: refresh it with the project's own build/install command.
 With `--tag-only` there are no version files, so the "version actually bumped"

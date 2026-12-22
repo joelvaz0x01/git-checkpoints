@@ -280,12 +280,14 @@ class Repository(unittest.TestCase):
         for text in (agents, release):
             self.assertIn("no released version", text)
             self.assertIn("first release", text.lower())
-            self.assertRegex(text, r"Changed.*Fixed|Fixed.*Changed")
+            self.assertRegex(text, r"Changed.*Fixed.*Removed")
         for rel in ("skills/git-checkpoints/SKILL.md",
                     "skills/git-checkpoints/agents/portable-rules.md"):
-            self.assertIn("first release", " ".join(self.read(rel).split()).lower(), rel)
+            text = " ".join(self.read(rel).split())
+            self.assertIn("first release", text.lower(), rel)
+            self.assertIn("Removed", text, rel)
         readme = " ".join(self.read("README.md").split())
-        self.assertIn("Changed and Fixed sections are rejected", readme)
+        self.assertIn("Changed, Fixed, and Removed sections are rejected", readme)
 
     def test_readme_is_concise_user_documentation(self):
         readme = self.read("README.md")

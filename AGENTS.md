@@ -30,15 +30,15 @@ or a bare `git commit`.
   changes. Before creating a release tag, make sure the section for that
   version is complete, accurate and written for humans: move the `Unreleased`
   entries under the exact version heading with the date, cover
-  Added/Changed/Fixed/Security from every commit since the previous tag (audit
+  Added/Changed/Fixed/Removed/Security from every commit since the previous tag (audit
   the range with `git log` or the local `git-history` skill), and describe
   behavior and impact instead of bare commit hashes or internal churn. Only
   describe changes relative to the last released version: never add entries
   for internal churn or for removing something no released version ever
   added. For a first release (no earlier version tag), use Added (and
-  Security) only and never Changed or Fixed: describe what the release
+  Security) only and never Changed, Fixed or Removed: describe what the release
   contains rather than its pre-release history, and `release-check` rejects
-  first-release Changed/Fixed sections. Write concise user-facing entries for
+  first-release Changed/Fixed/Removed sections. Write concise user-facing entries for
   people, not a raw change log: no commit subjects or hashes, placeholders,
   duplicates, internal file inventories, or entries over 600 characters.
   Verify every entry against the git

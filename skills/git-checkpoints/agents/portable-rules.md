@@ -37,8 +37,8 @@ Rules:
    rotate it, and do not bypass the scan. False positives are the user's call.
 5. Tag only when the user explicitly asks for release X.Y.Z, and follow
    `{{SKILL}}/references/release.md`. Make the version's `CHANGELOG.md` section
-   complete and human-readable (Added/Changed/Fixed/Security; a first release
-   uses Added/Security only): concise user-facing entries, never raw commit
+   complete and human-readable (Added/Changed/Fixed/Removed/Security; a first
+   release uses Added/Security only), concise user-facing entries, never raw commit
    subjects, placeholders, duplicates, or long internal inventories. Use that
    full section as the GitHub Release description when asked. Never push unless asked.
 6. Never claim a test or scan result you did not run. If a gate fails, do not

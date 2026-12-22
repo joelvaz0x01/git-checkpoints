@@ -469,6 +469,8 @@ def changelog_unreleased(root: str, rel: str) -> Optional[str]:
 _FIRST_RELEASE_TYPES = {
     "changed": "Changed", "changes": "Changed",
     "fixed": "Fixed", "fixes": "Fixed", "bug fixes": "Fixed",
+    "removed": "Removed", "remove": "Removed", "removes": "Removed",
+    "removal": "Removed", "removals": "Removed",
 }
 
 _RAW_COMMIT_SUBJECT_RE = re.compile(
@@ -539,7 +541,7 @@ def _check_changelog_style(rep: Report, label: str, section: str) -> None:
 
 
 def disallowed_first_release_sections(section: str) -> List[str]:
-    """`Changed`/`Fixed` subsection headings present in a first release's notes."""
+    """`Changed`/`Fixed`/`Removed` subsection headings present in a first release's notes."""
     found: List[str] = []
     for _index, _level, heading_text, _start in _parse_headings(_active_lines(section.splitlines())):
         kind = _FIRST_RELEASE_TYPES.get(_heading_label(heading_text))
@@ -629,7 +631,7 @@ def _check_first_release_sections(rep: Report, label: str, section: str) -> None
                  "so describe what the release contains under Added (and Security) and remove them"
                  % (label, " and ".join(found)))
     else:
-        rep.ok("first release changelog", "no Changed/Fixed sections in %s" % label)
+        rep.ok("first release changelog", "no Changed/Fixed/Removed sections in %s" % label)
 
 
 def _infer_prefix(tags: Sequence[str]) -> str:

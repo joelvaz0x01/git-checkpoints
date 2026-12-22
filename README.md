@@ -84,9 +84,9 @@ python3 skills/git-checkpoints/scripts/checkpoint.py release-notes 1.4.0 --outpu
 ```
 
 `release-check` requires a non-empty changelog section for the version. A first
-release (no earlier version tag) has only Added and Security notes; Changed and
-Fixed sections are rejected because there is no previous release to compare
-against. `release-notes` extracts the complete version section for a GitHub
+release (no earlier version tag) has only Added and Security notes; Changed,
+Fixed, and Removed sections are rejected because there is no previous release
+to compare against. `release-notes` extracts the complete version section for a GitHub
 Release description. Pushing a tag runs
 [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 publishes that section through the GitHub REST API without `gh` or a

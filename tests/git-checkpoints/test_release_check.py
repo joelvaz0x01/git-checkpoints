@@ -304,7 +304,7 @@ class ReleaseCheck(Repo):
         self.commit_all("docs(changelog): describe what the first release contains\n")
         r = self.check("1.0.0")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("no Changed/Fixed sections in Unreleased", r.stdout)
+        self.assertIn("no Changed/Fixed/Removed sections in Unreleased", r.stdout)
 
     def test_first_release_bump_rejects_changed_and_fixed(self):
         self.cmake_repo(version="0.9.0", tag=None)
@@ -319,7 +319,7 @@ class ReleaseCheck(Repo):
                    "### Security\n- harden\n")
         r = self.check("1.0.0", "--stage", "bump")
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("no Changed/Fixed sections in 1.0.0", r.stdout)
+        self.assertIn("no Changed/Fixed/Removed sections in 1.0.0", r.stdout)
 
     def test_first_release_final_rejects_changed_and_fixed(self):
         self.cmake_repo(version="0.9.0", tag=None)
@@ -332,22 +332,49 @@ class ReleaseCheck(Repo):
         self.assertIn("first release changelog", r.stdout)
         self.assertIn("Changed and Fixed", r.stdout)
 
-    def test_later_release_may_use_changed_and_fixed_sections(self):
+    def test_later_release_may_use_changed_fixed_and_removed_sections(self):
         self.cmake_repo(version="1.3.0", tag="v1.3.0")
         self.write("CMakeLists.txt", "project(demo VERSION 1.4.0 LANGUAGES C)\n")
         self.write("CHANGELOG.md", "# Changelog\n\n## [1.4.0] - 2026-12-21\n\n### Changed\n- behavior\n\n"
-                   "### Fixed\n- bug\n")
+                   "### Fixed\n- bug\n\n### Removed\n- old API\n")
         r = self.check("1.4.0", "--stage", "bump")
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertNotIn("first release changelog", r.stdout)
 
+    def test_first_release_rejects_removed_sections_in_all_stages(self):
+        self.cmake_repo(version="0.9.0", tag=None)
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Added\n- thing\n\n"
+                   "### Removed\n- old feature\n")
+        self.commit_all("docs(changelog): add first release notes\n")
+        r = self.check("1.0.0")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("first release changelog", r.stdout)
+        self.assertIn("Unreleased section has Removed", r.stdout)
+        self.assertIn("Added (and Security)", r.stdout)
+
+        self.write("CMakeLists.txt", "project(demo VERSION 1.0.0 LANGUAGES C)\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## [1.0.0] - 2026-12-21\n\n### Added\n- thing\n\n"
+                   "### Removed\n- old feature\n")
+        r = self.check("1.0.0", "--stage", "bump")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("first release changelog", r.stdout)
+        self.assertIn("Removed", r.stdout)
+
+        self.commit_all("chore(release): v1.0.0\n\nBump project version to 1.0.0.\n")
+        git(self.tmp, "tag", "-a", "v1.0.0", "-m", "Release v1.0.0")
+        r = self.check("1.0.0", "--stage", "final")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("first release changelog", r.stdout)
+        self.assertIn("Removed", r.stdout)
+
     def test_first_release_section_check_ignores_code_comments_and_other_subsections(self):
-        section = ("### Added\n- x\n\n```md\n### Changed\n### Fixed\n```\n\n"
+        section = ("### Added\n- x\n\n```md\n### Changed\n### Fixed\n### Removed\n```\n\n"
                    "<!-- ### Changed -->\n\n**Note:** ### Fixed is prose, not a heading\n")
         self.assertEqual([], checkpoint_release.disallowed_first_release_sections(section))
-        self.assertEqual(["Changed", "Fixed"],
+        self.assertEqual(["Changed", "Fixed", "Removed"],
                          checkpoint_release.disallowed_first_release_sections(
-                             "### Added\n- x\n\n### Changes\n- y\n\n### Fixed\n- z\n"))
+                             "### Added\n- x\n\n### Changes\n- y\n\n### Fixed\n- z\n\n"
+                             "### Removed\n- old\n\n### Removal\n- old too\n"))
 
     def test_tag_prefix_follows_the_newest_tag_not_any_tag(self):
         self.cmake_repo(version="1.0.0", tag="v1.0.0")           # old convention

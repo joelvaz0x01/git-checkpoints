@@ -209,9 +209,9 @@ missing or ambiguous. Tag is `v` + version unless the user or existing tags diff
    version lives. Stop on any `FAIL`.
 2. Bump the version in every file it listed (CMake: `project(<name> VERSION X.Y.Z)`),
    and move unreleased entries under `X.Y.Z` as concise human-readable notes
-   (Added/Changed/Fixed/Security; no raw commit subjects, placeholders, duplicates,
+   (Added/Changed/Fixed/Removed/Security; no raw commit subjects, placeholders, duplicates,
    or internal inventories), audited against history and code. A first release uses
-   Added/Security only; `release-check` rejects empty and first-release Changed/Fixed sections.
+   Added/Security only; `release-check` rejects empty and first-release Changed/Fixed/Removed sections.
 3. Run the gates on the bumped tree, release gates included, then
    `release-check X.Y.Z --stage bump`. If gitleaks is installed, also
    `checkpoint.py secrets --since-last-tag` (commits since the previous release).

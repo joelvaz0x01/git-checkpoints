@@ -23,9 +23,9 @@ First public release.
 - Release helpers: `release-check` verifies version sources, changelogs, tags,
   and release commits; `release-notes` extracts a complete version section for
   GitHub Releases. First-release notes use Added and Security sections only,
-  and release checks reject missing or empty sections, Changed/Fixed first
-  release sections, raw commit subjects, placeholders, duplicate entries, and
-  overly long entries.
+  and release checks reject missing or empty sections, Changed/Fixed/Removed
+  first-release sections, raw commit subjects, placeholders, duplicate entries,
+  and overly long entries.
 - Merge, rebase, cherry-pick, worktree, bisect, bundle, patch, history,
   recovery, undo, and stash helpers that preview state, gate destructive steps,
   and verify results. They cover conflicts, replay containment, duplicate
