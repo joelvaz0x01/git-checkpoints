@@ -386,6 +386,26 @@ class GitIntegration(unittest.TestCase):
             self.assertIn("custom", fh.read())  # original restored
         self.assertFalse(os.path.exists(os.path.join(hooks, "commit_lint.py")))
 
+    def test_force_refuses_to_overwrite_an_existing_backup(self):
+        hooks = os.path.join(self.tmp, ".git", "hooks")
+        os.makedirs(hooks, exist_ok=True)
+        custom = os.path.join(hooks, "commit-msg")
+        backup = custom + ".bak"
+        with open(custom, "w") as fh:
+            fh.write("#!/bin/sh\necho custom\n")
+        with open(backup, "w") as fh:
+            fh.write("#!/bin/sh\necho older backup\n")
+        refused = self.install("--force")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("already exists", refused.stderr)
+        with open(custom) as fh:
+            self.assertIn("custom", fh.read())
+        with open(backup) as fh:
+            self.assertIn("older backup", fh.read())
+        os.remove(backup)
+        self.assertEqual(self.install("--force").returncode, 0)
+        self.assertTrue(os.path.exists(backup))
+
     def test_uninstall_refuses_foreign_hook(self):
         hooks = os.path.join(self.tmp, ".git", "hooks")
         os.makedirs(hooks, exist_ok=True)

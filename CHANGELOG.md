@@ -56,6 +56,8 @@ First public release.
   internal skill is explicitly marked repository-only.
 - Commit hook changes to the staged tree are detected after commit, and
   hook-added credential files are never treated as trusted.
+- Installing the commit-msg hook with `--force` refuses to overwrite an
+  existing `commit-msg.bak`, so a previous hook backup is never lost.
 - The security audit strips credential variables from the third-party CLI
   environment, writes badges atomically, refuses symlinked artifacts, and
   validates skill folder names before creating the audit matrix.

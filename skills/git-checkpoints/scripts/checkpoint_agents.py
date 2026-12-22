@@ -197,6 +197,11 @@ def cmd_install_hook(a: argparse.Namespace) -> int:
                   "              re-run with --force to back it up to commit-msg.bak and replace it." % hook,
                   file=sys.stderr)
             return 1
+        if os.path.exists(backup):
+            print("install-hook: %s already exists; refusing to overwrite the previous backup.\n"
+                  "              move or remove it, then re-run with --force." % backup,
+                  file=sys.stderr)
+            return 1
         try:
             with open(hook, "rb") as fh:
                 previous = fh.read()
