@@ -334,18 +334,18 @@ verdict turns the badge red without failing CI.
 ## Repository layout
 
 ```text
-skills/git-<name>/             standalone published skill folder
-  SKILL.md                    triggers, procedure, rules and reference links
-  scripts/                    helper and its own modules
-  references/                 deeper notes
-  agents/                     portable rules where shipped
-.agents/skills/<name>          symlinks to published skills
-.agents/skills/git-upstream/   internal repository-only skill
-tools/                         skill listing and security badge helpers
-tests/git-<name>/              tests for the matching skill
-tests/test_repository.py       layout, docs and workflow contracts
-tests/test_security_audit.py   badge workflow tests
-.github/workflows/             CI and scheduled security audits
+skills/git-<name>/             # standalone published skill folder
+  SKILL.md                    # triggers, procedure, rules and reference links
+  scripts/                    # helper and its own modules
+  references/                 # deeper notes
+  agents/                     # portable rules where shipped
+.agents/skills/<name>          # symlinks to published skills
+.agents/skills/git-upstream/   # internal repository-only skill
+tools/                         # skill listing and security badge helpers
+tests/git-<name>/              # tests for the matching skill
+tests/test_repository.py       # layout, docs and workflow contracts
+tests/test_security_audit.py   # badge workflow tests
+.github/workflows/             # CI and scheduled security audits
 ```
 
 ## Tests
