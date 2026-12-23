@@ -60,7 +60,9 @@ First public release.
   existing `commit-msg.bak`, so a previous hook backup is never lost.
 - The security audit strips credential variables from the third-party CLI
   environment, writes badges atomically, refuses symlinked artifacts, and
-  validates skill folder names before creating the audit matrix.
+  validates skill folder names before creating the audit matrix. Badge refreshes
+  wait for the newly requested audits, keep the newest provider result when the
+  feeds disagree, and retry daily so delayed skills.sh scans are published.
 - The CI gitleaks archive is checked against its pinned SHA-256 before
   extraction. The publishing script refuses API redirects and omits tokens from
   error reports.

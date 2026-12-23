@@ -37,6 +37,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from typing import Callable, Dict, List, Optional, Tuple
 
 DEFAULT_API = "https://skills.sh"
@@ -147,6 +148,74 @@ def parse_compact(data: Dict, skill: str) -> Dict[str, Dict]:
     return found
 
 
+_ISO_TIMESTAMP = re.compile(
+    r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?$"
+)
+
+
+def _parse_timestamp(value) -> Optional[datetime]:
+    if not isinstance(value, str):
+        return None
+    match = _ISO_TIMESTAMP.match(value.strip())
+    if not match:
+        return None
+    date, clock, fraction, zone = match.groups()
+    text = "%sT%s" % (date, clock)
+    if fraction:
+        text += "." + (fraction + "000000")[:6]
+    if not zone or zone == "Z":
+        text += "+00:00"
+    elif len(zone) == 5:
+        text += zone[:3] + ":" + zone[3:]
+    else:
+        text += zone
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def entry_timestamp(entry: Optional[Dict]) -> Optional[datetime]:
+    if not isinstance(entry, dict):
+        return None
+    for key in ("auditedAt", "analyzedAt"):
+        parsed = _parse_timestamp(entry.get(key))
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[Dict]:
+    """Keep the provider entry with the newest audit timestamp.
+
+    Ties and entries without parseable timestamps keep the primary payload, so
+    the detailed API remains authoritative when both feeds agree.
+    """
+    if primary is None:
+        return fallback
+    if fallback is None:
+        return primary
+    primary_time = entry_timestamp(primary)
+    fallback_time = entry_timestamp(fallback)
+    if primary_time is not None and fallback_time is not None and fallback_time > primary_time:
+        return fallback
+    return primary
+
+
+def is_fresh_entry(entry: Optional[Dict], baseline: Optional[Dict]) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    if baseline is None:
+        return True
+    current_time = entry_timestamp(entry)
+    baseline_time = entry_timestamp(baseline)
+    if current_time is not None and baseline_time is not None:
+        return current_time > baseline_time
+    if current_time is not None and baseline_time is None:
+        return True
+    return entry != baseline
+
+
 def fetch_audits(
     api: str,
     compact_base: str,
@@ -166,11 +235,14 @@ def fetch_audits(
     if compact_status == 200 and isinstance(compact_data, dict):
         compact = parse_compact(compact_data, skill)
 
-    # The detail payload carries summaries and risk levels; the compact feed is
-    # the freshest value for a provider that has not reached the detail API yet.
-    found = dict(detail)
-    for key, entry in compact.items():
-        found.setdefault(key, entry)
+    # The detail payload carries summaries and risk levels; the compact feed
+    # can update before the detail API catches up, so keep whichever entry has
+    # the newer audit timestamp.
+    found: Dict[str, Dict] = {}
+    for key in set(detail) | set(compact):
+        chosen = newest_entry(detail.get(key), compact.get(key))
+        if chosen is not None:
+            found[key] = chosen
     if found:
         if detail and compact:
             return found, "detail+compact"
@@ -287,11 +359,20 @@ def request_audit(
     which: Callable = shutil.which,
     api: str = DEFAULT_API,
     compact_base: str = COMPACT_URL,
+    baseline: Optional[Dict[str, Dict]] = None,
 ) -> Tuple[str, Optional[Dict[str, Dict]], bool]:
     """Ask the official skills CLI to install the skill, which requests the audits."""
     npx = which("npx")
     if not npx:
         return "npx is not installed; audit request skipped", None, False
+    if baseline is None:
+        baseline, _diagnostic = fetch_audits(
+            api,
+            compact_base,
+            source,
+            skill,
+            fetch=fetch,
+        )
     command = [
         npx,
         "--yes",
@@ -327,23 +408,28 @@ def request_audit(
         return "audit request failed (exit %d): %s" % (proc.returncode, tail), None, False
 
     deadline = time.monotonic() + max(0, timeout)
-    last: Dict[str, Dict] = {}
+    collected: Dict[str, Dict] = {}
     while True:
-        found, _diagnostic = fetch_audits(
+        current, _diagnostic = fetch_audits(
             api,
             compact_base,
             source,
             skill,
             fetch=fetch,
         )
-        if len(found) >= len(PROVIDERS):
-            return "audit requested; all providers reported", found, True
-        if found:
-            last = found
+        for key, entry in current.items():
+            collected[key] = newest_entry(entry, collected.get(key))
+        fresh = [
+            key
+            for key, _short, _full, _slug in PROVIDERS
+            if is_fresh_entry(collected.get(key), baseline.get(key))
+        ]
+        if len(fresh) >= len(PROVIDERS):
+            return "audit requested; all providers reported", collected, True
         if time.monotonic() >= deadline:
-            if last:
-                return "audit requested; some providers are still pending", last, True
-            return "audit requested; results are still pending", last, True
+            if collected:
+                return "audit requested; some providers are still pending", collected, True
+            return "audit requested; results are still pending", collected, True
         time.sleep(max(1, interval))
 
 
@@ -365,7 +451,7 @@ def summary_markdown(
     for key, short, full, _slug in PROVIDERS:
         entry = entries.get(key) or {}
         status = derive_status(entry) if entry else "pending"
-        checked = entry.get("auditedAt") or "—"
+        checked = entry.get("auditedAt") or entry.get("analyzedAt") or "—"
         detail = str(entry.get("summary") or "").replace("|", "\\|").replace("\n", " ")
         if len(detail) > 160:
             detail = detail[:157] + "..."
@@ -421,11 +507,15 @@ def main(argv=None) -> int:
                 args.interval,
                 api=args.api_url,
                 compact_base=args.compact_url,
+                baseline=entries,
             )
             refresh_failed = not requested
             if refreshed:
                 merged = dict(entries)
-                merged.update(refreshed)
+                for key, entry in refreshed.items():
+                    chosen = newest_entry(entry, merged.get(key))
+                    if chosen is not None:
+                        merged[key] = chosen
                 entries = merged
 
     try:

@@ -40,6 +40,19 @@ COMPACT = {
         "snyk": {"risk": "medium", "analyzedAt": "2026-12-01T00:00:02Z"},
     }
 }
+DETAIL_FRESH = {
+    "id": DETAIL["id"],
+    "audits": [
+        dict(entry, auditedAt=entry["auditedAt"].replace("2026-12-01", "2026-12-02"))
+        for entry in DETAIL["audits"]
+    ],
+}
+COMPACT_FRESH = {
+    "demo": {
+        key: dict(entry, analyzedAt=entry["analyzedAt"].replace("2026-12-01", "2026-12-02"))
+        for key, entry in COMPACT["demo"].items()
+    }
+}
 
 
 class AuditParsing(unittest.TestCase):
@@ -101,6 +114,56 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
         self.assertEqual(2, len(calls))
 
+    def test_fetch_prefers_a_newer_compact_verdict(self):
+        detail = {
+            "audits": [
+                {"provider": "Snyk", "status": "fail", "riskLevel": "HIGH",
+                 "auditedAt": "2026-12-21T10:39:50Z", "summary": "old"},
+            ],
+        }
+        compact = {
+            "demo": {
+                "snyk": {"risk": "medium", "analyzedAt": "2026-12-22T10:41:33Z"},
+            },
+        }
+
+        def fake(url, timeout=15, headers=None):
+            return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
+
+        found, _diagnostic = sa.fetch_audits(
+            "https://api", "https://compact", "owner/repo", "demo", fetch=fake)
+        self.assertEqual("medium", found["snyk"]["risk"])
+        self.assertEqual("warn", sa.derive_status(found["snyk"]))
+
+    def test_fetch_keeps_detail_when_it_is_at_least_as_new(self):
+        detail = {
+            "audits": [
+                {"provider": "Snyk", "status": "warn", "riskLevel": "MEDIUM",
+                 "auditedAt": "2026-12-22T10:41:33Z", "summary": "fresh"},
+            ],
+        }
+        compact = {
+            "demo": {
+                "snyk": {"risk": "high", "analyzedAt": "2026-12-21T10:39:50Z"},
+            },
+        }
+
+        def fake(url, timeout=15, headers=None):
+            return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
+
+        found, _diagnostic = sa.fetch_audits(
+            "https://api", "https://compact", "owner/repo", "demo", fetch=fake)
+        self.assertEqual("warn", found["snyk"]["status"])
+        self.assertEqual("fresh", found["snyk"]["summary"])
+
+    def test_timestamp_parser_accepts_api_formats(self):
+        utc = sa._parse_timestamp("2026-12-22T10:42:12.042Z")
+        offset = sa._parse_timestamp("2026-12-22T10:41:33.846526+00:00")
+        self.assertIsNotNone(utc)
+        self.assertIsNotNone(offset)
+        self.assertLess(offset, utc)
+        self.assertIsNone(sa._parse_timestamp("not-a-date"))
+
     def test_fetch_falls_back_to_compact(self):
         def fake(url, timeout=15, headers=None):
             if "/api/v1/skills/audit/" in url:
@@ -139,9 +202,11 @@ class AuditParsing(unittest.TestCase):
     def test_request_audit_runs_the_pinned_cli(self):
         calls = []
         seen = {}
+        state = {"refreshed": False}
 
         def fake_fetch(url, timeout=15, headers=None):
-            return (200, DETAIL) if "/api/v1/skills/audit/" in url else (200, COMPACT)
+            detail, compact = (DETAIL_FRESH, COMPACT_FRESH) if state["refreshed"] else (DETAIL, COMPACT)
+            return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
 
         class Result:
             returncode = 0
@@ -150,6 +215,7 @@ class AuditParsing(unittest.TestCase):
         def runner(command, **kwargs):
             calls.append(command)
             seen.update(kwargs)
+            state["refreshed"] = True
             return Result()
 
         with mock.patch.dict(os.environ, {
@@ -196,26 +262,78 @@ class AuditParsing(unittest.TestCase):
 
     def test_request_audit_polls_the_configured_endpoints(self):
         seen = []
+        state = {"refreshed": False}
 
         def fake_fetch(url, timeout=15, headers=None):
             seen.append(url)
-            return (200, DETAIL) if url.startswith("https://api.test/") else (200, COMPACT)
+            detail, compact = (DETAIL_FRESH, COMPACT_FRESH) if state["refreshed"] else (DETAIL, COMPACT)
+            return (200, detail) if url.startswith("https://api.test/") else (200, compact)
 
         class Result:
             returncode = 0
             stdout = "installed"
 
+        def runner(*args, **kwargs):
+            state["refreshed"] = True
+            return Result()
+
         note, found, requested = sa.request_audit(
             "owner/repo", "demo", 0, 1,
-            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
+            fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
             api="https://api.test", compact_base="https://compact.test/audit",
         )
         self.assertTrue(requested)
         self.assertIn("all providers reported", note)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
-        self.assertEqual(2, len(seen))
+        self.assertEqual(4, len(seen))
         self.assertTrue(seen[0].startswith("https://api.test/"), seen)
         self.assertTrue(seen[1].startswith("https://compact.test/audit?"), seen)
+        self.assertTrue(seen[2].startswith("https://api.test/"), seen)
+        self.assertTrue(seen[3].startswith("https://compact.test/audit?"), seen)
+
+    def test_request_audit_does_not_stop_on_stale_results(self):
+        with mock.patch.object(sa.time, "sleep", return_value=None):
+            calls = {"count": 0}
+
+            class Result:
+                returncode = 0
+                stdout = "installed"
+
+            # The baseline fetch returns stale results, and so does the first
+            # poll; only a later poll has the newly audited timestamps.
+            def fake_sequence(url, timeout=15, headers=None):
+                calls["count"] += 1
+                if calls["count"] >= 5:
+                    detail, compact = DETAIL_FRESH, COMPACT_FRESH
+                else:
+                    detail, compact = DETAIL, COMPACT
+                return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
+
+            note, found, requested = sa.request_audit(
+                "owner/repo", "demo", 5, 1,
+                fetch=fake_sequence, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
+            )
+        self.assertTrue(requested)
+        self.assertIn("all providers reported", note)
+        self.assertEqual("MEDIUM", found["snyk"]["riskLevel"])
+        self.assertEqual(6, calls["count"])
+
+    def test_request_audit_reports_stale_results_as_pending_on_timeout(self):
+        class Result:
+            returncode = 0
+            stdout = "installed"
+
+        def fake_fetch(url, timeout=15, headers=None):
+            return (200, DETAIL) if "/api/v1/skills/audit/" in url else (200, COMPACT)
+
+        note, found, requested = sa.request_audit(
+            "owner/repo", "demo", 0, 1,
+            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
+        )
+        self.assertTrue(requested)
+        self.assertIn("still pending", note)
+        self.assertNotIn("all providers reported", note)
+        self.assertEqual({"gen", "socket", "snyk"}, set(found))
 
     def test_missing_npx_is_reported_as_a_failed_request(self):
         note, found, requested = sa.request_audit("owner/repo", "demo", 0, 1, which=lambda name: None)
@@ -270,7 +388,30 @@ class AuditMain(unittest.TestCase):
         request.assert_called_once()
         self.assertEqual("https://api.test", request.call_args.kwargs["api"])
         self.assertEqual("https://compact.test/audit", request.call_args.kwargs["compact_base"])
+        self.assertEqual(sa.parse_detail(DETAIL), request.call_args.kwargs["baseline"])
         self.assertIn("Audit request: audit requested; all providers reported.", output)
+
+    def test_newer_initial_results_are_not_replaced_by_older_polled_results(self):
+        stale = sa.parse_detail(DETAIL)
+        for entry in stale.values():
+            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-20")
+        stale["snyk"]["status"] = "fail"
+        stale["snyk"]["riskLevel"] = "HIGH"
+        fresh = sa.parse_detail(DETAIL)
+        for entry in fresh.values():
+            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-22")
+        with mock.patch.object(sa, "fetch_audits", return_value=(fresh, "detail")), \
+                mock.patch.object(sa, "repository_is_public", return_value=True), \
+                mock.patch.object(sa, "request_audit",
+                                  return_value=("audit requested; some providers are still pending",
+                                                stale, True)):
+            code, output = self.main("--source", "owner/repo", "--request")
+        self.assertEqual(0, code)
+        with open(os.path.join(self.badges, "snyk.json"), encoding="utf-8") as fh:
+            badge = json.load(fh)
+        self.assertEqual("warn", badge["message"])
+        self.assertEqual("yellow", badge["color"])
+        self.assertIn("Snyk: warn", output)
 
     def test_failed_refresh_fails_the_run(self):
         with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
@@ -280,6 +421,11 @@ class AuditMain(unittest.TestCase):
             code, output = self.main("--source", "owner/repo", "--request")
         self.assertEqual(1, code)
         self.assertIn("error: audit request failed: npx missing", output)
+
+    def test_summary_uses_the_compact_checked_timestamp(self):
+        report = sa.summary_markdown(
+            "owner/repo", "demo", sa.parse_compact(COMPACT, "demo"), None, "compact")
+        self.assertIn("2026-12-01T00:00:02Z", report)
 
     def test_badges_are_idempotent(self):
         changed = sa.write_badges(self.badges, sa.parse_detail(DETAIL))

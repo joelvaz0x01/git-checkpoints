@@ -309,8 +309,10 @@ documentation, and is the only helper allowed to use the network.
 ## Security audits
 
 [`.github/workflows/security.yml`](.github/workflows/security.yml) audits every
-skill through skills.sh on pushes to `master`, weekly, and on demand. It writes
-one badge per provider to the `badges` branch under `security/badges/<skill>/`.
+skill through skills.sh on pushes to `master`, daily, and on demand. It waits
+for the requested audits and keeps the newest provider result, so a slow
+skills.sh update is picked up by a later run. It writes one badge per provider
+to the `badges` branch under `security/badges/<skill>/`.
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
