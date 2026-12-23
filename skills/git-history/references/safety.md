@@ -66,9 +66,14 @@ Several settings and repository states change what history output means:
   without the right keys. The helper disables it for its own reads; use
   `git log --no-show-signature` when inspecting raw commands.
 - `blame.ignoreRevsFile` and `--ignore-revs-file` hide revisions from blame.
-  Record ignored revisions and inspect without them when attribution matters.
+  Git 2.98+ also reads `.git-blame-ignore-revs` from the worktree root, or
+  `HEAD:.git-blame-ignore-revs` in a bare repository, automatically; check
+  `doctor` and record ignored revisions, or pass `--no-ignore-revs-file` to
+  inspect without them, when attribution matters.
 - `log.follow=true` can make a single-path log follow renames when you did not
   ask. Prefer an explicit `--follow` and one path so the query is clear.
+  `log.follow=merges` opts into per-parent following (Git 2.98+), which is more
+  expensive on merge-heavy history.
 
 ## Metadata is not identity
 
@@ -92,8 +97,9 @@ the signature.
 - `git log --all` searches every ref, including remote-tracking refs, stash,
   notes and custom refs. Use it only when the question is about all refs, and
   name the ref you actually care about when you can.
-- `--follow` accepts exactly one path. Pathspecs are patterns; use
-  `:(literal)path` for filenames with wildcard or magic characters.
+- `--follow` and `--follow=merges` accept exactly one path. Pathspecs are
+  patterns; use `:(literal)path` for filenames with wildcard or magic
+  characters. `--follow=merges` is more expensive; narrow the range first.
 - Binary files, submodules and symbolic links have no meaningful line blame.
   Use `git show`, `git diff --stat`, `git grep -a` or `git ls-tree` and say so.
 

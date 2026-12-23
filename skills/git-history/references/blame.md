@@ -53,9 +53,17 @@ The ignore list is usually a formatting, mass-rename or generated-code commit.
 The ignored commit is hidden from the blame result, so the reported commit is
 the last non-ignored change to the line. That is useful but it is not a rewrite
 of history and not evidence that the ignored commit did not touch the line.
-Record which file or revision was used. Config `blame.ignoreRevsFile` can make
-blame ignore revisions automatically; check `doctor` or pass
-`--no-ignore-revs-file` where supported to see unignored output.
+Record which file or revision was used.
+
+Git 2.98+ automatically uses `.git-blame-ignore-revs` at the root of the
+working tree (or `HEAD:.git-blame-ignore-revs` in a bare repository) as the
+initial ignore list if it exists. Before Git 2.98, only
+`--ignore-revs-file` or config `blame.ignoreRevsFile` opts in. Config
+`blame.ignoreRevsFile` can add more files, an empty config value clears files
+listed before it, and `--no-ignore-revs-file` clears the list including the
+default file on Git 2.23+. Check `history_guard.py doctor` for the default
+file; `history_guard.py blame` prints any ignore source it used, and raw `git
+blame --no-ignore-revs-file` shows unignored attribution.
 
 ## Going beyond blame
 

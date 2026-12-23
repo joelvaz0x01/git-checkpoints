@@ -42,6 +42,8 @@ MAX_COMMITS = 10000
 MAX_LIST = 20
 MAX_BLAME_LINES = 200
 DEFAULT_BLAME_LINES = 40
+BLAME_IGNORE_DEFAULT_MIN = (2, 98, 0)
+FOLLOW_MERGES_MIN = (2, 98, 0)
 
 
 class GuardError(Exception):
@@ -114,6 +116,13 @@ def version_text(version: Sequence[int]) -> str:
 def config_get(key: str) -> Optional[str]:
     rc, out, _ = git_text(["config", "--get", key], config=False)
     return out.strip() if rc == 0 and out.strip() else None
+
+
+def config_get_all(key: str) -> List[str]:
+    rc, out, _ = git_text(["config", "--get-all", key], config=False)
+    if rc != 0 or not out.strip():
+        return []
+    return [line.strip() for line in out.splitlines() if line.strip()]
 
 
 def rev_parse(rev: str) -> Optional[str]:
@@ -247,6 +256,30 @@ def blame_ignore_support() -> bool:
     rc, out, err = git_text(["blame", "-h"])
     text = out + err
     return "ignore-rev" in text and "ignore-revs-file" in text
+
+
+def default_blame_ignore(top: Optional[str]) -> Optional[str]:
+    """The default .git-blame-ignore-revs path, if the worktree or bare HEAD has one."""
+    if top is not None:
+        if os.path.isfile(os.path.join(top, ".git-blame-ignore-revs")):
+            return ".git-blame-ignore-revs"
+        return None
+    rc, _out, _err = git(["cat-file", "-e", "HEAD:.git-blame-ignore-revs"])
+    return "HEAD:.git-blame-ignore-revs" if rc == 0 else None
+
+
+def blame_ignore_sources(top: Optional[str], version: Sequence[int]) -> List[str]:
+    """Ignore lists Git blame will use for this command on this Git version."""
+    sources: List[str] = []
+    if version >= BLAME_IGNORE_DEFAULT_MIN:
+        default = default_blame_ignore(top)
+        if default:
+            sources.append("%s (Git %s+ default)"
+                           % (default, version_text(BLAME_IGNORE_DEFAULT_MIN[:2])))
+    files = config_get_all("blame.ignoreRevsFile")
+    if files:
+        sources.append("blame.ignoreRevsFile=" + ", ".join(files))
+    return sources
 
 
 def line_count(rev: str, path: str) -> int:
@@ -401,6 +434,19 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
              or "unset (git default: off)")
     rep.info("diff.renames", config_get("diff.renames") or "unset (git default: on)")
     rep.info("blame.ignoreRevsFile", config_get("blame.ignoreRevsFile") or "unset")
+    default_ignore = default_blame_ignore(top)
+    if version >= BLAME_IGNORE_DEFAULT_MIN:
+        if default_ignore:
+            rep.info("blame default ignore file", "%s (used automatically by Git %s+)"
+                     % (default_ignore, version_text(BLAME_IGNORE_DEFAULT_MIN[:2])))
+        else:
+            rep.info("blame default ignore file", "none; Git %s+ uses .git-blame-ignore-revs "
+                     "when present" % version_text(BLAME_IGNORE_DEFAULT_MIN[:2]))
+    elif default_ignore:
+        rep.info("blame default ignore file", "%s present; not used automatically before "
+                 "Git %s+" % (default_ignore, version_text(BLAME_IGNORE_DEFAULT_MIN[:2])))
+    else:
+        rep.info("blame default ignore file", "none")
     rep.info("core.abbrev", config_get("core.abbrev") or "unset (git default: auto)")
     rep.info("log.date", config_get("log.date") or "unset (git default: default)")
     if blame_ignore_support():
@@ -409,6 +455,12 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     else:
         rep.warn("features", "this git blame lacks --ignore-rev and --ignore-revs-file "
                  "(Git 2.23+)")
+    if version >= FOLLOW_MERGES_MIN:
+        rep.info("follow=merges", "git log supports --follow=merges and log.follow=merges "
+                 "(Git %s+)" % version_text(FOLLOW_MERGES_MIN[:2]))
+    else:
+        rep.info("follow=merges", "requires Git %s+; --follow follows linear history"
+                 % version_text(FOLLOW_MERGES_MIN[:2]))
     rep.info("mode", "read-only history inspection; no checkout, rewrite or network")
     return finish(rep)
 
@@ -440,10 +492,17 @@ def cmd_find(args: argparse.Namespace) -> int:
     if args.until:
         log_args.append("--until=" + validate_text(args.until, "until date"))
     paths = [validate_path(path) for path in (args.path or [])]
-    if args.follow:
+    if args.follow or args.follow_merges:
         if len(paths) != 1:
-            raise GuardError("--follow needs exactly one --path")
-        log_args.append("--follow")
+            flag = "--follow-merges" if args.follow_merges else "--follow"
+            raise GuardError("%s needs exactly one --path" % flag)
+        if args.follow_merges:
+            if git_version() < FOLLOW_MERGES_MIN:
+                raise GuardError("--follow-merges needs Git %s+"
+                                 % version_text(FOLLOW_MERGES_MIN[:2]))
+            log_args.append("--follow=merges")
+        else:
+            log_args.append("--follow")
     log_args += rev_args
     if paths:
         log_args += ["--"] + paths
@@ -462,7 +521,10 @@ def cmd_find(args: argparse.Namespace) -> int:
         rep.info("since", args.since)
     if args.until:
         rep.info("until", args.until)
-    if args.follow:
+    if args.follow_merges:
+        rep.info("follow", "enabled across merge parents for %s (Git %s+)"
+                 % (paths[0], version_text(FOLLOW_MERGES_MIN[:2])))
+    elif args.follow:
         rep.info("follow", "enabled for " + paths[0])
     if not shas:
         rep.warn("matches", "no commits match; try --regex, a wider range or --all")
@@ -489,6 +551,8 @@ def cmd_blame(args: argparse.Namespace) -> int:
     if rev_parse(rev) is None:
         raise GuardError("cannot resolve revision %r" % rev)
     path = validate_path(args.path)
+    top, _gd = repo_info()
+    ignore_sources = blame_ignore_sources(top, git_version())
     total = line_count(rev, path)
     if total == 0:
         raise GuardError("%s at %s has no lines to blame" % (path, rev))
@@ -524,6 +588,9 @@ def cmd_blame(args: argparse.Namespace) -> int:
             line_number = None
     rep = Report()
     rep.info("blame", "%s at %s (lines %d-%d)" % (path, rev, start, end))
+    if ignore_sources:
+        rep.info("ignore", "; ".join(ignore_sources)
+                 + " (attribution skips listed commits)")
     if not records:
         rep.warn("lines", "no lines blamed; check the path and revision")
         return finish(rep)
@@ -646,6 +713,9 @@ def build_parser() -> argparse.ArgumentParser:
                       help="limit to a path; repeatable")
     find.add_argument("--follow", action="store_true",
                       help="follow one --path across renames")
+    find.add_argument("--follow-merges", action="store_true",
+                      help="follow one --path separately across each merge parent "
+                           "(Git %s+)" % version_text(FOLLOW_MERGES_MIN[:2]))
     find.add_argument("--author", metavar="pattern", help="limit to an author")
     find.add_argument("--since", metavar="date", help="limit to commits after a date")
     find.add_argument("--until", metavar="date", help="limit to commits before a date")

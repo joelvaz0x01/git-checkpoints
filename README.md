@@ -48,8 +48,9 @@ without installation.
   `git-worktree repair` (2.29+), `--orphan` worktrees (2.42+), relative
   worktree paths (2.48+), `--empty=drop|keep|stop` for cherry-pick and revert
   (2.45+), `git am --empty`, `git blame --ignore-rev` (2.23+), `git restore`
-  and `git switch` (2.23+), and `git stash show --include-untracked` (2.32+)
-  or `push --staged` (2.35+). Helpers report missing features.
+  and `git switch` (2.23+), `git stash show --include-untracked` (2.32+) or
+  `push --staged` (2.35+), and `git log --follow=merges` plus automatic
+  `.git-blame-ignore-revs` handling (2.98+). Helpers report missing features.
 - Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret
   scans.
 

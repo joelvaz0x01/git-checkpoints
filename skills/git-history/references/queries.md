@@ -57,7 +57,10 @@ git log --oneline --first-parent -- src/client.py
 path and is most reliable when combined with a pickaxe or a small history. It
 can be surprising across merges and copies, so confirm a rename with `git log
 --summary --find-renames` or by comparing the parent and child trees with `git
-diff`.
+diff`. On Git 2.98+, `git log --follow=merges -- path` (or config
+`log.follow=merges`) follows the path separately for each parent of a merge;
+that catches renames on non-linear history but is more expensive than plain
+`--follow`.
 
 Pathspecs are not literal by default. A path containing `*`, `?` or a leading
 `:` can be interpreted as a pattern or pathspec magic. Use `:(literal)path`
@@ -149,7 +152,7 @@ is reachable. It uses local tags only and never fetches.
 ## What the helper covers
 
 `history_guard.py find` wraps the pickaxe search plus path, author, date,
-`--follow` and range filters. `history_guard.py range` wraps ancestry, the
-commit list, merge and author counts, the date span, diffstat and `describe`.
-For queries outside those shapes, run the raw `git` commands above and keep
-them read-only.
+`--follow`, `--follow-merges` (Git 2.98+) and range filters.
+`history_guard.py range` wraps ancestry, the commit list, merge and author
+counts, the date span, diffstat and `describe`. For queries outside those
+shapes, run the raw `git` commands above and keep them read-only.

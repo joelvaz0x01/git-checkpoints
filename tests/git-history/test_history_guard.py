@@ -74,12 +74,13 @@ class Cli(Base):
     def test_parser_lists_the_documented_commands(self):
         self.assertEqual({"doctor", "find", "blame", "range"}, set(history_guard.COMMANDS))
         args = history_guard.build_parser().parse_args(
-            ["find", "x", "--all", "--regex", "--follow", "--path", "a.txt",
-             "--author", "T", "--since", "2020-01-01", "--until", "2021-01-01",
-             "--limit", "5"])
+            ["find", "x", "--all", "--regex", "--follow", "--follow-merges",
+             "--path", "a.txt", "--author", "T", "--since", "2020-01-01",
+             "--until", "2021-01-01", "--limit", "5"])
         self.assertTrue(args.all)
         self.assertTrue(args.regex)
         self.assertTrue(args.follow)
+        self.assertTrue(args.follow_merges)
         self.assertEqual(["a.txt"], args.path)
 
     def test_outside_a_repository_is_a_usage_error(self):
@@ -146,10 +147,12 @@ class Doctor(Base):
         self.assertIn("info  log.showSignature: unset", r.stdout)
         self.assertIn("info  diff.renames: unset", r.stdout)
         self.assertIn("info  blame.ignoreRevsFile: unset", r.stdout)
+        self.assertIn("info  blame default ignore file: none", r.stdout)
         self.assertIn("info  core.abbrev: unset", r.stdout)
         self.assertIn("info  log.date: unset", r.stdout)
         self.assertIn("ok    features: git blame supports --ignore-rev and "
                       "--ignore-revs-file (Git 2.23+)", r.stdout)
+        self.assertIn("info  follow=merges:", r.stdout)
         self.assertIn("info  mode: read-only history inspection; no checkout, "
                       "rewrite or network", r.stdout)
         self.assertIn("RESULT: ok (0 failed, 0 warnings)", r.stdout)
@@ -194,6 +197,32 @@ class Doctor(Base):
         self.assertIn("info  blame.ignoreRevsFile: .git-blame-ignore-revs", r.stdout)
         self.assertIn("info  core.abbrev: 12", r.stdout)
         self.assertIn("info  log.date: iso", r.stdout)
+
+    def test_doctor_reports_a_default_blame_ignore_file(self):
+        _first, second = self.two_commits()
+        self.write(".git-blame-ignore-revs", second + "\n")
+        r = git(self.tmp, "add", "--", ".git-blame-ignore-revs")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = git(self.tmp, "commit", "-q", "-m", "record ignore list")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = guard(self.tmp, "doctor")
+        self.assertEqual(0, r.returncode, r.stderr)
+        if history_guard.git_version() >= history_guard.BLAME_IGNORE_DEFAULT_MIN:
+            self.assertIn("info  blame default ignore file: .git-blame-ignore-revs "
+                          "(used automatically by Git 2.98+)", r.stdout)
+        else:
+            self.assertIn("info  blame default ignore file: .git-blame-ignore-revs "
+                          "present; not used automatically before Git 2.98+", r.stdout)
+
+        others = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, others, True)
+        dest = os.path.join(others, "bare.git")
+        r = git(others, "clone", "-q", "--bare", self.tmp, dest)
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = guard(dest, "doctor")
+        self.assertEqual(0, r.returncode, r.stderr)
+        if history_guard.git_version() >= history_guard.BLAME_IGNORE_DEFAULT_MIN:
+            self.assertIn("HEAD:.git-blame-ignore-revs", r.stdout)
 
     def test_doctor_reports_commit_graph(self):
         self.commit("a.txt", "a\n", "commit one")
@@ -329,6 +358,32 @@ class Find(Base):
         self.assertIn("info  matches: 1 commit(s)", r.stdout)
         self.assertIn(first[:12], r.stdout)
 
+    @unittest.skipUnless(history_guard.git_version() >= history_guard.FOLLOW_MERGES_MIN,
+                         "git log --follow=merges needs Git 2.98+")
+    def test_find_follow_merges_follows_non_linear_history(self):
+        self.commit("old.txt", "marker\nline2\n", "base")
+        r = git(self.tmp, "switch", "-q", "-c", "side")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = git(self.tmp, "mv", "old.txt", "new.txt")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = git(self.tmp, "commit", "-q", "-m", "rename")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = git(self.tmp, "switch", "-q", "main")
+        self.assertEqual(0, r.returncode, r.stderr)
+        main_edit = self.commit("old.txt", "marker\nMAINEDIT\n", "main edit")
+        r = git(self.tmp, "merge", "-q", "-m", "merge", "side")
+        self.assertEqual(0, r.returncode, r.stderr)
+
+        r = guard(self.tmp, "find", "MAINEDIT", "--path", "new.txt", "--follow")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("warn  matches: no commits match", r.stdout)
+
+        r = guard(self.tmp, "find", "MAINEDIT", "--path", "new.txt", "--follow-merges")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("info  follow: enabled across merge parents for new.txt "
+                      "(Git 2.98+)", r.stdout)
+        self.assertIn(main_edit[:12], r.stdout)
+
     def test_find_author_date_and_limit(self):
         first = self.commit("f.txt", "token\n", "add token",
                             date="2020-01-01T12:00:00+0000",
@@ -378,6 +433,10 @@ class Find(Base):
             (( "find", "x", "--follow" ), "--follow needs exactly one --path"),
             (( "find", "x", "--path", "a", "--path", "b", "--follow" ),
              "--follow needs exactly one --path"),
+            (( "find", "x", "--follow-merges" ),
+             "--follow-merges needs exactly one --path"),
+            (( "find", "x", "--path", "a", "--path", "b", "--follow-merges" ),
+             "--follow-merges needs exactly one --path"),
             (( "find", "x", "--author", "a\x01" ), "invalid author"),
             (( "find", "x", "--since", "a\x01" ), "invalid since date"),
             (( "find", "x", "--until", "a\x01" ), "invalid until date"),
@@ -478,6 +537,31 @@ class Blame(Base):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("info  line: %s 1: a?b" % sha[:12], r.stdout)
         self.assertNotIn("\x01", r.stdout)
+
+    def test_blame_uses_default_ignore_file_on_git_298(self):
+        first = self.commit("f.txt", "one\ntwo\n", "initial")
+        formatting = self.commit("f.txt", "ONE\ntwo\n", "format")
+        self.write(".git-blame-ignore-revs", formatting + "\n")
+        r = guard(self.tmp, "blame", "f.txt", "--lines", "1,1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        if history_guard.git_version() >= history_guard.BLAME_IGNORE_DEFAULT_MIN:
+            self.assertIn("info  ignore: .git-blame-ignore-revs (Git 2.98+ default)",
+                          r.stdout)
+            self.assertIn("info  line: %s 1: ONE" % first[:12], r.stdout)
+            self.assertNotIn(formatting[:12], r.stdout)
+        else:
+            self.assertNotIn("info  ignore:", r.stdout)
+            self.assertIn("info  line: %s 1: ONE" % formatting[:12], r.stdout)
+
+    def test_blame_reports_configured_ignore_file(self):
+        first = self.commit("f.txt", "one\ntwo\n", "initial")
+        formatting = self.commit("f.txt", "ONE\ntwo\n", "format")
+        self.write("ignored.txt", formatting + "\n")
+        git(self.tmp, "config", "blame.ignoreRevsFile", "ignored.txt")
+        r = guard(self.tmp, "blame", "f.txt", "--lines", "1,1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("info  ignore: blame.ignoreRevsFile=ignored.txt", r.stdout)
+        self.assertIn("info  line: %s 1: ONE" % first[:12], r.stdout)
 
     def test_blame_reads_a_file_before_a_rename(self):
         first = self.commit("old.txt", "old\n", "add old")

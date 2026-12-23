@@ -37,7 +37,7 @@ command or a network command.
 | Goal | Command | Notes |
 |---|---|---|
 | List a range | `git log --oneline base..tip` | Newest first; shows commits reachable from `tip` not `base` |
-| Follow one file | `git log --oneline --follow -- path` | Tracks renames for a single path |
+| Follow one file | `git log --oneline --follow -- path` | Tracks renames for a single path; `git log --follow=merges -- path` handles non-linear history (Git 2.98+) |
 | Show commits touching a path | `git log --oneline -- path` | Path limiting; add `--first-parent` to skip side branches |
 | Search added or removed text | `git log --oneline -S'text' -- path` | Pickaxe: count of `text` changed |
 | Search diff text by regex | `git log --oneline -G'regex' -- path` | Matches added or removed diff lines |
@@ -63,7 +63,11 @@ branch state, uncommitted paths, shallow status, replace refs, grafts, mailmap,
 commit-graph presence, and the config that changes history output
 (`log.follow`, `log.showSignature`, `diff.renames`, `blame.ignoreRevsFile`,
 `core.abbrev`, `log.date`). It also reports whether this Git supports
-`git blame --ignore-rev` and `--ignore-revs-file` (Git 2.23+).
+`git blame --ignore-rev` and `--ignore-revs-file` (Git 2.23+), whether
+`git log --follow=merges` and `log.follow=merges` are available (Git 2.98+),
+and whether a default `.git-blame-ignore-revs` file is present. Git 2.98+ uses
+that file automatically for blame from the worktree root, or
+`HEAD:.git-blame-ignore-revs` in a bare repository.
 
 ## Find the commit that changed text
 
@@ -71,6 +75,7 @@ commit-graph presence, and the config that changes history output
 python3 skills/git-history/scripts/history_guard.py find 'retry limit' --path src/client.py
 python3 skills/git-history/scripts/history_guard.py find 'retry_.*limit' --regex --all
 python3 skills/git-history/scripts/history_guard.py find 'old-name' --path src/new_name.py --follow
+python3 skills/git-history/scripts/history_guard.py find 'old-name' --path src/new_name.py --follow-merges
 python3 skills/git-history/scripts/history_guard.py find 'legacy' --range v1.0..HEAD --author alice --since 2026-01-01 --limit 50
 ```
 
@@ -78,8 +83,10 @@ python3 skills/git-history/scripts/history_guard.py find 'legacy' --range v1.0..
 `--range`, or every ref with `--all`, and can limit by `--path`, `--author`,
 `--since`, `--until` and `--limit`. It prints each matching commit's short sha,
 date, author and subject, then suggests the `git show` command for the first
-match. `--follow` needs exactly one `--path`. No matches is a warning, not a
-failure.
+match. `--follow` needs exactly one `--path`; on Git 2.98+,
+`--follow-merges` follows that path separately for each merge parent, which is
+more expensive but catches renames on non-linear history. No matches is a
+warning, not a failure.
 
 Pickaxe search has limits. `-S` counts occurrences of a string, so it misses a
 change that swaps one occurrence for another; `-G` matches a regex in the
@@ -101,8 +108,11 @@ line range that starts past the end of the file. It never edits the file.
 For raw Git, add `-w` to ignore whitespace-only changes, `-M` and `-C` to
 follow moves and copies within or across files, and `--ignore-rev` or
 `--ignore-revs-file` (Git 2.23+) to skip a formatting or mass-rename commit.
-Ignoring a revision hides it from blame, so record which revisions were
-ignored and why. See [`references/blame.md`](references/blame.md).
+Git 2.98+ automatically reads `.git-blame-ignore-revs` from the worktree root
+(or `HEAD:.git-blame-ignore-revs` in a bare repository) unless cleared with
+`--no-ignore-revs-file`. Ignoring a revision hides it from blame, so record
+which file or revisions were ignored and why; the helper prints any ignore
+source it used. See [`references/blame.md`](references/blame.md).
 
 ## Read a range
 
@@ -142,7 +152,9 @@ bare repository.
   rename or merge changed the search path.
 - A line's blame is the last commit that touched it, not the commit that
   introduced the design. Use `git log -L start,end:path` or `git log -S` to go
-  further back, and never treat `--ignore-rev` as a rewrite of history.
+  further back, and never treat `--ignore-rev` as a rewrite of history. Check
+  `doctor` for an automatic `.git-blame-ignore-revs` file before trusting
+  blame attribution.
 - Binary files, submodules and symbolic links have no meaningful line blame.
   Inspect them with `git show`, `git diff --stat` and `git ls-tree`.
 

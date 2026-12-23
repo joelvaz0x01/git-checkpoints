@@ -187,7 +187,15 @@ class Files(unittest.TestCase):
         for phrase in ("git blame", "-L", "--line-porcelain", "boundary commit",
                        "-w", "-M", "-C", "--ignore-rev", "--ignore-revs-file",
                        "Git 2.23+", "blame.ignoreRevsFile", "git log -L",
+                       "Git 2.98+", ".git-blame-ignore-revs",
+                       "HEAD:.git-blame-ignore-revs", "--no-ignore-revs-file",
                        "Binary files", "submodules", "symbolic links"):
+            self.assertIn(phrase, text, phrase)
+
+    def test_queries_reference_covers_follow_merges(self):
+        text = read(os.path.join(SKILL, "references", "queries.md"))
+        for phrase in ("--follow=merges", "log.follow=merges", "Git 2.98+",
+                       "--follow-merges"):
             self.assertIn(phrase, text, phrase)
 
     def test_safety_reference_covers_boundaries_and_limits(self):
@@ -195,7 +203,9 @@ class Files(unittest.TestCase):
         for phrase in ("read-only", "untrusted", "git-recover", "git-bisect",
                        "git-checkpoints", "shallow", "replace refs", "grafts",
                        "mailmap", "log.showSignature", "blame.ignoreRevsFile",
-                       "signed", "Binary files", "submodules", "symbolic links",
+                       ".git-blame-ignore-revs", "HEAD:.git-blame-ignore-revs",
+                       "log.follow=merges", "--follow=merges", "signed",
+                       "Binary files", "submodules", "symbolic links",
                        "--limit", "10000", "200", "secrets", "network"):
             self.assertIn(phrase, text, phrase)
 
