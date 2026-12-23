@@ -164,6 +164,23 @@ class AuditParsing(unittest.TestCase):
         self.assertLess(offset, utc)
         self.assertIsNone(sa._parse_timestamp("not-a-date"))
 
+    def test_entry_without_timestamp_is_not_fresh_against_timestamped_baseline(self):
+        baseline = {"status": "fail", "auditedAt": "2026-12-01T00:00:00Z"}
+        self.assertFalse(sa.is_fresh_entry({"status": "pending"}, baseline))
+        self.assertFalse(sa.is_fresh_entry({"auditedAt": "not-a-date"}, baseline))
+        self.assertTrue(sa.is_fresh_entry(
+            {"status": "warn", "auditedAt": "2026-12-02T00:00:00Z"}, baseline))
+
+    def test_newest_entry_prefers_a_timestamped_entry(self):
+        pending = {"status": "pending"}
+        failed = {"status": "fail", "auditedAt": "2026-12-01T00:00:00Z"}
+        newer = {"status": "warn", "auditedAt": "2026-12-02T00:00:00Z"}
+        self.assertEqual(failed, sa.newest_entry(pending, failed))
+        self.assertEqual(failed, sa.newest_entry(failed, pending))
+        self.assertEqual(pending, sa.newest_entry(pending, {"status": "queued"}))
+        self.assertEqual(newer, sa.newest_entry(newer, failed))
+        self.assertEqual(newer, sa.newest_entry(failed, newer))
+
     def test_fetch_falls_back_to_compact(self):
         def fake(url, timeout=15, headers=None):
             if "/api/v1/skills/audit/" in url:
@@ -335,6 +352,37 @@ class AuditParsing(unittest.TestCase):
         self.assertNotIn("all providers reported", note)
         self.assertEqual({"gen", "socket", "snyk"}, set(found))
 
+    def test_request_audit_does_not_count_untimestamped_pending_as_fresh(self):
+        class Result:
+            returncode = 0
+            stdout = "installed"
+
+        pending_detail = {
+            "audits": [
+                {"provider": "Gen Agent Trust Hub", "status": "pending"},
+                {"provider": "Socket", "status": "pending"},
+                {"provider": "Snyk", "status": "pending"},
+            ],
+        }
+        pending_compact = {"demo": {}}
+        polls = []
+
+        def fake_fetch(url, timeout=15, headers=None):
+            polls.append(url)
+            return ((200, pending_detail) if "/api/v1/skills/audit/" in url
+                    else (200, pending_compact))
+
+        note, found, requested = sa.request_audit(
+            "owner/repo", "demo", 0, 1,
+            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
+            baseline=sa.parse_detail(DETAIL),
+        )
+        self.assertTrue(requested)
+        self.assertIn("still pending", note)
+        self.assertNotIn("all providers reported", note)
+        self.assertGreaterEqual(len(polls), 2)
+        self.assertIsNone(sa.entry_timestamp(found.get("snyk")))
+
     def test_missing_npx_is_reported_as_a_failed_request(self):
         note, found, requested = sa.request_audit("owner/repo", "demo", 0, 1, which=lambda name: None)
         self.assertIn("npx is not installed", note)
@@ -411,6 +459,27 @@ class AuditMain(unittest.TestCase):
             badge = json.load(fh)
         self.assertEqual("warn", badge["message"])
         self.assertEqual("yellow", badge["color"])
+        self.assertIn("Snyk: warn", output)
+
+    def test_newer_initial_results_are_not_replaced_by_untimestamped_results(self):
+        fresh = sa.parse_detail(DETAIL)
+        for entry in fresh.values():
+            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-22")
+        pending = {
+            "gen": {"status": "pending"},
+            "socket": {"status": "pending"},
+            "snyk": {"status": "pending"},
+        }
+        with mock.patch.object(sa, "fetch_audits", return_value=(fresh, "detail")), \
+                mock.patch.object(sa, "repository_is_public", return_value=True), \
+                mock.patch.object(sa, "request_audit",
+                                  return_value=("audit requested; results are still pending",
+                                                pending, True)):
+            code, output = self.main("--source", "owner/repo", "--request")
+        self.assertEqual(0, code)
+        with open(os.path.join(self.badges, "snyk.json"), encoding="utf-8") as fh:
+            badge = json.load(fh)
+        self.assertEqual("warn", badge["message"])
         self.assertIn("Snyk: warn", output)
 
     def test_failed_refresh_fails_the_run(self):

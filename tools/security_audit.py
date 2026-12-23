@@ -188,8 +188,9 @@ def entry_timestamp(entry: Optional[Dict]) -> Optional[datetime]:
 def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[Dict]:
     """Keep the provider entry with the newest audit timestamp.
 
-    Ties and entries without parseable timestamps keep the primary payload, so
-    the detailed API remains authoritative when both feeds agree.
+    A timestamped entry beats one without a parseable timestamp; ties and
+    entries without parseable timestamps on both sides keep the primary
+    payload, so the detailed API remains authoritative when both feeds agree.
     """
     if primary is None:
         return fallback
@@ -197,7 +198,7 @@ def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[
         return primary
     primary_time = entry_timestamp(primary)
     fallback_time = entry_timestamp(fallback)
-    if primary_time is not None and fallback_time is not None and fallback_time > primary_time:
+    if fallback_time is not None and (primary_time is None or fallback_time > primary_time):
         return fallback
     return primary
 
@@ -213,6 +214,8 @@ def is_fresh_entry(entry: Optional[Dict], baseline: Optional[Dict]) -> bool:
         return current_time > baseline_time
     if current_time is not None and baseline_time is None:
         return True
+    if current_time is None and baseline_time is not None:
+        return False
     return entry != baseline
 
 
