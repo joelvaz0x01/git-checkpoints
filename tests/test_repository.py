@@ -313,7 +313,13 @@ class Repository(unittest.TestCase):
         self.assertIn("Keep a Changelog", changelog)
         self.assertIn("Semantic Versioning", changelog)
         self.assertLessEqual(len(changelog.splitlines()), 120)
-        section = changelog.split("## [Unreleased]", 1)[1]
+        section_match = re.search(
+            r"(?ms)^## \[(?!Unreleased\])[^\]]+\][^\n]*\n(.*?)(?=^## |\Z)", changelog)
+        if section_match is None:
+            section_match = re.search(
+                r"(?ms)^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)", changelog)
+        self.assertIsNotNone(section_match)
+        section = section_match.group(1)
         self.assertEqual(["Added", "Security"], re.findall(r"(?m)^### (.+)$", section))
         self.assertNotIn("References cover", changelog)
         self.assertNotIn("The helper never", changelog)
