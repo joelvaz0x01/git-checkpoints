@@ -165,16 +165,26 @@ def _file_digest(root: str, rel: Optional[str]) -> str:
 def _secrets_cache_key(root: str, mode: str, revs: Optional[str], tool: str, identity: str,
                        config: Optional[str], baseline: Optional[str]) -> Optional[str]:
     h = hashlib.sha256()
-    h.update(("%s\0%s\0%s\0%s\0" % (mode, revs or "", tool, identity)).encode("utf-8"))
+    h.update(("v2\0%s\0%s\0%s\0%s\0" % (mode, revs or "", tool, identity)).encode("utf-8"))
     if mode == "staged":
         rc, out, _ = git(["write-tree"], root)  # hash of exactly what would be committed
+        if rc != 0:
+            return None
+        rc_head, head_tree, _ = git(["rev-parse", "--verify", "--quiet", "HEAD^{tree}"], root)
+        h.update(out.encode("utf-8"))
+        # --staged scans the diff from HEAD to the index, so the same index tree
+        # is different content after HEAD moves (for example reset --soft).
+        h.update(b"\0head\0" + (head_tree.strip() if rc_head == 0 else "no-head").encode("utf-8"))
     elif mode == "history":
         rc, out, _ = git(["rev-list", "--all"], root)
+        if rc != 0:
+            return None
+        h.update(out.encode("utf-8"))
     else:
         rc, out, _ = git(["rev-list", "--end-of-options", revs or "HEAD"], root)
-    if rc != 0:
-        return None
-    h.update(out.encode("utf-8"))
+        if rc != 0:
+            return None
+        h.update(out.encode("utf-8"))
     for rel in (config, baseline, os.environ.get("GITLEAKS_CONFIG"), ".gitleaks.toml", ".gitleaksignore"):
         h.update(_file_digest(root, rel).encode("utf-8"))
     h.update(os.environ.get("GITLEAKS_CONFIG_TOML", "").encode("utf-8"))  # inline TOML, not a path
@@ -194,9 +204,16 @@ def _cache_load(path: Optional[str]) -> Dict[str, dict]:
         return {}
     try:
         data = json.loads(read_text(path) or "{}")
-        return data if isinstance(data, dict) else {}
     except ValueError:
         return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: value for key, value in data.items() if isinstance(value, dict)}
+
+
+def _cache_timestamp(entry: dict) -> float:
+    value = entry.get("ts", 0)
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
 
 
 def _cache_store(path: Optional[str], key: str, mode: str) -> None:
@@ -204,7 +221,7 @@ def _cache_store(path: Optional[str], key: str, mode: str) -> None:
         return
     data = _cache_load(path)
     data[key] = {"ts": time.time(), "mode": mode}
-    for old in sorted(data, key=lambda k: data[k].get("ts", 0))[:-40]:
+    for old in sorted(data, key=lambda k: _cache_timestamp(data[k]))[:-40]:
         data.pop(old, None)
     directory = os.path.dirname(os.path.abspath(path)) or "."
     try:
@@ -227,8 +244,10 @@ def _read_report(path: str) -> Optional[List[Dict[str, object]]]:
         data = json.loads(read_text(path) or "[]")
     except ValueError:
         return None
+    if not isinstance(data, list) or any(not isinstance(f, dict) for f in data):
+        return None
     out: List[Dict[str, object]] = []
-    for f in data if isinstance(data, list) else []:
+    for f in data:
         # never copy Secret / Match into our output, even though --redact is on
         out.append({"rule": f.get("RuleID", ""), "file": f.get("File", ""), "line": f.get("StartLine"),
                     "commit": (f.get("Commit") or "")[:10], "fingerprint": f.get("Fingerprint", ""),

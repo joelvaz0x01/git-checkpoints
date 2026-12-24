@@ -226,6 +226,34 @@ class Secrets(Repo):
         self.sc(mode="leaks")
         self.assertEqual(len(self.scans()), 2)
 
+    def test_staged_cache_is_invalidated_when_head_moves_with_the_same_index(self):
+        self.write("b.txt", "2\n")
+        self.commit_all("chore: b")
+        self.stage()
+        self.assertEqual(self.sc().returncode, 0)
+        self.assertEqual(len(self.scans()), 1)
+        git(self.tmp, "reset", "--soft", "HEAD~1")          # same index tree, different staged diff
+        r = self.sc(mode="leaks")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertEqual(len(self.scans()), 2)
+
+    def test_malformed_cache_and_report_entries_are_ignored(self):
+        path = os.path.join(self.tmp, "secrets-cache.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('{"scalar": 1, "badts": {"ts": "x"}, "keep": {"ts": 2, "mode": "staged"}}')
+        checkpoint_secrets._cache_store(path, "newkey", "staged")
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        self.assertIn("newkey", data)
+        self.assertIn("keep", data)
+        self.assertNotIn("scalar", data)
+
+        report = os.path.join(self.tmp, "report.json")
+        for text in ("[1]", "{}", '[{"RuleID": "r"}, 2]'):
+            with open(report, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            self.assertIsNone(checkpoint_secrets._read_report(report), text)
+
     def test_cache_invalidated_by_gitleaks_config_change(self):
         self.stage()
         self.sc()
