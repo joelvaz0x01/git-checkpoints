@@ -197,6 +197,14 @@ class ReleaseCheck(Repo):
         self.assertNotIn("- previous", section)
         self.assertTrue(checkpoint_release._section_has_content(section))
 
+    def test_unclosed_html_comments_do_not_count_as_release_content(self):
+        self.assertFalse(checkpoint_release._section_has_content("### Added\n<!-- TODO\n"))
+        self.write("CHANGELOG.md", "## 1.4.0\n\n### Added\n<!-- TODO\n")
+        self.commit_all()
+        r = cp(self.tmp, "release-notes", "1.4.0")
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("empty", r.stderr)
+
     def test_release_notes_rejects_missing_empty_and_symlinked_outputs(self):
         r = cp(self.tmp, "release-notes", "1.4.0")
         self.assertEqual(r.returncode, 2)

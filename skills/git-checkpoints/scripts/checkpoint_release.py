@@ -552,8 +552,9 @@ def disallowed_first_release_sections(section: str) -> List[str]:
 
 def _section_has_content(section: str) -> bool:
     """Whether a changelog section has text besides headings, comments and link definitions."""
-    text = re.sub(r"(?s)<!--.*?-->", "", section)
-    for line in text.splitlines():
+    in_comment = False
+    for raw in section.splitlines():
+        line, in_comment = _strip_comments(raw, in_comment)
         s = line.strip()
         if not s:
             continue
