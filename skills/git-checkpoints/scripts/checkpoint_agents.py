@@ -272,8 +272,22 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
         if overlap:
             raise CheckpointError("--vendor %s overlaps the skill folder; choose a directory outside %s"
                                   % (a.vendor, os.path.basename(skill_root)))
+        root_real = os.path.realpath(root)
+        current = root_real
+        for part in os.path.relpath(dest, root).split(os.sep):
+            if part in ("", "."):
+                continue
+            current = os.path.join(current, part)
+            if os.path.islink(current):
+                raise CheckpointError("%s is a symlink; refusing to write through it" % current)
         if os.path.exists(dest) and not os.path.isdir(dest):
             raise CheckpointError("--vendor %s exists and is not a directory" % a.vendor)
+        if os.path.isdir(dest):
+            for base, dirs, files in os.walk(dest, followlinks=False):
+                for name in dirs + files:
+                    path = os.path.join(base, name)
+                    if os.path.islink(path):
+                        raise CheckpointError("%s is a symlink; refusing to write through it" % path)
         try:
             shutil.copytree(skill_root, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(
                 "__pycache__", "test_*.py", ".git"))

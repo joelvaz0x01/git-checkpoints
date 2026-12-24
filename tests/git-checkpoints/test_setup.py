@@ -196,6 +196,32 @@ class AgentRules(Repo):
         finally:
             shutil.rmtree(outside, ignore_errors=True)
 
+    def test_vendor_refuses_symlinked_directories_inside_the_repository(self):
+        outside = tempfile.mkdtemp()
+        try:
+            tools_dir = os.path.join(self.tmp, "tools")
+            os.makedirs(os.path.join(tools_dir, "real-target"))
+            try:
+                os.symlink(os.path.join(tools_dir, "real-target"), os.path.join(tools_dir, "linked"))
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are not available")
+            r = cp(self.tmp, "agent-rules", "--vendor", "tools/linked", "--target", "agents")
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("symlink", r.stderr)
+            self.assertFalse(os.path.exists(
+                os.path.join(tools_dir, "real-target", "scripts", "checkpoint.py")))
+
+            existing = os.path.join(tools_dir, "existing")
+            os.makedirs(existing)
+            os.symlink(outside, os.path.join(existing, "scripts"))
+            r = cp(self.tmp, "agent-rules", "--vendor", "tools/existing", "--target", "agents")
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("symlink", r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(outside, "checkpoint.py")))
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "AGENTS.md")))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
+
     def test_write_rejects_an_empty_path_or_a_directory(self):
         for value in ("", "."):
             r = cp(self.tmp, "agent-rules", "--write", value)
