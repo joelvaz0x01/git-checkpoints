@@ -58,11 +58,24 @@ First public release.
   hook-added credential files are never treated as trusted.
 - Installing the commit-msg hook with `--force` refuses to overwrite an
   existing `commit-msg.bak`, so a previous hook backup is never lost.
-- The security audit strips credential variables from the third-party CLI
-  environment, writes badges atomically, refuses symlinked artifacts, and
-  validates skill folder names before creating the audit matrix. Badge refreshes
-  wait for the newly requested audits, keep the newest provider result when the
-  feeds disagree, and retry daily so delayed skills.sh scans are published.
+- The security audit runs the third-party CLI without `GITHUB_TOKEN` or
+  workflow-control variables in its environment, writes badges atomically,
+  refuses symlinked artifacts, and validates skill folder names before creating
+  the audit matrix. Badge refreshes wait for the newly requested audits, keep
+  the newest provider result when the feeds disagree, and retry daily so delayed
+  skills.sh scans are published.
+- Publishing the badges branch accepts only verified badge JSON for the current
+  skills, checked before switching branches. Audit summaries escape untrusted
+  provider text, API requests never forward authorization across origins, and
+  revision or range arguments to secret scans and commit lint reject
+  option-like values. Vendoring portable agent rules refuses symlinked
+  destination paths and nested links.
+- Staged secret-scan cache entries include the base `HEAD` tree, so moving
+  `HEAD` while keeping the index cannot reuse a stale clean result. Malformed
+  cache and scanner-report entries are ignored safely, and agent-rule writes
+  reject stray or ambiguous markers. Audit responses are size-limited,
+  repository paths are URL-encoded, and unclosed HTML comments do not count as
+  release-note content.
 - The CI gitleaks archive is checked against its pinned SHA-256 before
   extraction. The publishing script refuses API redirects and omits tokens from
   error reports.
