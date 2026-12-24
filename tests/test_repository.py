@@ -127,6 +127,13 @@ class Repository(unittest.TestCase):
         self.assertIn('security/badges/$SKILL', text)
         self.assertNotIn("--skill \"${{ matrix.skill }}\"", text)
         self.assertIn("merge-multiple: true", text)
+        # the job that runs the third-party CLI never receives the workflow token
+        self.assertNotIn("GITHUB_TOKEN", text)
+        self.assertNotIn("github.token", text)
+        # publish only allowlisted badge artifacts, verified before switching branches
+        self.assertIn("tools/verify_badges.py", text)
+        self.assertLess(text.index("tools/verify_badges.py"), text.index("git checkout -B badges"))
+        self.assertIn('rm -rf -- "$RUNNER_TEMP/badges"', text)
 
     def test_security_workflow_prunes_stale_badges(self):
         text = self.read(os.path.join(".github", "workflows", "security.yml"))

@@ -5,13 +5,17 @@
 
 """Security badge refresh: provider mapping, tolerant failures and pinned request."""
 import contextlib
+import http.server
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.request
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +25,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, TOOLS)
 
 import security_audit as sa  # noqa: E402
+import verify_badges as vb  # noqa: E402
 
 DETAIL = {
     "id": "owner/repo/demo",
@@ -216,6 +221,69 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("2026-03-10", seen["X-GitHub-Api-Version"])
         self.assertEqual("Bearer token", seen["Authorization"])
 
+    def test_fetch_json_does_not_forward_authorization_across_origins(self):
+        received = []
+        same_auth = []
+
+        class Target(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                received.append(self.path)
+                body = b'{"ok": true}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        target = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Target)
+        target_url = "http://127.0.0.1:%d/final" % target.server_address[1]
+
+        class Redirect(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/cross":
+                    location = target_url
+                elif self.path == "/same":
+                    location = "/final"
+                else:
+                    same_auth.append(self.headers.get("Authorization"))
+                    body = b'{"ok": true}'
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_response(302)
+                self.send_header("Location", location)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        redirect = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+        threads = [
+            threading.Thread(target=server.serve_forever, daemon=True)
+            for server in (target, redirect)
+        ]
+        for thread in threads:
+            thread.start()
+        base = "http://127.0.0.1:%d" % redirect.server_address[1]
+        try:
+            self.assertEqual((302, None), sa.fetch_json(
+                base + "/cross", headers={"Authorization": "Bearer secret"}))
+            self.assertEqual([], received)
+            self.assertEqual((200, {"ok": True}), sa.fetch_json(
+                base + "/same", headers={"Authorization": "Bearer secret"}))
+            self.assertEqual(["Bearer secret"], same_auth)
+        finally:
+            for server in (redirect, target):
+                server.shutdown()
+                server.server_close()
+
     def test_request_audit_runs_the_pinned_cli(self):
         calls = []
         seen = {}
@@ -237,6 +305,9 @@ class AuditParsing(unittest.TestCase):
 
         with mock.patch.dict(os.environ, {
                 "GITHUB_TOKEN": "ghs_secret_value", "GH_TOKEN": "gh_secret_value",
+                "GITHUB_ENV": "/tmp/env", "GITHUB_OUTPUT": "/tmp/out",
+                "GITHUB_PATH": "/tmp/path", "GITHUB_STEP_SUMMARY": "/tmp/summary",
+                "RUNNER_TEMP": "/tmp/runner",
                 "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1"}, clear=False):
             note, found, requested = sa.request_audit(
                 "owner/repo", "demo", 0, 1,
@@ -254,6 +325,8 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("true", seen["env"]["npm_config_ignore_scripts"])
         self.assertNotIn("GITHUB_TOKEN", seen["env"])
         self.assertNotIn("GH_TOKEN", seen["env"])
+        for key in ("GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STEP_SUMMARY", "RUNNER_TEMP"):
+            self.assertNotIn(key, seen["env"], key)
         self.assertEqual("1", seen["env"]["DISABLE_TELEMETRY"])
         self.assertEqual("1", seen["env"]["DO_NOT_TRACK"])
 
@@ -262,6 +335,9 @@ class AuditParsing(unittest.TestCase):
             "PATH": "/usr/bin",
             "GITHUB_TOKEN": "x", "GH_TOKEN": "x", "NPM_TOKEN": "x", "NODE_AUTH_TOKEN": "x",
             "ACTIONS_RUNTIME_TOKEN": "x", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "x",
+            "GITHUB_ENV": "/tmp/env", "GITHUB_OUTPUT": "/tmp/out", "GITHUB_PATH": "/tmp/path",
+            "GITHUB_STATE": "/tmp/state", "GITHUB_STEP_SUMMARY": "/tmp/summary",
+            "RUNNER_TEMP": "/tmp/runner",
             "MY_API_KEY": "x", "APIKEY": "x", "SERVICE_SECRET": "x", "DB_PASSWORD": "x",
             "AWS_SECRET_ACCESS_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock",
             "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "npm_config_ignore_scripts": "false",
@@ -274,7 +350,8 @@ class AuditParsing(unittest.TestCase):
         for key in ("GITHUB_TOKEN", "GH_TOKEN", "NPM_TOKEN", "NODE_AUTH_TOKEN",
                     "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "MY_API_KEY",
                     "APIKEY", "SERVICE_SECRET", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY",
-                    "SSH_AUTH_SOCK"):
+                    "SSH_AUTH_SOCK", "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH",
+                    "GITHUB_STATE", "GITHUB_STEP_SUMMARY", "RUNNER_TEMP"):
             self.assertNotIn(key, env, key)
 
     def test_request_audit_polls_the_configured_endpoints(self):
@@ -390,6 +467,76 @@ class AuditParsing(unittest.TestCase):
         self.assertFalse(requested)
 
 
+class BadgeArtifacts(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.root = os.path.join(self.tmp, "badges")
+        self.skills = ["demo", "other"]
+        for skill in self.skills:
+            sa.write_badges(os.path.join(self.root, skill), sa.parse_detail(DETAIL))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_accepts_generated_badges_for_every_skill(self):
+        found = vb.verify_badges(self.root, self.skills)
+        self.assertEqual(6, len(found))
+        repo = os.path.join(self.tmp, "repo")
+        for skill in self.skills:
+            path = os.path.join(repo, "skills", skill, "SKILL.md")
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("demo\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, vb.main([self.root, "--repo-root", repo]))
+        self.assertIn("verified 6 badge file(s)", out.getvalue())
+
+    def test_rejects_unexpected_files_and_directories(self):
+        with open(os.path.join(self.root, "demo", "evil.txt"), "w", encoding="utf-8") as fh:
+            fh.write("x\n")
+        with self.assertRaises(vb.BadgeArtifactError) as ctx:
+            vb.verify_badges(self.root, self.skills)
+        self.assertIn("unexpected badge artifact file", str(ctx.exception))
+        os.remove(os.path.join(self.root, "demo", "evil.txt"))
+        os.makedirs(os.path.join(self.root, "evil"))
+        with self.assertRaises(vb.BadgeArtifactError) as ctx:
+            vb.verify_badges(self.root, self.skills)
+        self.assertIn("unexpected badge artifact directory", str(ctx.exception))
+
+    def test_rejects_missing_malformed_and_wrong_badges(self):
+        path = os.path.join(self.root, "demo", "gen.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("not json")
+        with self.assertRaises(vb.BadgeArtifactError):
+            vb.verify_badges(self.root, self.skills)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"schemaVersion": 1, "label": "Other", "message": "pass",
+                       "color": "brightgreen"}, fh)
+        with self.assertRaises(vb.BadgeArtifactError) as ctx:
+            vb.verify_badges(self.root, self.skills)
+        self.assertIn("unexpected badge values", str(ctx.exception))
+        os.remove(path)
+        with self.assertRaises(vb.BadgeArtifactError) as ctx:
+            vb.verify_badges(self.root, self.skills)
+        self.assertIn("missing badge artifact", str(ctx.exception))
+
+    def test_rejects_symlinked_artifacts(self):
+        victim = os.path.join(self.tmp, "victim.json")
+        with open(victim, "w", encoding="utf-8") as fh:
+            json.dump({"schemaVersion": 1, "label": "Gen Agent Trust Hub",
+                       "message": "pass", "color": "brightgreen"}, fh)
+        path = os.path.join(self.root, "demo", "gen.json")
+        try:
+            os.unlink(path)
+            os.symlink(victim, path)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks are not available")
+        with self.assertRaises(vb.BadgeArtifactError) as ctx:
+            vb.verify_badges(self.root, self.skills)
+        self.assertIn("symlinked badge artifact file", str(ctx.exception))
+
+
 class AuditMain(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -496,6 +643,31 @@ class AuditMain(unittest.TestCase):
             "owner/repo", "demo", sa.parse_compact(COMPACT, "demo"), None, "compact")
         self.assertIn("2026-12-01T00:00:02Z", report)
 
+    def test_summary_escapes_untrusted_markdown_and_table_cells(self):
+        entries = {
+            "gen": {
+                "status": "pass",
+                "auditedAt": "2026-12-01T00:00:00Z | fake\n| injected |",
+                "summary": "<script>alert(1)</script> [click](https://evil.test) `x` | y \\| z",
+            },
+        }
+        report = sa.summary_markdown(
+            "owner/repo`x", "demo\nskill", entries,
+            "request failed\n[bad](https://evil.test)", "diag`|")
+        self.assertNotIn("<script>", report)
+        self.assertIn("&lt;script&gt;", report)
+        self.assertNotIn("\n| injected", report)
+        self.assertNotIn("[click]", report)
+        self.assertIn("\\[click\\]", report)
+        self.assertNotIn("[bad]", report)
+        self.assertIn("\\[bad\\]", report)
+        self.assertNotIn("`x`", report)
+        self.assertIn("\\| y", report)
+        table_rows = [line for line in report.splitlines() if line.startswith("|")]
+        self.assertEqual(5, len(table_rows))
+        for row in table_rows:
+            self.assertEqual(5, len(re.findall(r"(?<!\\)\|", row)), row)
+
     def test_badges_are_idempotent(self):
         changed = sa.write_badges(self.badges, sa.parse_detail(DETAIL))
         self.assertEqual(3, len(changed))
@@ -527,6 +699,19 @@ class AuditMain(unittest.TestCase):
             sa.write_badges(self.badges, sa.parse_detail(DETAIL))
         with open(victim, encoding="utf-8") as fh:
             self.assertEqual("original\n", fh.read())
+
+    def test_symlinked_badge_directory_is_rejected_without_writing_through_it(self):
+        outside = tempfile.mkdtemp()
+        try:
+            try:
+                os.symlink(outside, self.badges)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are not available")
+            with self.assertRaises(OSError):
+                sa.write_badges(self.badges, sa.parse_detail(DETAIL))
+            self.assertEqual([], os.listdir(outside))
+        finally:
+            shutil.rmtree(outside, ignore_errors=True)
 
     def test_badge_write_error_is_reported_as_an_environment_error(self):
         with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \

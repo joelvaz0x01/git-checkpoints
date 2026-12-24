@@ -59,6 +59,26 @@ PROVIDER_BY_NAME = {
 RISK_PASS = {"none", "safe", "low"}
 RISK_WARN = {"medium"}
 RISK_FAIL = {"high", "critical"}
+WORKFLOW_CONTROL_VARS = frozenset((
+    "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STATE",
+    "GITHUB_STEP_SUMMARY", "RUNNER_TEMP",
+))
+
+
+class _NoCrossOriginAuthRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects that would forward an Authorization header to another origin."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        has_auth = any(name.lower() == "authorization" for name in req.headers)
+        if has_auth:
+            old = urllib.parse.urlsplit(req.full_url)
+            new = urllib.parse.urlsplit(newurl)
+            if (old.scheme.lower(), old.netloc.lower()) != (new.scheme.lower(), new.netloc.lower()):
+                return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_NoCrossOriginAuthRedirect)
 
 
 def fetch_json(url: str, timeout: int = 15, headers: Optional[Dict[str, str]] = None):
@@ -71,14 +91,17 @@ def fetch_json(url: str, timeout: int = 15, headers: Optional[Dict[str, str]] = 
         ),
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _OPENER.open(request, timeout=timeout) as response:
             body = response.read()
             try:
                 return response.getcode(), json.loads(body.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
                 return response.getcode(), None
     except urllib.error.HTTPError as exc:
-        return exc.code, None
+        try:
+            return exc.code, None
+        finally:
+            exc.close()
     except (urllib.error.URLError, OSError):
         return None, None
 
@@ -295,6 +318,8 @@ def _atomic_write_text(path: str, text: str) -> None:
 
 
 def write_badges(directory: str, entries: Dict[str, Dict]) -> List[str]:
+    if os.path.islink(directory):
+        raise OSError("%s is a symlink; refusing to write through it" % directory)
     os.makedirs(directory, exist_ok=True)
     changed = []
     for key, _short, _full, _slug in PROVIDERS:
@@ -331,6 +356,8 @@ def child_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str
     source = os.environ if environ is None else environ
     env: Dict[str, str] = {}
     for name, value in source.items():
+        if name.upper() in WORKFLOW_CONTROL_VARS:
+            continue
         segments = [part for part in re.split(r"[^A-Za-z0-9]+", name.upper()) if part]
         compact = "".join(segments)
         sensitive = (
@@ -436,6 +463,19 @@ def request_audit(
         time.sleep(max(1, interval))
 
 
+def _summary_text(value, limit: Optional[int] = None, table: bool = False) -> str:
+    """Render untrusted audit text as one escaped Markdown fragment."""
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", str(value)).strip()
+    if limit and len(text) > limit:
+        text = text[:limit - 3] + "..."
+    text = text.replace("\\", "\\\\")
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    text = text.replace("`", "'").replace("[", "\\[").replace("]", "\\]")
+    if table:
+        text = text.replace("|", "\\|")
+    return text
+
+
 def summary_markdown(
     source: str,
     skill: str,
@@ -443,10 +483,12 @@ def summary_markdown(
     note: Optional[str],
     diagnostic: Optional[str],
 ) -> str:
+    source_text = _summary_text(source)
+    skill_text = _summary_text(skill)
     lines = [
         "## Security audits",
         "",
-        "Source: `%s` · Skill: `%s`" % (source, skill),
+        "Source: `%s` · Skill: `%s`" % (source_text, skill_text),
         "",
         "| Audit | Result | Checked | Detail |",
         "| --- | --- | --- | --- |",
@@ -454,10 +496,9 @@ def summary_markdown(
     for key, short, full, _slug in PROVIDERS:
         entry = entries.get(key) or {}
         status = derive_status(entry) if entry else "pending"
-        checked = entry.get("auditedAt") or entry.get("analyzedAt") or "—"
-        detail = str(entry.get("summary") or "").replace("|", "\\|").replace("\n", " ")
-        if len(detail) > 160:
-            detail = detail[:157] + "..."
+        checked = _summary_text(
+            entry.get("auditedAt") or entry.get("analyzedAt") or "—", 64, table=True) or "—"
+        detail = _summary_text(entry.get("summary") or "", 160, table=True)
         lines.append("| %s | **%s** | %s | %s |" % (full, status, checked, detail))
     lines += [
         "",
@@ -465,9 +506,9 @@ def summary_markdown(
         "security page on skills.sh.",
     ]
     if diagnostic and diagnostic not in ("detail", "compact"):
-        lines += ["", "Audit feed: `%s`." % diagnostic]
+        lines += ["", "Audit feed: `%s`." % _summary_text(diagnostic)]
     if note:
-        lines += ["", "Audit request: %s." % note]
+        lines += ["", "Audit request: %s." % _summary_text(note)]
     return "\n".join(lines) + "\n"
 
 
