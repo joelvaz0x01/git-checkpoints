@@ -221,6 +221,43 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual("2026-03-10", seen["X-GitHub-Api-Version"])
         self.assertEqual("Bearer token", seen["Authorization"])
 
+    def test_repository_visibility_quotes_the_source_path(self):
+        seen = {}
+
+        def fetch(url, timeout=15, headers=None):
+            seen["url"] = url
+            return 200, {"private": False}
+
+        self.assertTrue(sa.repository_is_public("o/r?x=1#frag", None, fetch=fetch))
+        self.assertEqual("https://api.github.com/repos/o/r%3Fx%3D1%23frag", seen["url"])
+
+    def test_fetch_json_rejects_oversized_responses(self):
+        class Big(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b"x" * 128
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except OSError:
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Big)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with mock.patch.object(sa, "MAX_RESPONSE", 32):
+                self.assertEqual((None, None), sa.fetch_json(
+                    "http://127.0.0.1:%d/" % server.server_address[1]))
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_fetch_json_does_not_forward_authorization_across_origins(self):
         received = []
         same_auth = []
@@ -725,6 +762,12 @@ class AuditMain(unittest.TestCase):
         code, output = self.main("--source", "")
         self.assertEqual(2, code)
         self.assertIn("--source owner/repo is required", output)
+
+    def test_source_must_be_owner_and_repo(self):
+        for source in ("owner", "/repo", "owner/", "owner/repo/extra", "owner/..", "../repo"):
+            code, output = self.main("--source", source)
+            self.assertEqual(2, code, source)
+            self.assertIn("--source owner/repo is required", output)
 
 
 if __name__ == "__main__":

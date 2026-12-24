@@ -43,6 +43,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 DEFAULT_API = "https://skills.sh"
 COMPACT_URL = "https://www.skills.sh/tele/audit"
 GITHUB_API_VERSION = "2026-03-10"
+MAX_RESPONSE = 1 << 20
 PROVIDERS = (
     ("gen", "Gen", "Gen Agent Trust Hub", "agent-trust-hub"),
     ("socket", "Socket", "Socket", "socket"),
@@ -92,7 +93,9 @@ def fetch_json(url: str, timeout: int = 15, headers: Optional[Dict[str, str]] = 
     )
     try:
         with _OPENER.open(request, timeout=timeout) as response:
-            body = response.read()
+            body = response.read(MAX_RESPONSE + 1)
+            if len(body) > MAX_RESPONSE:
+                return None, None
             try:
                 return response.getcode(), json.loads(body.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
@@ -343,7 +346,7 @@ def repository_is_public(source: str, token: Optional[str], fetch: Callable = fe
     headers = {"X-GitHub-Api-Version": GITHUB_API_VERSION}
     if token:
         headers["Authorization"] = "Bearer " + token
-    status, data = fetch("https://api.github.com/repos/" + source, headers=headers)
+    status, data = fetch("https://api.github.com/repos/" + _quote_path(source), headers=headers)
     if status == 404:
         return False
     if status == 200 and isinstance(data, dict):
@@ -527,7 +530,8 @@ def main(argv=None) -> int:
     parser.add_argument("--interval", type=int, default=15, help="seconds between audit polls")
     args = parser.parse_args(argv)
 
-    if not args.source or "/" not in args.source:
+    source_parts = (args.source or "").split("/")
+    if len(source_parts) != 2 or any(not part or part in (".", "..") for part in source_parts):
         print("error: --source owner/repo is required", file=sys.stderr)
         return 2
 
