@@ -526,6 +526,14 @@ class InputError(Exception):
     """Bad input (unreadable file, unknown revision, git failure); exit status 2."""
 
 
+def _validate_rev(value: str, label: str) -> str:
+    """Reject revision/range values that Git could interpret as options."""
+    if (not value or value.startswith("-") or any(char.isspace() for char in value)
+            or any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)):
+        raise InputError("invalid %s: %r" % (label, value))
+    return value
+
+
 def _git_messages(args: List[str]) -> List[Tuple[str, str]]:
     cmd = ["git", "log", "--no-merges", "--format=%H%x1f%B%x1e"] + args
     try:
@@ -840,14 +848,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         elif a.file is not None:
             messages = [("<stdin>" if a.file == "-" else a.file, _read_file(a.file))]
         elif a.range is not None:
-            messages = _git_messages([a.range])
+            revs = _validate_rev(a.range, "revision range")
+            messages = _git_messages(["--end-of-options", revs])
             if not messages:
-                print("commit_lint: no commits in range %s" % a.range)
+                print("commit_lint: no commits in range %s" % revs)
                 return 0
         else:
-            messages = _git_messages(["-1", a.commit or "HEAD"])
+            commit = _validate_rev(a.commit or "HEAD", "commit")
+            messages = _git_messages(["-1", "--end-of-options", commit])
             if not messages:
-                raise InputError("no such commit: %s" % (a.commit or "HEAD"))
+                raise InputError("no such commit: %s" % commit)
     except InputError as e:
         print("commit_lint: %s" % e, file=sys.stderr)
         return 2

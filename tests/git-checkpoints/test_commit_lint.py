@@ -281,6 +281,23 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(r.returncode, 2, args)
             self.assertNotIn("Traceback", r.stderr)
 
+    def test_revision_option_injection_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "git-option-output")
+            cases = (
+                "--commit=--output=" + out,
+                "--range=--output=" + out,
+                "--range=HEAD..HEAD --output=" + out,
+                "--range=HEAD..HEAD\n--output=" + out,
+                "--commit=-x",
+            )
+            for arg in cases:
+                r = self.run_cli(arg)
+                self.assertEqual(r.returncode, 2, (arg, r.stdout + r.stderr))
+                self.assertIn("invalid ", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+                self.assertFalse(os.path.exists(out), arg)
+
     def test_stdin_and_json(self):
         p = self.run_cli("-", "--format", "json", input_text="feat: add x\n\nBody.\n")
         self.assertEqual(p.returncode, 0)
