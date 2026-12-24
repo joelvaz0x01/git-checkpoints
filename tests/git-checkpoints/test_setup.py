@@ -108,6 +108,23 @@ class AgentRules(Repo):
         self.assertIn("Trailing section.", text)
         self.assertIn("Be nice.", text)
 
+    def test_write_rejects_stray_or_ambiguous_markers(self):
+        target = os.path.join(self.tmp, "AGENTS.md")
+        cases = (
+            "# Project\n\n<!-- git-checkpoints:end -->\n\n"
+            "<!-- git-checkpoints:begin (old) -->\nold\n<!-- git-checkpoints:end -->\n",
+            "<!-- git-checkpoints:begin (old) -->\nold\n",
+            "<!-- git-checkpoints:begin (old) -->\na\n<!-- git-checkpoints:end -->\n"
+            "<!-- git-checkpoints:begin (old) -->\nb\n<!-- git-checkpoints:end -->\n",
+        )
+        for original in cases:
+            with open(target, "w", encoding="utf-8") as fh:
+                fh.write(original)
+            r = cp(self.tmp, "agent-rules", "--target", "agents")
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("marker", r.stderr)
+            self.assertEqual(read(target), original)
+
     def test_cursor_file_gets_frontmatter_once(self):
         cp(self.tmp, "agent-rules", "--target", "cursor")
         cp(self.tmp, "agent-rules", "--target", "cursor")

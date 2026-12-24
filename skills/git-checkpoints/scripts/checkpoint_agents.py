@@ -327,14 +327,27 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
     if existing is None:
         text = (_CURSOR_FRONTMATTER if target_file.replace(os.sep, "/").endswith(".mdc") else "") + block
         verb = "created"
-    elif RULES_BEGIN.split(" (")[0] in existing and RULES_END in existing:
-        head = existing[:existing.index(RULES_BEGIN.split(" (")[0])]
-        tail = existing[existing.index(RULES_END) + len(RULES_END):].lstrip("\n")
-        text = head + block + ("\n" + tail if tail else "")
-        verb = "updated"
     else:
-        text = existing.rstrip("\n") + ("\n\n" if existing.strip() else "") + block
-        verb = "appended to"
+        begin_prefix = RULES_BEGIN.split(" (")[0]
+        begins = existing.count(begin_prefix)
+        ends = existing.count(RULES_END)
+        if begins == 0 and ends == 0:
+            text = existing.rstrip("\n") + ("\n\n" if existing.strip() else "") + block
+            verb = "appended to"
+        elif begins == 1 and ends == 1:
+            begin_pos = existing.index(begin_prefix)
+            end_pos = existing.index(RULES_END)
+            if begin_pos > end_pos:
+                raise CheckpointError(
+                    "%s has a stray git-checkpoints marker; fix or remove it before re-running" % target_file)
+            head = existing[:begin_pos]
+            tail = existing[end_pos + len(RULES_END):].lstrip("\n")
+            text = head + block + ("\n" + tail if tail else "")
+            verb = "updated"
+        else:
+            raise CheckpointError(
+                "%s has malformed or ambiguous git-checkpoints markers; fix or remove them before re-running"
+                % target_file)
     try:
         _atomic_write_text(target_file, text)
     except OSError as e:
