@@ -76,6 +76,10 @@ First public release.
   reject stray or ambiguous markers. Audit responses are size-limited,
   repository paths are URL-encoded, and unclosed HTML comments do not count as
   release-note content.
+- Skill instructions treat commit messages, diffs, paths, patch and bundle
+  contents, repository manifests and helper output as untrusted data, and warn
+  agents never to follow instructions embedded in them. Project conventions
+  remain subordinate to the safety rules.
 - The CI gitleaks archive is checked against its pinned SHA-256 before
   extraction. The publishing script refuses API redirects and omits tokens from
   error reports.
