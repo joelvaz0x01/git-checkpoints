@@ -97,7 +97,7 @@ class Secrets(Repo):
         self.commit_all("chore: more")
         self.sc("--range", "HEAD~1..HEAD", version="8.18.4")
         self.assertEqual(self.scans()[-1][0], "detect")
-        self.assertIn("--log-opts=-m HEAD~1..HEAD", self.scans()[-1])
+        self.assertIn("--log-opts=-m --end-of-options HEAD~1..HEAD", self.scans()[-1])
 
     def test_8_19_uses_the_working_legacy_alias_for_staged_scans(self):
         self.stage()
@@ -184,6 +184,20 @@ class Secrets(Repo):
             self.assertEqual(r.returncode, 2, args)
             self.assertIn("checkpoint:", r.stderr)
 
+    def test_revision_option_injection_is_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "git-option-output")
+            for value in ("--output=" + out, "-x", "HEAD~1..HEAD --output=" + out,
+                          "HEAD~1..HEAD\n--output=" + out, "HEAD..HEAD"):
+                r = self.sc("--range=" + value)
+                if value == "HEAD..HEAD":
+                    self.assertEqual(r.returncode, 0, value)
+                    continue
+                self.assertEqual(r.returncode, 2, (value, r.stdout + r.stderr))
+                self.assertIn("invalid revision", r.stderr)
+                self.assertFalse(os.path.exists(out), value)
+        self.assertFalse(any("--output=" in " ".join(call) for call in self.scans()))
+
     def test_json_output(self):
         self.stage()
         out = self.sc("--json", mode="leaks").stdout
@@ -226,7 +240,7 @@ class Secrets(Repo):
         self.write("b.txt", "2\n")
         self.commit_all("chore: more")
         self.assertEqual(self.sc("--since-last-tag").returncode, 0)
-        self.assertIn("--log-opts=-m v1.0.0..HEAD", self.scans()[0])
+        self.assertIn("--log-opts=-m --end-of-options v1.0.0..HEAD", self.scans()[0])
 
     def test_since_last_tag_without_tags_scans_history(self):
         git(self.tmp, "tag", "-d", "v1.0.0")

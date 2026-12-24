@@ -33,6 +33,15 @@ from checkpoint_common import CheckpointError, git, read_text, toplevel
 LEAK_EXIT = 99  # gitleaks exits 1 on errors, so "leaks found" gets its own code
 SECRETS_CACHE = "checkpoint-secrets-cache.json"
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def validate_revs(value: str) -> str:
+    """Reject revision arguments that could be parsed as Git options."""
+    if (not value or value.startswith("-") or _CONTROL_RE.search(value)
+            or any(char.isspace() for char in value)):
+        raise CheckpointError("invalid revision range: %r" % value)
+    return value
 
 
 @dataclass
@@ -124,11 +133,12 @@ def gitleaks_command(exe: str, style: str, mode: str, report: str, revs: Optiona
     if style == "modern":
         cmd = [exe, "git"] + (["--staged"] if mode == "staged" else [])
         if revs:
-            cmd.append("--log-opts=-m " + revs)  # -m: merge commits normally show no diff, hiding resolutions
+            # -m: merge commits normally show no diff, hiding resolutions.
+            cmd.append("--log-opts=-m --end-of-options " + revs)
         return cmd + common + ["."]
     cmd = [exe, "protect", "--staged"] if mode == "staged" else [exe, "detect"]
     if revs:
-        cmd.append("--log-opts=-m " + revs)
+        cmd.append("--log-opts=-m --end-of-options " + revs)
     return cmd + common + ["-s", "."]
 
 
@@ -161,7 +171,7 @@ def _secrets_cache_key(root: str, mode: str, revs: Optional[str], tool: str, ide
     elif mode == "history":
         rc, out, _ = git(["rev-list", "--all"], root)
     else:
-        rc, out, _ = git(["rev-list", revs or "HEAD"], root)
+        rc, out, _ = git(["rev-list", "--end-of-options", revs or "HEAD"], root)
     if rc != 0:
         return None
     h.update(out.encode("utf-8"))
@@ -255,13 +265,15 @@ def run_secrets(root: str, mode: str = "staged", revs: Optional[str] = None, exe
         if rc != 0 or not out.strip():
             mode, note = "history", "no tag found, scanning the full history"
         else:
-            tag = out.strip()
-            rc, cnt, _ = git(["rev-list", "--count", "%s..HEAD" % tag], root)
+            tag = validate_revs(out.strip())
+            rc, cnt, _ = git(["rev-list", "--count", "--end-of-options", "%s..HEAD" % tag], root)
             if rc == 0 and cnt.strip() == "0":
                 return SecretsResult("skipped", "no commits since %s" % tag, mode, tool)
             revs = "%s..HEAD" % tag
     elif mode == "range" and not revs:
         raise CheckpointError("--range needs a revision range such as origin/main..HEAD")
+    if revs:
+        revs = validate_revs(revs)
 
     caps = gitleaks_caps(path, style, mode == "staged")
     if revs and "--log-opts" not in caps:
