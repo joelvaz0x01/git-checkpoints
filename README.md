@@ -309,11 +309,12 @@ documentation, and is the only helper allowed to use the network.
 
 ## Security audits
 
-[`.github/workflows/security.yml`](.github/workflows/security.yml) audits every
-skill through skills.sh on pushes to `master`, daily, and on demand. It waits
-for the requested audits and keeps the newest provider result, so a slow
-skills.sh update is picked up by a later run. It writes one badge per provider
-to the `badges` branch under `security/badges/<skill>/`.
+[`.github/workflows/security.yml`](.github/workflows/security.yml) reads the
+latest skills.sh audit results for every skill on pushes to `master`, daily,
+and on demand. It keeps the newest provider result when the feeds disagree and
+writes one badge per provider to the `badges` branch under
+`security/badges/<skill>/`. A provider badge stays grey `pending` until its
+audit is at least as new as the last commit touching that skill folder.
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
@@ -330,9 +331,12 @@ to the `badges` branch under `security/badges/<skill>/`.
 | git-undo | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/snyk) |
 | git-stash | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/snyk) |
 
-The providers cannot run locally, so skills.sh is the scan engine. Audits are
-asynchronous, so a new skill may show a grey `pending` badge briefly. A `fail`
-verdict turns the badge red without failing CI.
+The providers cannot run locally, so skills.sh is the scan engine. Results come
+from the detailed audit API and, as a best-effort fallback, an undocumented
+compact feed; if a feed changes or is unavailable, badges remain grey
+`pending`. Audits are asynchronous, so a new skill or a skill edit may show
+`pending` until skills.sh publishes a fresh verdict. A `fail` verdict turns the
+badge red without failing CI.
 
 ## Repository layout
 
@@ -348,7 +352,7 @@ tools/                         # skill listing and security badge helpers
 tests/git-<name>/              # tests for the matching skill
 tests/test_repository.py       # layout, docs and workflow contracts
 tests/test_security_audit.py   # badge workflow tests
-.github/workflows/             # CI and scheduled security audits
+.github/workflows/             # CI, releases and scheduled security badge refresh
 ```
 
 ## Tests

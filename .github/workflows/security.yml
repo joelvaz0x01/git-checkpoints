@@ -49,9 +49,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
       - uses: actions/setup-python@v7
         with:
           python-version: "3.8"
@@ -62,9 +59,6 @@ jobs:
           python tools/security_audit.py
           --source "$GITHUB_REPOSITORY"
           --skill "$SKILL"
-          --request
-          --timeout 900
-          --interval 20
           --badges "$RUNNER_TEMP/security/badges/$SKILL"
           --summary "$GITHUB_STEP_SUMMARY"
       - name: Stage only the expected badge files
@@ -107,9 +101,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The downloaded artifacts come from the audit jobs, which run a
-          # third-party CLI. Accept only the expected generated badge files
-          # before switching away from the branch that carries this checker.
+          # The downloaded artifacts come from the audit jobs; accept only the
+          # expected generated badge files before switching away from the
+          # branch that carries this checker.
           if find "$RUNNER_TEMP/badges" -type l -print -quit | grep -q .; then
             echo "refusing to publish symlinked artifact files" >&2
             exit 1

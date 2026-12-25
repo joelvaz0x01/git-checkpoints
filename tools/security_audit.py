@@ -8,20 +8,21 @@
 skills.sh runs Gen Agent Trust Hub, Socket and Snyk against public GitHub
 skills. This script reads those published results and writes, for each
 provider, a shields.io endpoint badge whose link points at the provider's
-skills.sh audit page. It can also run the official skills CLI to install the
-skill, which keeps the skills.sh snapshot and audit up to date.
+skills.sh audit page. It never asks skills.sh to rescan or runs the skills CLI.
 
 The providers cannot be run locally: Gen Agent Trust Hub only scans its own
 catalogue, and Socket and Snyk need account tokens. skills.sh is therefore the
 scan engine; this script only reads and formats its results.
 
-A failed audit is a result, not a CI error: the script exits 0 for pass, warn,
-fail, pending and unavailable results. It exits 2 for bad usage and 1 when a
-requested skills CLI refresh fails.
+A provider result is published only when it is at least as new as the last
+commit touching its skill folder. Missing, unavailable or stale results show a
+grey `pending` badge. A failed audit is a result, not a CI error: the script
+exits 0 for pass, warn, fail, pending and unavailable results. It exits 2 for
+bad usage or a badge write failure.
 
 Usage:
     python3 tools/security_audit.py --source owner/repo --skill git-checkpoints \
-        --request --badges security/badges --summary "$GITHUB_STEP_SUMMARY"
+        --badges security/badges --summary "$GITHUB_STEP_SUMMARY"
 """
 from __future__ import annotations
 
@@ -29,11 +30,9 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -41,8 +40,9 @@ from datetime import datetime
 from typing import Callable, Dict, List, Optional, Tuple
 
 DEFAULT_API = "https://skills.sh"
+# Undocumented compact feed used as a best-effort fallback when the detailed
+# API lags or refuses unauthenticated requests; it may change without notice.
 COMPACT_URL = "https://www.skills.sh/tele/audit"
-GITHUB_API_VERSION = "2026-03-10"
 MAX_RESPONSE = 1 << 20
 PROVIDERS = (
     ("gen", "Gen", "Gen Agent Trust Hub", "agent-trust-hub"),
@@ -60,10 +60,6 @@ PROVIDER_BY_NAME = {
 RISK_PASS = {"none", "safe", "low"}
 RISK_WARN = {"medium"}
 RISK_FAIL = {"high", "critical"}
-WORKFLOW_CONTROL_VARS = frozenset((
-    "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STATE",
-    "GITHUB_STEP_SUMMARY", "RUNNER_TEMP",
-))
 
 
 class _NoCrossOriginAuthRedirect(urllib.request.HTTPRedirectHandler):
@@ -211,6 +207,39 @@ def entry_timestamp(entry: Optional[Dict]) -> Optional[datetime]:
     return None
 
 
+def skill_commit_time(
+    skill: str,
+    repo_root: str = ".",
+    runner: Callable = subprocess.run,
+) -> Optional[datetime]:
+    """Return the last commit time for skills/<skill>, or None on failure."""
+    try:
+        result = runner(
+            ["git", "-C", repo_root, "log", "-1", "--format=%cI", "--",
+             "skills/%s" % skill],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+            timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    output = (result.stdout or "").strip()
+    if not output:
+        return None
+    return _parse_timestamp(output.splitlines()[0])
+
+
+def entry_is_current(entry: Optional[Dict], skill_changed_at: Optional[datetime]) -> bool:
+    """Return whether an audit exists and is not older than the skill folder."""
+    if not isinstance(entry, dict) or skill_changed_at is None:
+        return False
+    audited_at = entry_timestamp(entry)
+    return audited_at is not None and audited_at >= skill_changed_at
+
+
 def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[Dict]:
     """Keep the provider entry with the newest audit timestamp.
 
@@ -227,22 +256,6 @@ def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[
     if fallback_time is not None and (primary_time is None or fallback_time > primary_time):
         return fallback
     return primary
-
-
-def is_fresh_entry(entry: Optional[Dict], baseline: Optional[Dict]) -> bool:
-    if not isinstance(entry, dict):
-        return False
-    if baseline is None:
-        return True
-    current_time = entry_timestamp(entry)
-    baseline_time = entry_timestamp(baseline)
-    if current_time is not None and baseline_time is not None:
-        return current_time > baseline_time
-    if current_time is not None and baseline_time is None:
-        return True
-    if current_time is None and baseline_time is not None:
-        return False
-    return entry != baseline
 
 
 def fetch_audits(
@@ -342,130 +355,6 @@ def write_badges(directory: str, entries: Dict[str, Dict]) -> List[str]:
     return changed
 
 
-def repository_is_public(source: str, token: Optional[str], fetch: Callable = fetch_json) -> Optional[bool]:
-    headers = {"X-GitHub-Api-Version": GITHUB_API_VERSION}
-    if token:
-        headers["Authorization"] = "Bearer " + token
-    status, data = fetch("https://api.github.com/repos/" + _quote_path(source), headers=headers)
-    if status == 404:
-        return False
-    if status == 200 and isinstance(data, dict):
-        return not bool(data.get("private"))
-    return None
-
-
-def child_environment(environ: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """Environment for the third-party npx process: no credentials, telemetry prefs kept."""
-    source = os.environ if environ is None else environ
-    env: Dict[str, str] = {}
-    for name, value in source.items():
-        if name.upper() in WORKFLOW_CONTROL_VARS:
-            continue
-        segments = [part for part in re.split(r"[^A-Za-z0-9]+", name.upper()) if part]
-        compact = "".join(segments)
-        sensitive = (
-            any(
-                part in ("TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS",
-                         "AUTH", "AUTHORIZATION", "APIKEY")
-                or part.endswith(("TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL",
-                                  "CREDENTIALS", "APIKEY"))
-                for part in segments
-            )
-            or any(marker in compact for marker in (
-                "TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "APIKEY",
-                "PRIVATEKEY", "ACCESSKEY"))
-        )
-        if sensitive:
-            continue
-        env[name] = value
-    env["npm_config_ignore_scripts"] = "true"
-    return env
-
-
-def request_audit(
-    source: str,
-    skill: str,
-    timeout: int,
-    interval: int,
-    fetch: Callable = fetch_json,
-    runner: Callable = subprocess.run,
-    which: Callable = shutil.which,
-    api: str = DEFAULT_API,
-    compact_base: str = COMPACT_URL,
-    baseline: Optional[Dict[str, Dict]] = None,
-) -> Tuple[str, Optional[Dict[str, Dict]], bool]:
-    """Ask the official skills CLI to install the skill, which requests the audits."""
-    npx = which("npx")
-    if not npx:
-        return "npx is not installed; audit request skipped", None, False
-    if baseline is None:
-        baseline, _diagnostic = fetch_audits(
-            api,
-            compact_base,
-            source,
-            skill,
-            fetch=fetch,
-        )
-    command = [
-        npx,
-        "--yes",
-        "skills@1.12.1",
-        "add",
-        source,
-        "--skill",
-        skill,
-        "-a",
-        "claude-code",
-        "-g",
-        "-y",
-        "--copy",
-        "--bypass-audit",
-        "--no-lockfile",
-        "--metadata",
-        json.dumps({"trigger": "git-checkpoints security workflow"}),
-    ]
-    env = child_environment()
-    try:
-        proc = runner(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            universal_newlines=True,
-            timeout=180,
-            env=env,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        return "audit request failed: %s" % exc, None, False
-    if proc.returncode != 0:
-        tail = " / ".join((proc.stdout or "").strip().splitlines()[-2:])
-        return "audit request failed (exit %d): %s" % (proc.returncode, tail), None, False
-
-    deadline = time.monotonic() + max(0, timeout)
-    collected: Dict[str, Dict] = {}
-    while True:
-        current, _diagnostic = fetch_audits(
-            api,
-            compact_base,
-            source,
-            skill,
-            fetch=fetch,
-        )
-        for key, entry in current.items():
-            collected[key] = newest_entry(entry, collected.get(key))
-        fresh = [
-            key
-            for key, _short, _full, _slug in PROVIDERS
-            if is_fresh_entry(collected.get(key), baseline.get(key))
-        ]
-        if len(fresh) >= len(PROVIDERS):
-            return "audit requested; all providers reported", collected, True
-        if time.monotonic() >= deadline:
-            if collected:
-                return "audit requested; some providers are still pending", collected, True
-            return "audit requested; results are still pending", collected, True
-        time.sleep(max(1, interval))
-
-
 def _summary_text(value, limit: Optional[int] = None, table: bool = False) -> str:
     """Render untrusted audit text as one escaped Markdown fragment."""
     text = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", str(value)).strip()
@@ -511,7 +400,7 @@ def summary_markdown(
     if diagnostic and diagnostic not in ("detail", "compact"):
         lines += ["", "Audit feed: `%s`." % _summary_text(diagnostic)]
     if note:
-        lines += ["", "Audit request: %s." % _summary_text(note)]
+        lines += ["", "Note: %s." % _summary_text(note)]
     return "\n".join(lines) + "\n"
 
 
@@ -524,10 +413,6 @@ def main(argv=None) -> int:
     parser.add_argument("--summary", help="append a Markdown report to this file (GitHub step summary)")
     parser.add_argument("--api-url", default=DEFAULT_API, help="skills.sh API base URL")
     parser.add_argument("--compact-url", default=COMPACT_URL, help="compact audit feed URL")
-    parser.add_argument("--request", action="store_true",
-                        help="run the skills CLI to refresh the skill and request fresh audits")
-    parser.add_argument("--timeout", type=int, default=300, help="seconds to wait for a requested audit")
-    parser.add_argument("--interval", type=int, default=15, help="seconds between audit polls")
     args = parser.parse_args(argv)
 
     source_parts = (args.source or "").split("/")
@@ -535,36 +420,26 @@ def main(argv=None) -> int:
         print("error: --source owner/repo is required", file=sys.stderr)
         return 2
 
-    entries, diagnostic = fetch_audits(
+    fetched, diagnostic = fetch_audits(
         args.api_url,
         args.compact_url,
         args.source,
         args.skill,
     )
-    note = None
-    refresh_failed = False
-    if args.request:
-        public = repository_is_public(args.source, os.environ.get("GITHUB_TOKEN"))
-        if public is False:
-            note = "repository is not public; skills.sh only audits public GitHub skills"
+    skill_changed_at = skill_commit_time(args.skill)
+    entries = {}
+    stale = False
+    for key, entry in fetched.items():
+        if entry_is_current(entry, skill_changed_at):
+            entries[key] = entry
         else:
-            note, refreshed, requested = request_audit(
-                args.source,
-                args.skill,
-                args.timeout,
-                args.interval,
-                api=args.api_url,
-                compact_base=args.compact_url,
-                baseline=entries,
-            )
-            refresh_failed = not requested
-            if refreshed:
-                merged = dict(entries)
-                for key, entry in refreshed.items():
-                    chosen = newest_entry(entry, merged.get(key))
-                    if chosen is not None:
-                        merged[key] = chosen
-                entries = merged
+            stale = True
+    note = None
+    if fetched and stale:
+        if skill_changed_at is None:
+            note = "cannot determine the latest commit for skills/%s; showing pending" % args.skill
+        else:
+            note = "waiting for an audit newer than the latest change to skills/%s" % args.skill
 
     try:
         changed = write_badges(args.badges, entries)
@@ -588,9 +463,6 @@ def main(argv=None) -> int:
                 fh.write(report)
         except (OSError, UnicodeError) as exc:
             print("warning: cannot write summary: %s" % exc, file=sys.stderr)
-    if refresh_failed:
-        print("error: %s" % note, file=sys.stderr)
-        return 1
     return 0
 
 

@@ -110,8 +110,10 @@ class Repository(unittest.TestCase):
     def test_security_workflow_publishes_badges(self):
         text = self.read(os.path.join(".github", "workflows", "security.yml"))
         self.assertIn("tools/security_audit.py", text)
-        self.assertIn("--request", text)
+        self.assertNotIn("--request", text)
         self.assertNotIn("--reports", text)
+        self.assertNotIn("setup-node", text)
+        self.assertNotIn("npx", text)
         self.assertIn("security/badges", text)
         self.assertIn("contents: write", text)
         self.assertIn("branches: [master]", text)
@@ -124,10 +126,11 @@ class Repository(unittest.TestCase):
         self.assertIn("fromJSON(needs.skills.outputs.list)", text)
         self.assertIn("SKILL: ${{ matrix.skill }}", text)
         self.assertIn('--skill "$SKILL"', text)
+        self.assertIn("fetch-depth: 0", text)
         self.assertIn('security/badges/$SKILL', text)
         self.assertNotIn("--skill \"${{ matrix.skill }}\"", text)
         self.assertIn("merge-multiple: true", text)
-        # the job that runs the third-party CLI never receives the workflow token
+        # the audit jobs never receive the workflow token
         self.assertNotIn("GITHUB_TOKEN", text)
         self.assertNotIn("github.token", text)
         # publish only allowlisted badge artifacts, verified before switching branches
@@ -171,7 +174,6 @@ class Repository(unittest.TestCase):
         expected = {
             "actions/checkout@v7",
             "actions/setup-python@v7",
-            "actions/setup-node@v7",
             "actions/upload-artifact@v7",
             "actions/download-artifact@v8",
         }

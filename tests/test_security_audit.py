@@ -3,7 +3,7 @@
 # Copyright 2026 Joel Vaz
 # SPDX-License-Identifier: MIT
 
-"""Security badge refresh: provider mapping, tolerant failures and pinned request."""
+"""Security badge refresh: provider mapping, freshness gating and tolerant failures."""
 import contextlib
 import http.server
 import io
@@ -15,7 +15,6 @@ import sys
 import tempfile
 import threading
 import unittest
-import urllib.request
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -43,19 +42,6 @@ COMPACT = {
         "ath": {"risk": "safe", "analyzedAt": "2026-12-01T00:00:00Z"},
         "socket": {"risk": "safe", "alerts": 0, "score": 90, "analyzedAt": "2026-12-01T00:00:01Z"},
         "snyk": {"risk": "medium", "analyzedAt": "2026-12-01T00:00:02Z"},
-    }
-}
-DETAIL_FRESH = {
-    "id": DETAIL["id"],
-    "audits": [
-        dict(entry, auditedAt=entry["auditedAt"].replace("2026-12-01", "2026-12-02"))
-        for entry in DETAIL["audits"]
-    ],
-}
-COMPACT_FRESH = {
-    "demo": {
-        key: dict(entry, analyzedAt=entry["analyzedAt"].replace("2026-12-01", "2026-12-02"))
-        for key, entry in COMPACT["demo"].items()
     }
 }
 
@@ -99,6 +85,16 @@ class AuditParsing(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit) as raised:
                 sa.main(["--source", "owner/repo", "--reports", "unused"])
+        self.assertEqual(2, raised.exception.code)
+
+    def test_request_path_is_removed(self):
+        for name in ("request_audit", "child_environment", "repository_is_public",
+                     "is_fresh_entry", "WORKFLOW_CONTROL_VARS"):
+            self.assertFalse(hasattr(sa, name), name)
+        self.assertNotIn("--request", sa.__doc__ or "")
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as raised:
+                sa.main(["--source", "owner/repo", "--request"])
         self.assertEqual(2, raised.exception.code)
 
     def test_detail_tolerates_a_malformed_audits_field(self):
@@ -169,12 +165,58 @@ class AuditParsing(unittest.TestCase):
         self.assertLess(offset, utc)
         self.assertIsNone(sa._parse_timestamp("not-a-date"))
 
-    def test_entry_without_timestamp_is_not_fresh_against_timestamped_baseline(self):
-        baseline = {"status": "fail", "auditedAt": "2026-12-01T00:00:00Z"}
-        self.assertFalse(sa.is_fresh_entry({"status": "pending"}, baseline))
-        self.assertFalse(sa.is_fresh_entry({"auditedAt": "not-a-date"}, baseline))
-        self.assertTrue(sa.is_fresh_entry(
-            {"status": "warn", "auditedAt": "2026-12-02T00:00:00Z"}, baseline))
+    def test_entry_is_current_requires_a_timestamp_not_older_than_the_skill(self):
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        self.assertTrue(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-02T00:00:00Z"}, changed))
+        self.assertTrue(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"}, changed))
+        self.assertFalse(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-01T00:00:00Z"}, changed))
+        self.assertFalse(sa.entry_is_current({"status": "pass"}, changed))
+        self.assertFalse(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"}, None))
+        self.assertFalse(sa.entry_is_current(None, changed))
+
+    def test_skill_commit_time_reads_git_log(self):
+        seen = {}
+
+        class Result:
+            returncode = 0
+            stdout = "2026-12-02T03:04:05+01:00\n"
+
+        def runner(command, **kwargs):
+            seen["command"] = command
+            seen.update(kwargs)
+            return Result()
+
+        when = sa.skill_commit_time("demo", repo_root="/repo", runner=runner)
+        self.assertEqual(sa._parse_timestamp("2026-12-02T03:04:05+01:00"), when)
+        self.assertEqual(
+            ["git", "-C", "/repo", "log", "-1", "--format=%cI", "--", "skills/demo"],
+            seen["command"])
+        self.assertEqual(15, seen["timeout"])
+
+    def test_skill_commit_time_fails_closed(self):
+        class Result:
+            returncode = 0
+            stdout = ""
+
+        class Failed(Result):
+            returncode = 128
+
+        class BadDate(Result):
+            stdout = "not-a-date\n"
+
+        def boom(*args, **kwargs):
+            raise OSError("git missing")
+
+        for runner in (
+                lambda *a, **k: Result(),
+                lambda *a, **k: Failed(),
+                lambda *a, **k: BadDate(),
+                boom):
+            self.assertIsNone(sa.skill_commit_time("demo", runner=runner))
 
     def test_newest_entry_prefers_a_timestamped_entry(self):
         pending = {"status": "pending"}
@@ -204,32 +246,22 @@ class AuditParsing(unittest.TestCase):
         self.assertEqual({}, found)
         self.assertEqual("unavailable", diagnostic)
 
-    def test_repository_visibility(self):
-        self.assertFalse(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (404, None)))
-        self.assertFalse(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (200, {"private": True})))
-        self.assertTrue(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (200, {"private": False})))
-        self.assertIsNone(sa.repository_is_public("o/r", None, fetch=lambda url, headers=None: (500, None)))
+    def test_fetch_ignores_malformed_or_missing_feeds(self):
+        def malformed(url, timeout=15, headers=None):
+            if "/api/v1/skills/audit/" in url:
+                return 404, None
+            return 200, {"demo": "not a dict"}
 
-    def test_repository_visibility_uses_the_current_github_api_version(self):
-        seen = {}
+        found, diagnostic = sa.fetch_audits(
+            "https://api", "https://compact", "owner/repo", "demo", fetch=malformed)
+        self.assertEqual({}, found)
+        self.assertEqual("compact-empty", diagnostic)
 
-        def fetch(url, timeout=15, headers=None):
-            seen.update(headers or {})
-            return 200, {"private": False}
-
-        self.assertTrue(sa.repository_is_public("o/r", "token", fetch=fetch))
-        self.assertEqual("2026-03-10", seen["X-GitHub-Api-Version"])
-        self.assertEqual("Bearer token", seen["Authorization"])
-
-    def test_repository_visibility_quotes_the_source_path(self):
-        seen = {}
-
-        def fetch(url, timeout=15, headers=None):
-            seen["url"] = url
-            return 200, {"private": False}
-
-        self.assertTrue(sa.repository_is_public("o/r?x=1#frag", None, fetch=fetch))
-        self.assertEqual("https://api.github.com/repos/o/r%3Fx%3D1%23frag", seen["url"])
+        found, diagnostic = sa.fetch_audits(
+            "https://api", "https://compact", "owner/repo", "demo",
+            fetch=lambda url, timeout=15, headers=None: (404, None))
+        self.assertEqual({}, found)
+        self.assertEqual("compact-http-404", diagnostic)
 
     def test_fetch_json_rejects_oversized_responses(self):
         class Big(http.server.BaseHTTPRequestHandler):
@@ -320,188 +352,6 @@ class AuditParsing(unittest.TestCase):
             for server in (redirect, target):
                 server.shutdown()
                 server.server_close()
-
-    def test_request_audit_runs_the_pinned_cli(self):
-        calls = []
-        seen = {}
-        state = {"refreshed": False}
-
-        def fake_fetch(url, timeout=15, headers=None):
-            detail, compact = (DETAIL_FRESH, COMPACT_FRESH) if state["refreshed"] else (DETAIL, COMPACT)
-            return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
-
-        class Result:
-            returncode = 0
-            stdout = "installed"
-
-        def runner(command, **kwargs):
-            calls.append(command)
-            seen.update(kwargs)
-            state["refreshed"] = True
-            return Result()
-
-        with mock.patch.dict(os.environ, {
-                "GITHUB_TOKEN": "ghs_secret_value", "GH_TOKEN": "gh_secret_value",
-                "GITHUB_ENV": "/tmp/env", "GITHUB_OUTPUT": "/tmp/out",
-                "GITHUB_PATH": "/tmp/path", "GITHUB_STEP_SUMMARY": "/tmp/summary",
-                "RUNNER_TEMP": "/tmp/runner",
-                "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1"}, clear=False):
-            note, found, requested = sa.request_audit(
-                "owner/repo", "demo", 0, 1,
-                fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
-            )
-        self.assertTrue(requested)
-        self.assertIn("all providers reported", note)
-        self.assertEqual({"gen", "socket", "snyk"}, set(found))
-        self.assertEqual(1, len(calls))
-        command = calls[0]
-        self.assertIn("skills@1.12.1", command)
-        self.assertIn("--bypass-audit", command)
-        self.assertIn("--no-lockfile", command)
-        self.assertIn("--metadata", command)
-        self.assertEqual("true", seen["env"]["npm_config_ignore_scripts"])
-        self.assertNotIn("GITHUB_TOKEN", seen["env"])
-        self.assertNotIn("GH_TOKEN", seen["env"])
-        for key in ("GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STEP_SUMMARY", "RUNNER_TEMP"):
-            self.assertNotIn(key, seen["env"], key)
-        self.assertEqual("1", seen["env"]["DISABLE_TELEMETRY"])
-        self.assertEqual("1", seen["env"]["DO_NOT_TRACK"])
-
-    def test_child_environment_drops_credentials_and_keeps_telemetry_opt_outs(self):
-        source = {
-            "PATH": "/usr/bin",
-            "GITHUB_TOKEN": "x", "GH_TOKEN": "x", "NPM_TOKEN": "x", "NODE_AUTH_TOKEN": "x",
-            "ACTIONS_RUNTIME_TOKEN": "x", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "x",
-            "GITHUB_ENV": "/tmp/env", "GITHUB_OUTPUT": "/tmp/out", "GITHUB_PATH": "/tmp/path",
-            "GITHUB_STATE": "/tmp/state", "GITHUB_STEP_SUMMARY": "/tmp/summary",
-            "RUNNER_TEMP": "/tmp/runner",
-            "MY_API_KEY": "x", "APIKEY": "x", "SERVICE_SECRET": "x", "DB_PASSWORD": "x",
-            "AWS_SECRET_ACCESS_KEY": "x", "SSH_AUTH_SOCK": "/tmp/sock",
-            "DISABLE_TELEMETRY": "1", "DO_NOT_TRACK": "1", "npm_config_ignore_scripts": "false",
-        }
-        env = sa.child_environment(source)
-        self.assertEqual("/usr/bin", env["PATH"])
-        self.assertEqual("1", env["DISABLE_TELEMETRY"])
-        self.assertEqual("1", env["DO_NOT_TRACK"])
-        self.assertEqual("true", env["npm_config_ignore_scripts"])
-        for key in ("GITHUB_TOKEN", "GH_TOKEN", "NPM_TOKEN", "NODE_AUTH_TOKEN",
-                    "ACTIONS_RUNTIME_TOKEN", "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "MY_API_KEY",
-                    "APIKEY", "SERVICE_SECRET", "DB_PASSWORD", "AWS_SECRET_ACCESS_KEY",
-                    "SSH_AUTH_SOCK", "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH",
-                    "GITHUB_STATE", "GITHUB_STEP_SUMMARY", "RUNNER_TEMP"):
-            self.assertNotIn(key, env, key)
-
-    def test_request_audit_polls_the_configured_endpoints(self):
-        seen = []
-        state = {"refreshed": False}
-
-        def fake_fetch(url, timeout=15, headers=None):
-            seen.append(url)
-            detail, compact = (DETAIL_FRESH, COMPACT_FRESH) if state["refreshed"] else (DETAIL, COMPACT)
-            return (200, detail) if url.startswith("https://api.test/") else (200, compact)
-
-        class Result:
-            returncode = 0
-            stdout = "installed"
-
-        def runner(*args, **kwargs):
-            state["refreshed"] = True
-            return Result()
-
-        note, found, requested = sa.request_audit(
-            "owner/repo", "demo", 0, 1,
-            fetch=fake_fetch, runner=runner, which=lambda name: "/usr/bin/npx",
-            api="https://api.test", compact_base="https://compact.test/audit",
-        )
-        self.assertTrue(requested)
-        self.assertIn("all providers reported", note)
-        self.assertEqual({"gen", "socket", "snyk"}, set(found))
-        self.assertEqual(4, len(seen))
-        self.assertTrue(seen[0].startswith("https://api.test/"), seen)
-        self.assertTrue(seen[1].startswith("https://compact.test/audit?"), seen)
-        self.assertTrue(seen[2].startswith("https://api.test/"), seen)
-        self.assertTrue(seen[3].startswith("https://compact.test/audit?"), seen)
-
-    def test_request_audit_does_not_stop_on_stale_results(self):
-        with mock.patch.object(sa.time, "sleep", return_value=None):
-            calls = {"count": 0}
-
-            class Result:
-                returncode = 0
-                stdout = "installed"
-
-            # The baseline fetch returns stale results, and so does the first
-            # poll; only a later poll has the newly audited timestamps.
-            def fake_sequence(url, timeout=15, headers=None):
-                calls["count"] += 1
-                if calls["count"] >= 5:
-                    detail, compact = DETAIL_FRESH, COMPACT_FRESH
-                else:
-                    detail, compact = DETAIL, COMPACT
-                return (200, detail) if "/api/v1/skills/audit/" in url else (200, compact)
-
-            note, found, requested = sa.request_audit(
-                "owner/repo", "demo", 5, 1,
-                fetch=fake_sequence, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
-            )
-        self.assertTrue(requested)
-        self.assertIn("all providers reported", note)
-        self.assertEqual("MEDIUM", found["snyk"]["riskLevel"])
-        self.assertEqual(6, calls["count"])
-
-    def test_request_audit_reports_stale_results_as_pending_on_timeout(self):
-        class Result:
-            returncode = 0
-            stdout = "installed"
-
-        def fake_fetch(url, timeout=15, headers=None):
-            return (200, DETAIL) if "/api/v1/skills/audit/" in url else (200, COMPACT)
-
-        note, found, requested = sa.request_audit(
-            "owner/repo", "demo", 0, 1,
-            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
-        )
-        self.assertTrue(requested)
-        self.assertIn("still pending", note)
-        self.assertNotIn("all providers reported", note)
-        self.assertEqual({"gen", "socket", "snyk"}, set(found))
-
-    def test_request_audit_does_not_count_untimestamped_pending_as_fresh(self):
-        class Result:
-            returncode = 0
-            stdout = "installed"
-
-        pending_detail = {
-            "audits": [
-                {"provider": "Gen Agent Trust Hub", "status": "pending"},
-                {"provider": "Socket", "status": "pending"},
-                {"provider": "Snyk", "status": "pending"},
-            ],
-        }
-        pending_compact = {"demo": {}}
-        polls = []
-
-        def fake_fetch(url, timeout=15, headers=None):
-            polls.append(url)
-            return ((200, pending_detail) if "/api/v1/skills/audit/" in url
-                    else (200, pending_compact))
-
-        note, found, requested = sa.request_audit(
-            "owner/repo", "demo", 0, 1,
-            fetch=fake_fetch, runner=lambda *a, **k: Result(), which=lambda name: "/usr/bin/npx",
-            baseline=sa.parse_detail(DETAIL),
-        )
-        self.assertTrue(requested)
-        self.assertIn("still pending", note)
-        self.assertNotIn("all providers reported", note)
-        self.assertGreaterEqual(len(polls), 2)
-        self.assertIsNone(sa.entry_timestamp(found.get("snyk")))
-
-    def test_missing_npx_is_reported_as_a_failed_request(self):
-        note, found, requested = sa.request_audit("owner/repo", "demo", 0, 1, which=lambda name: None)
-        self.assertIn("npx is not installed", note)
-        self.assertIsNone(found)
-        self.assertFalse(requested)
 
 
 class BadgeArtifacts(unittest.TestCase):
@@ -596,7 +446,9 @@ class AuditMain(unittest.TestCase):
             "socket": {"status": "warn", "alerts": 3, "auditedAt": "2026-12-01T00:00:00Z"},
             "snyk": {"status": "fail", "riskLevel": "HIGH", "auditedAt": "2026-12-01T00:00:00Z"},
         }
-        with mock.patch.object(sa, "fetch_audits", return_value=(failed, "detail")):
+        changed = sa._parse_timestamp("2026-11-30T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(failed, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
             code, output = self.main("--source", "owner/repo")
         self.assertEqual(0, code)
         self.assertIn("Snyk: fail", output)
@@ -608,72 +460,73 @@ class AuditMain(unittest.TestCase):
         with open(self.summary, encoding="utf-8") as fh:
             self.assertIn("**fail**", fh.read())
 
-    def test_request_refreshes_even_when_results_exist(self):
-        with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
-                mock.patch.object(sa, "repository_is_public", return_value=True), \
-                mock.patch.object(sa, "request_audit", return_value=("audit requested; all providers reported",
-                                                                     sa.parse_detail(DETAIL), True)) as request:
-            code, output = self.main("--source", "owner/repo", "--request",
-                                     "--api-url", "https://api.test",
-                                     "--compact-url", "https://compact.test/audit")
+    def test_stale_audit_publishes_pending_badges(self):
+        entries = sa.parse_detail(DETAIL)
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
         self.assertEqual(0, code)
-        request.assert_called_once()
-        self.assertEqual("https://api.test", request.call_args.kwargs["api"])
-        self.assertEqual("https://compact.test/audit", request.call_args.kwargs["compact_base"])
-        self.assertEqual(sa.parse_detail(DETAIL), request.call_args.kwargs["baseline"])
-        self.assertIn("Audit request: audit requested; all providers reported.", output)
+        for key in ("gen", "socket", "snyk"):
+            with open(os.path.join(self.badges, key + ".json"), encoding="utf-8") as fh:
+                badge = json.load(fh)
+            self.assertEqual("pending", badge["message"], key)
+            self.assertEqual("lightgrey", badge["color"], key)
+        self.assertIn("Snyk: pending", output)
+        self.assertIn("waiting for an audit newer than the latest change to skills/demo", output)
+        with open(self.summary, encoding="utf-8") as fh:
+            report = fh.read()
+        self.assertNotIn("**warn**", report)
+        self.assertIn("**pending**", report)
 
-    def test_newer_initial_results_are_not_replaced_by_older_polled_results(self):
-        stale = sa.parse_detail(DETAIL)
-        for entry in stale.values():
-            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-20")
-        stale["snyk"]["status"] = "fail"
-        stale["snyk"]["riskLevel"] = "HIGH"
-        fresh = sa.parse_detail(DETAIL)
-        for entry in fresh.values():
-            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-22")
-        with mock.patch.object(sa, "fetch_audits", return_value=(fresh, "detail")), \
-                mock.patch.object(sa, "repository_is_public", return_value=True), \
-                mock.patch.object(sa, "request_audit",
-                                  return_value=("audit requested; some providers are still pending",
-                                                stale, True)):
-            code, output = self.main("--source", "owner/repo", "--request")
-        self.assertEqual(0, code)
-        with open(os.path.join(self.badges, "snyk.json"), encoding="utf-8") as fh:
-            badge = json.load(fh)
-        self.assertEqual("warn", badge["message"])
-        self.assertEqual("yellow", badge["color"])
-        self.assertIn("Snyk: warn", output)
-
-    def test_newer_initial_results_are_not_replaced_by_untimestamped_results(self):
-        fresh = sa.parse_detail(DETAIL)
-        for entry in fresh.values():
-            entry["auditedAt"] = entry["auditedAt"].replace("2026-12-01", "2026-12-22")
-        pending = {
-            "gen": {"status": "pending"},
-            "socket": {"status": "pending"},
-            "snyk": {"status": "pending"},
+    def test_only_current_provider_results_are_published(self):
+        entries = {
+            "gen": {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"},
+            "socket": {"status": "pass", "auditedAt": "2026-12-01T00:00:00Z"},
+            "snyk": {"status": "warn", "auditedAt": "2026-12-01T00:00:00Z"},
         }
-        with mock.patch.object(sa, "fetch_audits", return_value=(fresh, "detail")), \
-                mock.patch.object(sa, "repository_is_public", return_value=True), \
-                mock.patch.object(sa, "request_audit",
-                                  return_value=("audit requested; results are still pending",
-                                                pending, True)):
-            code, output = self.main("--source", "owner/repo", "--request")
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
         self.assertEqual(0, code)
+        self.assertIn("Gen Agent Trust Hub: pass", output)
+        self.assertIn("Socket: pending", output)
+        self.assertIn("Snyk: pending", output)
+        with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
+            self.assertEqual("pass", json.load(fh)["message"])
         with open(os.path.join(self.badges, "snyk.json"), encoding="utf-8") as fh:
-            badge = json.load(fh)
-        self.assertEqual("warn", badge["message"])
-        self.assertIn("Snyk: warn", output)
+            self.assertEqual("pending", json.load(fh)["message"])
 
-    def test_failed_refresh_fails_the_run(self):
-        with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
-                mock.patch.object(sa, "repository_is_public", return_value=True), \
-                mock.patch.object(sa, "request_audit",
-                                  return_value=("audit request failed: npx missing", None, False)):
-            code, output = self.main("--source", "owner/repo", "--request")
-        self.assertEqual(1, code)
-        self.assertIn("error: audit request failed: npx missing", output)
+    def test_audit_without_timestamp_publishes_pending(self):
+        entries = {
+            "gen": {"status": "pass"},
+            "socket": {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"},
+            "snyk": {"status": "warn", "auditedAt": "2026-12-03T00:00:00Z"},
+        }
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
+        self.assertEqual(0, code)
+        self.assertIn("Gen Agent Trust Hub: pending", output)
+        with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
+            badge = json.load(fh)
+        self.assertEqual("pending", badge["message"])
+        self.assertEqual("lightgrey", badge["color"])
+
+    def test_unknown_skill_commit_publishes_pending(self):
+        entries = sa.parse_detail(DETAIL)
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=None):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
+        self.assertEqual(0, code)
+        self.assertIn("cannot determine the latest commit for skills/demo", output)
+        for key in ("gen", "socket", "snyk"):
+            with open(os.path.join(self.badges, key + ".json"), encoding="utf-8") as fh:
+                badge = json.load(fh)
+            self.assertEqual("pending", badge["message"], key)
+            self.assertEqual("lightgrey", badge["color"], key)
 
     def test_summary_uses_the_compact_checked_timestamp(self):
         report = sa.summary_markdown(
@@ -690,7 +543,7 @@ class AuditMain(unittest.TestCase):
         }
         report = sa.summary_markdown(
             "owner/repo`x", "demo\nskill", entries,
-            "request failed\n[bad](https://evil.test)", "diag`|")
+            "waiting for audit\n[bad](https://evil.test)", "diag`|")
         self.assertNotIn("<script>", report)
         self.assertIn("&lt;script&gt;", report)
         self.assertNotIn("\n| injected", report)
@@ -751,7 +604,9 @@ class AuditMain(unittest.TestCase):
             shutil.rmtree(outside, ignore_errors=True)
 
     def test_badge_write_error_is_reported_as_an_environment_error(self):
+        changed = sa._parse_timestamp("2026-11-30T00:00:00Z")
         with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed), \
                 mock.patch.object(sa, "write_badges", side_effect=OSError("disk full")):
             code, output = self.main("--source", "owner/repo")
         self.assertEqual(2, code)
