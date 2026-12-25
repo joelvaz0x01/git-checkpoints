@@ -1,6 +1,6 @@
 {
-  "color": "yellow",
+  "color": "lightgrey",
   "label": "Snyk",
-  "message": "warn",
+  "message": "pending",
   "schemaVersion": 1
 }
