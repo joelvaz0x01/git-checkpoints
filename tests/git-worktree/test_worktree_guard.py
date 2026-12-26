@@ -134,8 +134,8 @@ class Doctor(Base):
 
     def test_doctor_reports_configuration(self):
         self.base()
-        git(self.tmp, "config", "worktree.guessRemote", "true")
-        git(self.tmp, "config", "worktree.useRelativePaths", "true")
+        git(self.tmp, "config", "set", "worktree.guessRemote", "true")
+        git(self.tmp, "config", "set", "worktree.useRelativePaths", "true")
         r = guard(self.tmp, "doctor")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("worktree.guessRemote: true", r.stdout)
@@ -275,7 +275,7 @@ class Plan(Base):
         self.assertIn("checkout: skipped (--no-checkout)", r.stdout)
         self.assertIn("--no-checkout", r.stdout.split("info  next:", 1)[1])
 
-        git(self.tmp, "config", "worktree.guessRemote", "true")
+        git(self.tmp, "config", "set", "worktree.guessRemote", "true")
         r = guard(self.tmp, "plan", self.path("guessed"))
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("guessRemote", r.stdout)

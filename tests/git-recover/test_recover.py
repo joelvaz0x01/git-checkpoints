@@ -105,7 +105,7 @@ class Show(Base):
         self.write(".gitattributes", "* diff=foo\n")
         self.commit(".gitattributes", "* diff=foo\n", "chore: add attributes")
         marker = os.path.join(self.tmp, "textconv-ran")
-        git(self.tmp, "config", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
+        git(self.tmp, "config", "set", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
         r = rec(self.tmp, "show", "HEAD")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertFalse(os.path.exists(marker), "show ran the repository's textconv helper")

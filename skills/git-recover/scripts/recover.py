@@ -111,7 +111,7 @@ def git_version() -> Tuple[int, int, int]:
 
 
 def config_get(key: str) -> Optional[str]:
-    rc, out, _ = git_text(["config", "--get", key])
+    rc, out, _ = git_text(["config", "get", key])
     return out.strip() if rc == 0 and out.strip() else None
 
 

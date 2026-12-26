@@ -19,8 +19,8 @@ class Environments(Repo):
 
     def setUp(self):
         super().setUp()
-        git(self.tmp, "config", "user.name", "T")
-        git(self.tmp, "config", "user.email", "t@example.com")
+        git(self.tmp, "config", "set", "user.name", "T")
+        git(self.tmp, "config", "set", "user.email", "t@example.com")
 
     def test_skill_and_repo_paths_with_spaces_and_non_ascii(self):
         skill = os.path.join(tempfile.mkdtemp(), "dir with spaces \u00fcn\u00ef", "git-checkpoints")
@@ -76,7 +76,7 @@ class Environments(Repo):
     def test_custom_hooks_path(self):
         hooks = os.path.join(tempfile.mkdtemp(), "my hooks")
         try:
-            git(self.tmp, "config", "core.hooksPath", hooks)
+            git(self.tmp, "config", "set", "core.hooksPath", hooks)
             self.assertEqual(cp(self.tmp, "install-hook").returncode, 0)
             self.assertTrue(os.path.isfile(os.path.join(hooks, "commit-msg")))
             self.write("a.txt", "1")
@@ -100,8 +100,8 @@ class Environments(Repo):
         self.assertIn("detached", r.stdout)
 
     def test_failing_signing_fails_cleanly_and_doctor_warned(self):
-        git(self.tmp, "config", "commit.gpgsign", "true")
-        git(self.tmp, "config", "gpg.program", "/nonexistent/gpg")
+        git(self.tmp, "config", "set", "commit.gpgsign", "true")
+        git(self.tmp, "config", "set", "gpg.program", "/nonexistent/gpg")
         self.write("a.py", "a = 1\n")
         git(self.tmp, "add", "a.py")
         self.assertIn("signing", cp(self.tmp, "doctor").stdout)

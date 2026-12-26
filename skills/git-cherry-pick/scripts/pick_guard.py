@@ -105,7 +105,7 @@ def version_text(version: Sequence[int]) -> str:
 
 
 def config_get(key: str) -> Optional[str]:
-    rc, out, _ = git_text(["config", "--get", key])
+    rc, out, _ = git_text(["config", "get", key])
     return out.strip() if rc == 0 and out.strip() else None
 
 
@@ -601,8 +601,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
         rep.ok("features", "--empty=drop|keep|stop (git %s)" % version_text(EMPTY_MIN))
     else:
         rep.warn("features", "git %s predates --empty=drop|keep|stop (%s); empty picks need "
-                 "--allow-empty or --keep-redundant-commits"
-                 % (version_text(version), version_text(EMPTY_MIN)))
+                 "--allow-empty" % (version_text(version), version_text(EMPTY_MIN)))
     return finish(rep)
 
 

@@ -397,7 +397,7 @@ class Verify(Base):
         first = self.commit("a.txt", "a\n")
         self.commit(".gitattributes", "* diff=foo\n", "chore: add attributes")
         marker = os.path.join(self.tmp, "textconv-ran")
-        git(self.tmp, "config", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
+        git(self.tmp, "config", "set", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
         r = pick(self.tmp, "plan", first)
         self.assertEqual(0, r.returncode, r.stderr)
         r = pick(self.tmp, "verify", first)

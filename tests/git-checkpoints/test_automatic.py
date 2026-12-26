@@ -17,8 +17,8 @@ class AutomaticCheckpoints(Repo):
 
     def setUp(self):
         super().setUp()
-        git(self.tmp, "config", "user.name", "T")
-        git(self.tmp, "config", "user.email", "t@example.com")
+        git(self.tmp, "config", "set", "user.name", "T")
+        git(self.tmp, "config", "set", "user.email", "t@example.com")
 
     def stage_bytes(self, rel, data=b"x\n"):
         path = os.path.join(self.tmp, *rel.split("/"))

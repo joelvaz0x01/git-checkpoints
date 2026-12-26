@@ -39,9 +39,9 @@ Fast-forwards when it can, creates a merge commit otherwise. That is the default
 because both answers are reasonable; it is not a policy. `merge.ff` can pin it:
 
 ```sh
-git config merge.ff only        # same as always passing --ff-only
-git config merge.ff false       # same as always passing --no-ff
-git config --unset merge.ff
+git config set merge.ff only        # same as always passing --ff-only
+git config set merge.ff false       # same as always passing --no-ff
+git config unset merge.ff
 ```
 
 ### Squash

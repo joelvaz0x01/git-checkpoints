@@ -288,7 +288,7 @@ class Verify(Base):
         self.linear()
         self.write(".gitattributes", "* diff=foo\n")
         marker = os.path.join(self.tmp, "textconv-ran")
-        git(self.tmp, "config", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
+        git(self.tmp, "config", "set", "diff.foo.textconv", "sh -c 'touch %s; cat'" % marker)
         r = rg(self.tmp, "verify")
         self.assertEqual(0, r.returncode, r.stdout)
         self.assertFalse(os.path.exists(marker), "verify ran the repository's textconv helper")

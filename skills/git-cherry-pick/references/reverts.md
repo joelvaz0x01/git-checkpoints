@@ -49,8 +49,8 @@ shas on the command line are applied in the order given, which is rarely what
 a range should do.
 
 An explicit commit or range listing also accepts `--empty=drop|keep|stop` on
-Git 2.45+, and older Git has `--allow-empty` and
-`--keep-redundant-commits`. A revert that is already present stops by default
+Git 2.45+, and older Git has `--allow-empty` and the deprecated `--keep-redundant-commits`
+fallback. A revert that is already present stops by default
 and offers `--skip`.
 
 ## Reverting a merge commit

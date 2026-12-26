@@ -30,8 +30,8 @@ class Doctor(Repo):
         r, checks = self.doctor(**self.CLEARED)
         self.assertEqual(r.returncode, 1)
         self.assertEqual(checks["git identity"]["level"], "FAIL")
-        git(self.tmp, "config", "user.name", "T")
-        git(self.tmp, "config", "user.email", "t@example.com")
+        git(self.tmp, "config", "set", "user.name", "T")
+        git(self.tmp, "config", "set", "user.email", "t@example.com")
         r, checks = self.doctor(**self.CLEARED)
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertEqual(checks["git identity"]["level"], "ok")
@@ -43,7 +43,7 @@ class Doctor(Repo):
         self.assertIn("environment", checks["git identity"]["detail"])
 
     def test_signing_warning(self):
-        git(self.tmp, "config", "commit.gpgsign", "true")
+        git(self.tmp, "config", "set", "commit.gpgsign", "true")
         _, checks = self.doctor()
         self.assertEqual(checks["signing"]["level"], "warn")
         self.assertIn("non-interactive", checks["signing"]["detail"])
@@ -311,7 +311,7 @@ class InstallHookSymlinks(Repo):
                 os.symlink(outside, link)
             except (OSError, NotImplementedError):
                 self.skipTest("symlinks are not available")
-            git(self.tmp, "config", "core.hooksPath", link)
+            git(self.tmp, "config", "set", "core.hooksPath", link)
             r = cp(self.tmp, "install-hook")
             self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
             self.assertIn("symlink", r.stderr)

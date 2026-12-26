@@ -17,8 +17,8 @@ import checkpoint_release  # noqa: E402
 class EdgePaths(Repo):
     def setUp(self):
         super().setUp()
-        git(self.tmp, "config", "user.name", "T")
-        git(self.tmp, "config", "user.email", "t@example.com")
+        git(self.tmp, "config", "set", "user.name", "T")
+        git(self.tmp, "config", "set", "user.email", "t@example.com")
 
     def test_uninstall_without_a_hook_and_unexpected_arguments(self):
         r = cp(self.tmp, "install-hook", "--uninstall")
@@ -93,8 +93,8 @@ class VisibleMessages(Repo):
 
     def setUp(self):
         super().setUp()
-        git(self.tmp, "config", "user.name", "T")
-        git(self.tmp, "config", "user.email", "t@example.com")
+        git(self.tmp, "config", "set", "user.name", "T")
+        git(self.tmp, "config", "set", "user.email", "t@example.com")
 
     def test_release_check_pre_warns_about_disagreeing_versions_and_existing_entries_and_extra_changes(self):
         self.write("CMakeLists.txt", "project(x VERSION 1.0.0)\n")

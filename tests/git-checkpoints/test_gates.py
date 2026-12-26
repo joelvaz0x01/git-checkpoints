@@ -153,7 +153,7 @@ class Gates(Repo):
         # `- run:` at the same indent, and JavaScript in actions/github-script `script:` blocks
         self.write(".github/workflows/test.yml",
                    "jobs:\n  win:\n    defaults:\n      run:\n        shell: msys2 {0}\n    steps:\n"
-                   "    - shell: bash\n      run: git config --global core.autocrlf input\n"
+                   "    - shell: bash\n      run: git config set --global core.autocrlf input\n"
                    "    - name: setup\n      run: |\n        export GOBIN=$HOME/go/bin\n"
                    "        go install example.com/tool@latest\n\n"
                    "    - run: RICHGO_FORCE_COLOR=1 make richtest\n"

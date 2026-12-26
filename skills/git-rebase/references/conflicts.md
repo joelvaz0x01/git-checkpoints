@@ -51,7 +51,7 @@ Markers are checked for all three styles: `<<<<<<<`, `>>>>>>>` and the
 before a long series:
 
 ```sh
-git config merge.conflictStyle zdiff3
+git config set merge.conflictStyle zdiff3
 ```
 
 It shows the common ancestor inside the conflict, which is usually enough to
@@ -64,7 +64,7 @@ appears again — the normal case when rebasing a long series onto a base that
 changed in the same place, and when the rebase is aborted and retried.
 
 ```sh
-git config rerere.enabled true
+git config set rerere.enabled true
 git rerere status     # what it has recorded
 git rerere diff       # the resolution it will apply
 git rerere forget <path>   # discard a resolution that is now wrong

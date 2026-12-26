@@ -114,12 +114,12 @@ def version_text(version: Sequence[int]) -> str:
 
 
 def config_get(key: str) -> Optional[str]:
-    rc, out, _ = git_text(["config", "--get", key], config=False)
+    rc, out, _ = git_text(["config", "get", key], config=False)
     return out.strip() if rc == 0 and out.strip() else None
 
 
 def config_get_all(key: str) -> List[str]:
-    rc, out, _ = git_text(["config", "--get-all", key], config=False)
+    rc, out, _ = git_text(["config", "get", "--all", key], config=False)
     if rc != 0 or not out.strip():
         return []
     return [line.strip() for line in out.splitlines() if line.strip()]

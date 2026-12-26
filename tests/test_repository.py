@@ -184,6 +184,7 @@ class Repository(unittest.TestCase):
             self.assertIn("runs-on: ubuntu-24.04", text, name)
             self.assertNotIn("ubuntu-22.04", text, name)
             self.assertNotIn("ubuntu-latest", text, name)
+            self.assertIn("Install Git 2.46+", text, name)
         self.assertEqual(expected, found)
         # Checkouts drop persisted git credentials except in the badge-pushing job.
         counts = {"ci.yml": 1, "security.yml": 2, "release.yml": 1}

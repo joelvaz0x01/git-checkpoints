@@ -45,7 +45,7 @@ theirs
 why it is the best setting for hand resolution:
 
 ```sh
-git config merge.conflictStyle zdiff3
+git config set merge.conflictStyle zdiff3
 ```
 
 The base section is the most useful part of a conflict: it says what the two
@@ -138,7 +138,7 @@ long-lived branch that keeps merging the same upstream, it turns an hour of
 repetition into a few seconds:
 
 ```sh
-git config rerere.enabled true
+git config set rerere.enabled true
 git rerere status      # paths whose resolution is being recorded
 git rerere remaining   # paths that still need a human
 git rerere diff        # what changed since the conflict appeared

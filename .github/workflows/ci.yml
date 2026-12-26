@@ -23,6 +23,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Install Git 2.46+
+        run: |
+          set -euo pipefail
+          sudo add-apt-repository -y ppa:git-core/ppa
+          sudo apt-get update
+          sudo apt-get install -y git
+          git --version
       - name: Install gitleaks
         if: matrix.python == '3.14'
         env:

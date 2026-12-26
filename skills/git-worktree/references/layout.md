@@ -101,7 +101,7 @@ break if only one side is moved.
 
 `extensions.worktreeConfig` (Git 2.20+) enables per-worktree config in
 `$GIT_DIR/config.worktree`, read after the shared config. Use
-`git config --worktree <key> <value>` to set it. When enabled, move
+`git config set --worktree <key> <value>` to set it. When enabled, move
 `core.worktree` and `core.bare=true` out of the shared config into the main
 worktree's `config.worktree`; shared `core.sparseCheckout` is also usually a
 mistake because sparse checkout is per worktree.

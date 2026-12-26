@@ -73,8 +73,8 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     gv = re.search(r"(\d+)\.(\d+)", out)
     if rc != 0:
         rep.fail("git", "git is not runnable")
-    elif gv and (int(gv.group(1)), int(gv.group(2))) < (2, 13):
-        rep.warn("git", "%s is old; 2.13+ is needed for some checks" % out.strip())
+    elif gv and (int(gv.group(1)), int(gv.group(2))) < (2, 46):
+        rep.warn("git", "%s is old; 2.46+ is needed for config get/set" % out.strip())
     else:
         rep.ok("git", out.strip())
     try:
@@ -85,8 +85,8 @@ def cmd_doctor(a: argparse.Namespace) -> int:
     rep.ok("repository", root)
     rc, branch, _ = git(["symbolic-ref", "--short", "-q", "HEAD"], root)
     rep.ok("branch", branch.strip()) if rc == 0 else rep.warn("branch", "HEAD is detached")
-    name = git(["config", "user.name"], root)[1].strip()
-    email = git(["config", "user.email"], root)[1].strip()
+    name = git(["config", "get", "user.name"], root)[1].strip()
+    email = git(["config", "get", "user.email"], root)[1].strip()
     author = _git_ident(root, "AUTHOR")
     committer = _git_ident(root, "COMMITTER")
     if name and email:
@@ -99,7 +99,7 @@ def cmd_doctor(a: argparse.Namespace) -> int:
         rep.fail("git identity", "%s identity not available (user.name/user.email or GIT_*_NAME/EMAIL); "
                  "commits will fail. Ask the user; never invent an identity" % missing)
     for key, what in (("commit.gpgsign", "commits"), ("tag.gpgsign", "tags")):
-        if git(["config", "--bool", "--get", key], root)[1].strip() == "true":
+        if git(["config", "get", "--type=bool", key], root)[1].strip() == "true":
             rep.warn("signing", "%s are signed (%s=true): a passphrase prompt would block a non-interactive "
                      "agent. Make sure the key is unlocked (gpg-agent/ssh-agent) or ask the user" % (what, key))
     cfg = commit_lint.find_config(root)

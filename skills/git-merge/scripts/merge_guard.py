@@ -102,7 +102,7 @@ def in_progress(gitdir: Optional[str] = None) -> str:
 
 
 def config_get(key: str) -> str:
-    rc, out, _ = git_text(["config", "--get", key])
+    rc, out, _ = git_text(["config", "get", key])
     return out.strip() if rc == 0 else ""
 
 
@@ -403,7 +403,7 @@ def cmd_preflight(args: argparse.Namespace) -> int:
 
     rerere = config_get("rerere.enabled")
     if rerere not in ("true", "yes", "1", "on"):
-        rep.warn("rerere disabled", "enable with: git config rerere.enabled true")
+        rep.warn("rerere disabled", "enable with: git config set rerere.enabled true")
     return finish(rep)
 
 
