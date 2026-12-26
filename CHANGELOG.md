@@ -62,14 +62,16 @@ First public release.
   hook-added credential files are never treated as trusted.
 - Installing the commit-msg hook with `--force` refuses to overwrite an
   existing `commit-msg.bak`, so a previous hook backup is never lost.
-- The security badge workflow reads published skills.sh results without running
-  third-party code, writes badges atomically, refuses symlinked artifacts, and
-  validates skill folder names before creating the audit matrix. It keeps the
-  newest provider result when the feeds disagree and shows a grey `pending`
-  badge when an audit is missing, unavailable, or older than the latest commit
-  touching the skill folder.
+- The security badge workflow runs after a successful Release run and daily on
+  `master`, then reads published skills.sh results without running third-party
+  code. It writes badges atomically, refuses symlinked artifacts, validates
+  skill folder names before creating the audit matrix, keeps the newest
+  provider result when feeds disagree, and shows a grey `pending` badge when an
+  audit is missing, unavailable, or older than the latest commit touching the
+  skill folder. Failed releases do not run the badge workflow.
 - Publishing the badges branch accepts only verified badge JSON for the current
-  skills, checked before switching branches. Audit summaries escape untrusted
+  skills, checked without a write token before switching branches; the workflow
+  token is exposed only to the final push step. Audit summaries escape untrusted
   provider text, API requests never forward authorization across origins, and
   revision or range arguments to secret scans and commit lint reject
   option-like values. Vendoring portable agent rules refuses symlinked

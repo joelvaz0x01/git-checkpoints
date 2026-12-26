@@ -311,12 +311,14 @@ helper allowed to use the network.
 
 ## Security audits
 
-[`.github/workflows/security.yml`](.github/workflows/security.yml) reads the
-latest skills.sh audit results for every skill on pushes to `master`, daily,
-and on demand. It keeps the newest provider result when the feeds disagree and
-writes one badge per provider to the `badges` branch under
-`security/badges/<skill>/`. A provider badge stays grey `pending` until its
-audit is at least as new as the last commit touching that skill folder.
+[`.github/workflows/security.yml`](.github/workflows/security.yml) waits for a
+successful Release workflow run, then reads the latest skills.sh audit results
+for every skill at the released commit. It also runs daily at 04:17 UTC on
+`master`. It never runs the skills CLI or third-party code. It keeps the newest
+provider result when the feeds disagree and writes one badge per provider to
+the `badges` branch under `security/badges/<skill>/`. A provider badge stays
+grey `pending` until its audit is at least as new as the last commit touching
+that skill folder. Failed releases do not run the badge workflow.
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
@@ -336,9 +338,9 @@ audit is at least as new as the last commit touching that skill folder.
 The providers cannot run locally, so skills.sh is the scan engine. Results come
 from the detailed audit API and, as a best-effort fallback, an undocumented
 compact feed; if a feed changes or is unavailable, badges remain grey
-`pending`. Audits are asynchronous, so a new skill or a skill edit may show
-`pending` until skills.sh publishes a fresh verdict. A `fail` verdict turns the
-badge red without failing CI.
+`pending`. The workflow does not request a rescan, so a released skill edit
+stays `pending` until skills.sh publishes a newer audit. A `fail` verdict turns
+the badge red without failing CI.
 
 ## Repository layout
 

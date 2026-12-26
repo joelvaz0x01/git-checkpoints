@@ -116,10 +116,18 @@ class Repository(unittest.TestCase):
         self.assertNotIn("npx", text)
         self.assertIn("security/badges", text)
         self.assertIn("contents: write", text)
-        self.assertIn("branches: [master]", text)
-        # every push to master refreshes the published skills, not only skill edits
-        self.assertIn('push:\n    branches: [master]\n  schedule:', text)
-        self.assertNotIn("paths:", text)
+        # Badge updates wait for a successful Release workflow run and audit
+        # the released commit; a daily schedule also refreshes master.
+        self.assertIn("workflow_run:", text)
+        self.assertIn('workflows: ["Release"]', text)
+        self.assertIn("types: [completed]", text)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", text)
+        self.assertIn("github.event_name == 'schedule'", text)
+        self.assertIn("github.ref == 'refs/heads/master'", text)
+        self.assertIn("ref: ${{ github.event.workflow_run.head_sha || github.ref }}", text)
+        self.assertIn('  schedule:\n    - cron: "17 4 * * *"', text)
+        self.assertNotIn("push:", text)
+        self.assertNotIn("workflow_dispatch:", text)
         # one audit per skill folder, discovered rather than hard-coded
         self.assertIn("tools/list_skills.py", text)
         self.assertIn("matrix:", text)
@@ -130,9 +138,13 @@ class Repository(unittest.TestCase):
         self.assertIn('security/badges/$SKILL', text)
         self.assertNotIn("--skill \"${{ matrix.skill }}\"", text)
         self.assertIn("merge-multiple: true", text)
-        # the audit jobs never receive the workflow token
-        self.assertNotIn("GITHUB_TOKEN", text)
-        self.assertNotIn("github.token", text)
+        # Audit jobs never receive the workflow token; only the final push
+        # step does, after badge verification has finished.
+        verify = text.index("python3 tools/verify_badges.py")
+        token = text.index("GITHUB_TOKEN: ${{ github.token }}")
+        self.assertLess(verify, token)
+        self.assertNotIn("github.token", text[:verify])
+        self.assertNotIn("GITHUB_TOKEN: ${{ github.token }}", text[:verify])
         # publish only allowlisted badge artifacts, verified before switching branches
         self.assertIn("tools/verify_badges.py", text)
         self.assertLess(text.index("tools/verify_badges.py"), text.index("git checkout -B badges"))
@@ -156,6 +168,7 @@ class Repository(unittest.TestCase):
         rel = os.path.join(".github", "workflows", "release.yml")
         self.assertTrue(os.path.exists(os.path.join(ROOT, rel)), rel)
         text = self.read(rel)
+        self.assertTrue(text.startswith("name: Release\n"))
         self.assertIn("tags: [\"v*.*.*\"]", text)
         self.assertIn("workflow_dispatch:", text)
         self.assertIn("permissions:\n      contents: write", text)
@@ -186,8 +199,8 @@ class Repository(unittest.TestCase):
             self.assertNotIn("ubuntu-latest", text, name)
             self.assertIn("Install Git 2.46+", text, name)
         self.assertEqual(expected, found)
-        # Checkouts drop persisted git credentials except in the badge-pushing job.
-        counts = {"ci.yml": 1, "security.yml": 2, "release.yml": 1}
+        # Checkouts drop persisted git credentials; only the final push step receives the token.
+        counts = {"ci.yml": 1, "security.yml": 3, "release.yml": 1}
         for name, count in counts.items():
             text = self.read(os.path.join(".github", "workflows", name))
             self.assertEqual(count, text.count("persist-credentials: false"), name)
