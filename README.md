@@ -43,8 +43,9 @@ without installation.
 ## Requirements
 
 - Python 3.8 or newer (standard library only).
-- Git 2.38+ for merge conflict previews (`git merge-tree --write-tree`) and
-  `git rebase --update-refs`. Newer features are detected when used:
+- Git 2.46+ (the helpers use `git config get`/`set`; merge conflict previews
+  with `git merge-tree --write-tree` and `git rebase --update-refs` need
+  2.38+). Newer features are detected when used:
   `git-worktree repair` (2.29+), `--orphan` worktrees (2.42+), relative
   worktree paths (2.48+), `--empty=drop|keep|stop` for cherry-pick and revert
   (2.45+), `git am --empty`, `git blame --ignore-rev` (2.23+), `git restore`
@@ -305,7 +306,8 @@ instructions stay inside their own folder, and cross-skill handoffs are
 optional prose. The internal `.agents/skills/git-upstream/` skill is
 repository-only, is never published, and may depend on the published skills. It
 tracks upstream Git releases, Conventional Commits versions, and Linux kernel
-documentation, and is the only helper allowed to use the network.
+documentation, checks the skills for deprecated Git usage, and is the only
+helper allowed to use the network.
 
 ## Security audits
 

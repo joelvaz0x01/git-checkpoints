@@ -11,10 +11,10 @@ or a bare `git commit`.
   installing anything; a new published skill needs both. `.agents/skills/git-upstream/`
   is an internal maintenance skill (not published): it reads Git's release notes,
   the Conventional Commits specification and the Linux kernel Documentation the
-  skills paraphrase, and checks the flags, `Git X.Y` gates and standalone-skill
-  integrity of the published skill folders, plus the internal skill's
-  repository references. It is the only helper in the repository that
-  may reach the network.
+  skills paraphrase, and checks the flags, `Git X.Y` gates, deprecated Git
+  usage and standalone-skill integrity of the published skill folders, plus
+  the internal skill's repository references. It is the only helper in the
+  repository that may reach the network.
 
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
 - Helper: `CP="python3 skills/git-checkpoints/scripts/checkpoint.py"`.

@@ -42,8 +42,12 @@ First public release.
   one per published skill, read from the published skills.sh audit results.
 - An internal `.agents/skills/git-upstream/` maintenance skill for tracking Git
   release notes, Conventional Commits versions, and cited Linux kernel
-  documentation, plus standalone-skill validation. It is not published and is
-  the only helper allowed to use the network.
+  documentation, plus standalone-skill validation. `check` scans scripts,
+  tests, workflows and docs for deprecated Git usage and fails on it. It is not
+  published and is the only helper allowed to use the network.
+- Helpers require Git 2.46+ and use the current `git config get`/`set`
+  subcommands and `git ls-remote --branches` instead of the deprecated
+  operation modes, key/value config spelling and `--heads` option.
 - Repository rules, CI, and a hermetic unit suite run on Python 3.8 and 3.14,
   with portable rule blocks for agents that cannot load skills.
 

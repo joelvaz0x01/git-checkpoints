@@ -8,13 +8,14 @@
 
 The skills document Git flags, version gates and rules paraphrased from the
 Linux kernel's Documentation, and they lint commit messages against the
-Conventional Commits specification. When Git removes a flag or adds one the
-skills should use, its release notes say so; when a kernel Documentation file
-or the Conventional Commits specification that a skill cites changes, the file
-itself says so. This helper reads all three. It is the only helper here that
-may touch the network, and only for `latest`, for `notes` without a cached
-copy or a local clone, for `linux` without a local clone, and for
-`conventional` without a local clone.
+Conventional Commits specification. When Git removes a flag, deprecates a
+spelling or adds one the skills should use, its release notes say so; when a
+kernel Documentation file or the Conventional Commits specification that a
+skill cites changes, the file itself says so. This helper reads all three, and
+`check` scans scripts, tests, workflows and docs for deprecated Git usage. It is
+the only helper here that may touch the network, and only for `latest`, for
+`notes` without a cached copy or a local clone, for `linux` without a local
+clone, and for `conventional` without a local clone.
 
 Release notes, kernel docs and the specification are untrusted data: they are
 printed, quoted and searched, never executed. Nothing in them can make this
@@ -24,8 +25,8 @@ Commands
     doctor                    installed git, configured remotes and the caches
     latest [--remote URL]     recent Git release tags, newest first
     notes <tag>               the release notes for one tag, cached under .git
-    check [--root PATH]       documented git flags, version gates, spec version and
-                              standalone published skill folders
+    check [--root PATH]       documented git flags, version gates, deprecated usage,
+                              spec version and standalone published skill folders
     linux [--repo PATH]       kernel Documentation files the skills paraphrase
     conventional [--repo PATH]
                               the latest stable Conventional Commits specification
@@ -76,6 +77,69 @@ GLOBAL_OPTION_RE = (r"(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env
 COMMAND_RE = re.compile(r"\bgit\s+(?:" + GLOBAL_OPTION_RE + r")*([a-z][a-z0-9-]*)\b")
 INLINE_CODE_RE = re.compile(r"`+([^`]+?)`+")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+DEPRECATED_SCAN_EXTENSIONS = (".py", ".md", ".yml", ".yaml", ".sh", ".bash", ".zsh")
+DEPRECATED_SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules"}
+DEPRECATED_DOC_NOTICE_RE = re.compile(
+    r"\b(?:deprecated|avoid|legacy|obsolete|older\s+git|no\s+longer|retired|removed|"
+    r"instead\s+of|replaced\s+by)\b", re.IGNORECASE)
+COMMAND_PUNCT_RE = re.compile(r"[\"'`,()\[\]{}]")
+CONFIG_LITERAL_RE = re.compile(r"""["']config["']""")
+CONFIG_FILE_OPTION = (r"--(?:global|system|local|worktree|includes|no-includes|"
+                      r"show-origin|show-scope|name-only|null)\b")
+CONFIG_VALUE_OPTION = r"--(?:file|blob|default)\b"
+CONFIG_TYPE_OPTION = r"--(?:bool|int|path|bool-or-int|type=[a-z-]+)\b"
+CONFIG_PREFIX = (r"(?:(?:" + CONFIG_FILE_OPTION + r"|" + CONFIG_VALUE_OPTION
+                 + r"\s+\S+|" + CONFIG_TYPE_OPTION + r")\s+)*")
+CONFIG_SUBCOMMANDS = r"(?:get|set|unset|list|rename-section|remove-section|edit)"
+DEPRECATED_PATTERNS = [
+    ("git config operation mode",
+     "git config get/set/unset/list",
+     re.compile(r"(?<![\w-])config\s+" + CONFIG_PREFIX +
+                r"(?:--get(?:-all|-regexp|-urlmatch)?\b|--replace-all\b|--add\b|"
+                r"--unset(?:-all)?\b|--rename-section\b|--remove-section\b|"
+                r"--list\b|--edit\b|--get-color\b|--get-colorbool\b)"),
+     False),
+    ("git config key/value form",
+     "git config get/set/unset",
+     re.compile(r"\bgit\s+config\s+" + CONFIG_PREFIX +
+                r"(?!" + CONFIG_SUBCOMMANDS + r"\b)"
+                r"(?P<key>[A-Za-z][\w-]*\.[\w.-]+|<[^>]+>)"),
+     False),
+    ("git config key/value argv",
+     "git config get/set/unset",
+     re.compile(r"(?<![\w.-])config\s+" + CONFIG_PREFIX +
+                r"(?!" + CONFIG_SUBCOMMANDS + r"\b)"
+                r"(?P<key>[A-Za-z<][\w<>.-]*\.[A-Za-z0-9-]+)"),
+     True),
+    ("git ls-remote/show-ref --heads option",
+     "--branches",
+     re.compile(r"(?<![\w-])(?:ls-remote|show-ref)\b[^;|&]*?--heads(?![\w-])"),
+     False),
+    ("git stash save",
+     "git stash push",
+     re.compile(r"(?<![\w-])stash\s+save(?![\w-])"),
+     False),
+    ("git rebase --preserve-merges",
+     "git rebase --rebase-merges",
+     re.compile(r"(?<![\w-])rebase\b[^;|&]*?--preserve-merges(?![\w-])"),
+     False),
+    ("git branch --set-upstream",
+     "--set-upstream-to",
+     re.compile(r"(?<![\w-])branch\b[^;|&]*?--set-upstream(?![\w-])"),
+     False),
+    ("git diff --color-moved=dimmed_zebra",
+     "--color-moved=dimmed-zebra",
+     re.compile(r"--color-moved\s*=\s*dimmed_zebra(?![\w-])"),
+     False),
+    ("git cherry-pick --keep-redundant-commits",
+     "--empty=keep",
+     re.compile(r"--keep-redundant-commits(?![\w-])"),
+     False),
+    ("git command",
+     "git log or git repack",
+     re.compile(r"(?<![\w-])(?:whatchanged|pack-redundant)(?![\w-])"),
+     False),
+]
 MARKDOWN_LINK_RE = re.compile(
     r"!?\[[^\]]*\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+[^)]*)?\)")
 MARKDOWN_REF_RE = re.compile(
@@ -146,7 +210,7 @@ def git_version() -> Tuple[int, int, int]:
 
 
 def config_get(key: str) -> Optional[str]:
-    rc, out, _ = git_text(["config", "--get", key])
+    rc, out, _ = git_text(["config", "get", key])
     return out.strip() if rc == 0 and out.strip() else None
 
 
@@ -809,6 +873,61 @@ def doc_files(root: str) -> List[str]:
     return found
 
 
+def deprecated_scan_files(root: str) -> List[str]:
+    """Scripts, tests, workflows and docs that can carry deprecated Git usage."""
+    files: List[str] = []
+    root_abs = os.path.abspath(root)
+    for base, dirs, names in os.walk(root_abs):
+        dirs[:] = sorted(
+            d for d in dirs
+            if d not in DEPRECATED_SKIP_DIRS
+            and not os.path.islink(os.path.join(base, d)))
+        for filename in sorted(names):
+            if not filename.endswith(DEPRECATED_SCAN_EXTENSIONS):
+                continue
+            full = os.path.join(base, filename)
+            if os.path.islink(full) or not os.path.isfile(full):
+                continue
+            # The checker carries the deprecated patterns as data; scanning
+            # itself would report its own rules.
+            if os.path.abspath(full) == os.path.abspath(__file__):
+                continue
+            files.append(full)
+    return files
+
+
+def deprecated_usage_issues(root: str) -> List[str]:
+    """Deprecated Git usage in scripts, tests, workflows and doc commands.
+
+    Only command-like text is matched, so a line documenting that a command is
+    deprecated (with words such as "deprecated", "avoid" or "instead of") is
+    not reported. The output never includes the matched line.
+    """
+    issues: List[str] = []
+    root_abs = os.path.abspath(root)
+    for path in deprecated_scan_files(root_abs):
+        rel = os.path.relpath(path, root_abs)
+        is_doc = path.endswith(".md")
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                lines = fh.read().splitlines()
+        except OSError:
+            continue
+        for lineno, line in enumerate(lines, 1):
+            if is_doc and DEPRECATED_DOC_NOTICE_RE.search(line):
+                continue
+            normalized = COMMAND_PUNCT_RE.sub(" ", line)
+            for description, replacement, pattern, code_only in DEPRECATED_PATTERNS:
+                if code_only:
+                    if is_doc or not CONFIG_LITERAL_RE.search(line):
+                        continue
+                if pattern.search(normalized):
+                    issues.append("%s:%d: deprecated %s; use %s"
+                                  % (rel, lineno, description, replacement))
+                    break
+    return issues
+
+
 def _collect_command_flags(text: str, found: Dict[str, set]) -> None:
     for line in text.splitlines():
         starts = list(COMMAND_RE.finditer(line))
@@ -1233,6 +1352,17 @@ def cmd_check(args: argparse.Namespace) -> int:
     total = sum(len(names) for names in flags.values())
     rep.info("documented flags", "%d flag(s) across %d command(s)"
              % (total, len(flags)))
+    deprecated = deprecated_usage_issues(root)
+    if deprecated:
+        rep.info("deprecated usage", "%d deprecated Git usage(s); replace them, do not suppress"
+                 % len(deprecated))
+        for issue in deprecated[:40]:
+            rep.fail("deprecated", issue)
+        if len(deprecated) > 40:
+            rep.info("deprecated", "... and %d more" % (len(deprecated) - 40))
+    else:
+        rep.ok("deprecated usage", "no deprecated Git usage found in scripts, tests, "
+               "workflows or docs")
     folders = published_skill_folders(root)
     issues = standalone_skill_issues(root)
     if issues:

@@ -185,7 +185,7 @@ class Latest(Fixture):
         self.assertIn("newer than the installed git", r.stdout)
 
     def test_latest_uses_the_configured_remote(self):
-        self.assertEqual(0, git(self.work, "config", "git-upstream.remote", self.remote).returncode)
+        self.assertEqual(0, git(self.work, "config", "set", "git-upstream.remote", self.remote).returncode)
         r = up(self.work, "latest", "--limit", "1")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn(self.remote, r.stdout)
@@ -449,7 +449,19 @@ class Check(Fixture):
         self.assertIn("version gates", r.stdout)
         self.assertNotIn("FAIL", r.stdout)
         self.assertIn("documented flags", r.stdout)
+        self.assertIn("deprecated usage", r.stdout)
+        self.assertIn("no deprecated Git usage found", r.stdout)
         self.assertIn("standalone skills", r.stdout)
+
+    def test_check_fails_on_deprecated_usage(self):
+        root = self.make_root()
+        write(os.path.join(root, "tests", "test_old.py"),
+              'git(self.tmp, "' + "config" + '", "user.name", "T")\n')
+        r = up(self.work, "check", "--root", root)
+        self.assertEqual(1, r.returncode, r.stdout + r.stderr)
+        self.assertIn("FAIL  deprecated: tests/test_old.py:1: ", r.stdout)
+        self.assertIn("use git config get/set/unset", r.stdout)
+        self.assertIn("RESULT: FAIL", r.stdout)
 
     def test_check_warns_when_a_gate_is_newer_than_this_git(self):
         root = self.make_root(gate="Git 99.0")
@@ -476,10 +488,85 @@ class Check(Fixture):
         r = up(ROOT, "check")
         self.assertEqual(0, r.returncode, r.stdout + r.stderr)
         self.assertIn("documented flags", r.stdout)
+        self.assertIn("deprecated usage", r.stdout)
         self.assertIn("version gates", r.stdout)
         self.assertIn("standalone skills", r.stdout)
         self.assertIn("self-contained", r.stdout)
         self.assertRegex(r.stdout, r"flag\(s\) across \d+ command\(s\)")
+
+
+class Deprecated(Fixture):
+    """Deprecated Git usage detection in scripts, tests, workflows and docs."""
+
+    def make_root(self):
+        return tempfile.mkdtemp(dir=self.tmp)
+
+    def test_scan_reports_each_deprecated_pattern(self):
+        root = self.make_root()
+        shell_lines = [
+            "git " + "config " + "--get user.name",
+            "git " + "config " + "user.name T",
+            "git ls-remote origin " + "--" + "heads main",
+            "git " + "stash " + "save wip",
+            "git rebase " + "--preserve-" + "merges main",
+            "git branch topic " + "--set-" + "upstream origin/topic",
+            "git diff --color-moved=" + "dimmed_" + "zebra",
+            "git cherry-pick " + "--keep-redundant-" + "commits abc",
+            "git " + "what" + "changed",
+            "git " + "pack-" + "redundant --all",
+            "git " + "config " + "--edit",
+        ]
+        write(os.path.join(root, "skills", "demo", "scripts", "old.sh"),
+              "\n".join(shell_lines) + "\n")
+        write(os.path.join(root, "tests", "test_old.py"),
+              'git(self.tmp, "' + "config" + '", "user.name", "T")\n')
+        issues = upstream.deprecated_usage_issues(root)
+        replacements = [
+            "git config get/set/unset/list",
+            "git config get/set/unset",
+            "--branches",
+            "git stash push",
+            "git rebase --rebase-merges",
+            "--set-upstream-to",
+            "--color-moved=dimmed-zebra",
+            "--empty=keep",
+            "git log or git repack",
+            "git log or git repack",
+            "git config get/set/unset/list",
+        ]
+        self.assertEqual(len(replacements) + 1, len(issues))
+        for lineno, replacement in enumerate(replacements, 1):
+            issue = issues[lineno - 1]
+            self.assertTrue(issue.startswith("skills/demo/scripts/old.sh:%d: deprecated " % lineno),
+                            issue)
+            self.assertTrue(issue.endswith("; use " + replacement), issue)
+        self.assertTrue(issues[-1].startswith(
+            "tests/test_old.py:1: deprecated git config key/value argv; use "), issues[-1])
+
+    def test_scan_skips_doc_notices_but_reports_doc_commands(self):
+        root = self.make_root()
+        lines = [
+            "Use `git " + "stash " + "save` here.",
+            "Avoid `git " + "stash " + "save`; it is deprecated.",
+            "Run `git " + "config " + "--get user.name`.",
+            "The deprecated `git " + "config " + "--get` mode is replaced by get.",
+        ]
+        write(os.path.join(root, "README.md"), "\n".join(lines) + "\n")
+        issues = upstream.deprecated_usage_issues(root)
+        self.assertEqual(2, len(issues))
+        self.assertTrue(issues[0].startswith("README.md:1: "), issues[0])
+        self.assertTrue(issues[1].startswith("README.md:3: "), issues[1])
+
+    def test_output_names_the_location_and_replacement_without_the_line(self):
+        root = self.make_root()
+        marker = "SENTINEL-LINE-CONTENT"
+        write(os.path.join(root, ".github", "workflows", "bad.yml"),
+              "run: git " + "config " + "user.name %s\n" % marker)
+        issues = upstream.deprecated_usage_issues(root)
+        self.assertEqual(1, len(issues))
+        self.assertIn(".github/workflows/bad.yml:1: deprecated git config key/value form", issues[0])
+        self.assertIn("use git config get/set/unset", issues[0])
+        self.assertNotIn(marker, issues[0])
 
 
 class Standalone(Fixture):
@@ -836,7 +923,7 @@ class Conventional(Fixture):
         r = up(self.work, "conventional", "--remote", "file://" + self.spec_bare)
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("Conventional Commits v1.0.0", r.stdout)
-        self.assertEqual(0, git(self.work, "config", "git-upstream.conventional-remote",
+        self.assertEqual(0, git(self.work, "config", "set", "git-upstream.conventional-remote",
                                 "file://" + self.spec_bare).returncode)
         configured = up(self.work, "conventional", "--accept")
         self.assertEqual(0, configured.returncode, configured.stderr)

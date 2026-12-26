@@ -46,7 +46,10 @@ notes; `--section` narrows to a section such as `UI, Workflows & Features` or
 
 `check` is the local half: it collects every `git <command> --flag` the
 documentation names, every `Git X.Y` version gate it claims, and reports them
-against the installed Git. It also validates every published skill folder
+against the installed Git. It also scans scripts, tests, workflows and docs for
+deprecated Git usage and reports each occurrence as `FAIL deprecated`; replace
+the usage with the current command instead of suppressing the scan. It also
+validates every published skill folder
 under `skills/` as standalone: every relative Markdown link must resolve
 inside its own folder, no doc or script may name another skill's path or the
 repository-only internal skill, symlinks must stay inside the folder, and each
@@ -93,8 +96,8 @@ upstream state or a release, also run `latest` and `check --notes <tag>` for
 the newest relevant tag, plus `linux` when a kernel Documentation file is
 tracked and `conventional` when the Conventional Commits specification may
 have changed. Evaluate whether any documented flag, version gate, helper
-constant, skill trigger, standalone-skill issue or repository document needs
-to change. If nothing does, report the commands run and the versions checked
+constant, skill trigger, deprecated Git usage, standalone-skill issue or
+repository document needs to change. If nothing does, report the commands run and the versions checked
 instead of editing files. If something does, follow
 [`references/updating-skills.md`](references/updating-skills.md), change the
 prose and code together, run the tests, and commit locally naming the Git
@@ -197,6 +200,10 @@ in that case the claim cannot have been checked locally at all.
   a published skill must not reference the internal `git-upstream` skill. The
   internal `git-upstream` skill is the only exception: it is repository-only
   and may depend on the published skills.
+- When `check` reports `FAIL deprecated`, replace the old Git spelling in
+  scripts, tests, workflows and docs with the current command and update the
+  tests; do not silence the scan. Documentation lines that explicitly mark a
+  spelling as deprecated or to avoid are notices, not usage to report.
 - Do not fetch during a task that only asked for a rebase, merge or recovery.
   This skill is the one that reads upstream, on purpose.
 

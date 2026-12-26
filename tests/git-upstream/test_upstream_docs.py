@@ -68,6 +68,17 @@ class Docs(unittest.TestCase):
                        "may depend on the published skills"):
             self.assertIn(phrase, ref, phrase)
 
+    def test_deprecated_usage_scan_is_documented(self):
+        text = " ".join(read("SKILL.md").split())
+        for phrase in ("deprecated Git usage", "FAIL deprecated",
+                       "replace the usage with the current command instead of suppressing the scan",
+                       "do not silence the scan"):
+            self.assertIn(phrase, text, phrase)
+        ref = " ".join(read(os.path.join("references", "updating-skills.md")).split())
+        for phrase in ("deprecated Git usage", "FAIL deprecated",
+                       "notice, not usage to report", "never suppress the scan"):
+            self.assertIn(phrase, ref, phrase)
+
     def test_this_skill_is_internal_not_published(self):
         self.assertFalse(os.path.exists(os.path.join(SKILLS, "git-upstream")))
         self.assertFalse(os.path.islink(SKILL))

@@ -52,6 +52,13 @@ network, set `git-upstream.remote` to a local mirror or pass `--repo <clone>` to
 - every `git <command> --flag` the documentation names, by command;
 - every `Git X.Y` gate the documentation claims.
 
+It also scans scripts, tests, workflows and docs for deprecated Git usage and
+reports each occurrence as `FAIL deprecated`, naming the file, line and current
+command without echoing the line. A doc line that explicitly marks a spelling
+as deprecated or to avoid is a notice, not usage to report. Replace the
+deprecated spelling in code, tests, workflows and docs with the current command
+and update the tests; never suppress the scan.
+
 `check` validates every published skill folder under `skills/` as a
 standalone directory. It fails when a relative Markdown link leaves that
 folder or does not resolve there, when a doc or script names another skill's
@@ -123,7 +130,12 @@ For a flag that was removed or changed:
   the feature unconditional, not to the version that announced it.
 - If a flag is renamed, document the new name and keep the old one only as a
   pointer for users on older Git; the gate is the version where the new name
-  works.
+  works. The old spelling may appear as a deprecation notice in docs, never as
+  a working command in scripts, tests, workflows or runnable examples.
+- When a Git release deprecates or removes an invocation form, migrate every
+  helper, test, workflow and doc example to the current form and remove the
+  old compatibility branch unless a documented supported version still needs
+  it; `check` reports remaining deprecated usage as `FAIL deprecated`.
 
 For a new feature worth using:
 
