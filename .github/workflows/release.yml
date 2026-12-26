@@ -3,28 +3,22 @@ name: Release
 "on":
   push:
     tags: ["v*.*.*"]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Existing release tag to publish or complete (e.g. v1.4.0)"
-        required: true
-        type: string
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Publish ${{ inputs.tag || github.ref_name }}
+    name: Publish ${{ github.ref_name }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
-          fetch-depth: 1
+          ref: ${{ github.ref }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
@@ -36,9 +30,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git
           git --version
+      - name: Require the tag commit on master
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/master; then
+            echo "release tag must point to a commit on master" >&2
+            exit 1
+          fi
       - name: Extract the changelog section for the tag
         env:
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           python3 skills/git-checkpoints/scripts/checkpoint.py release-notes \
@@ -46,7 +48,7 @@ jobs:
       - name: Publish the GitHub Release
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           python3 .github/scripts/publish_release.py \

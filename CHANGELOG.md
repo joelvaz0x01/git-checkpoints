@@ -36,8 +36,9 @@ First public release.
   releases. `.agents/skills/<name>` symlinks expose every published skill in a
   checkout.
 - A release workflow that publishes the matching `CHANGELOG.md` section as the
-  GitHub Release description when a version tag is pushed, using the REST API
-  and `GITHUB_TOKEN` without `gh` or third-party actions.
+  GitHub Release description when a version tag pointing to a commit on
+  `master` is pushed, using the REST API and `GITHUB_TOKEN` without `gh` or
+  third-party actions.
 - Security badge workflow and badges for Gen Agent Trust Hub, Socket, and Snyk,
   one per published skill, read from the published skills.sh audit results.
 - An internal `.agents/skills/git-upstream/` maintenance skill for tracking Git
@@ -49,7 +50,8 @@ First public release.
   subcommands and `git ls-remote --branches` instead of the deprecated
   operation modes, key/value config spelling and `--heads` option.
 - Repository rules, CI, and a hermetic unit suite run on Python 3.8 and 3.14,
-  with portable rule blocks for agents that cannot load skills.
+  with portable rule blocks for agents that cannot load skills. CI runs on
+  every branch except the generated `badges` branch.
 
 ### Security
 

@@ -2,8 +2,9 @@ name: CI
 
 "on":
   push:
-    branches: [master]
+    branches-ignore: [badges]
   pull_request:
+    branches-ignore: [badges]
 
 permissions:
   contents: read
@@ -11,6 +12,7 @@ permissions:
 jobs:
   test:
     name: Python ${{ matrix.python }}
+    if: github.ref_name != 'badges' && github.head_ref != 'badges'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

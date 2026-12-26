@@ -170,9 +170,16 @@ class Repository(unittest.TestCase):
         text = self.read(rel)
         self.assertTrue(text.startswith("name: Release\n"))
         self.assertIn("tags: [\"v*.*.*\"]", text)
-        self.assertIn("workflow_dispatch:", text)
+        self.assertNotIn("workflow_dispatch:", text)
+        self.assertNotIn("inputs.", text)
         self.assertIn("permissions:\n      contents: write", text)
         self.assertIn("persist-credentials: false", text)
+        self.assertIn("fetch-depth: 0", text)
+        self.assertIn("refs/heads/master:refs/remotes/origin/master", text)
+        self.assertIn("git merge-base --is-ancestor", text)
+        self.assertIn("release tag must point to a commit on master", text)
+        self.assertLess(text.index("Require the tag commit on master"),
+                        text.index("GITHUB_TOKEN: ${{ github.token }}"))
         self.assertIn("checkpoint.py release-notes", text)
         self.assertIn("publish_release.py", text)
         self.assertIn("${{ github.token }}", text)
@@ -182,6 +189,14 @@ class Repository(unittest.TestCase):
         script = self.read(os.path.join(".github", "scripts", "publish_release.py"))
         self.assertIn("HTTPRedirectHandler", script)
         self.assertNotIn("gh ", script)
+
+    def test_ci_runs_on_any_branch_except_badges(self):
+        text = self.read(os.path.join(".github", "workflows", "ci.yml"))
+        self.assertIn('"on":\n  push:\n    branches-ignore: [badges]\n'
+                      '  pull_request:\n    branches-ignore: [badges]', text)
+        self.assertNotIn("branches: [master]", text)
+        self.assertNotIn("workflow_dispatch:", text)
+        self.assertIn("if: github.ref_name != 'badges' && github.head_ref != 'badges'", text)
 
     def test_workflows_use_current_actions_and_runners(self):
         expected = {
