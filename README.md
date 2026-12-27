@@ -25,7 +25,7 @@ no forge account or token, and do not use the network. They exit `0` on success,
 | [git-recover](skills/git-recover/SKILL.md) | Find unreachable commits, blobs, and files, then rescue them without moving `HEAD`. |
 | [git-undo](skills/git-undo/SKILL.md) | Snapshot work and choose safely between restore, reset, revert, clean, and branch-pointer changes. |
 | [git-stash](skills/git-stash/SKILL.md) | Plan and inspect stashes, verify an apply, and refuse to drop work that is not retained. |
-| [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, control publish authorization and pull/push strategies, repair tracking, and verify rewrites before `--force-with-lease`. |
+| [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, control publish authorization and pull/push strategies, optionally manage the remote online until stopped, repair tracking, and verify rewrites before `--force-with-lease`. |
 
 ## Install
 
@@ -300,16 +300,27 @@ python3 skills/git-remote/scripts/remote_guard.py plan push origin feature
 python3 skills/git-remote/scripts/remote_guard.py plan push --rewrite origin feature
 python3 skills/git-remote/scripts/remote_guard.py verify origin feature
 python3 skills/git-remote/scripts/remote_guard.py verify --rewrite origin feature --expect <oid>
+python3 skills/git-remote/scripts/remote_guard.py online status
+python3 skills/git-remote/scripts/remote_guard.py online enable
+python3 skills/git-remote/scripts/remote_guard.py online fetch origin
+python3 skills/git-remote/scripts/remote_guard.py online pull --ff-only
+python3 skills/git-remote/scripts/remote_guard.py online push origin feature
+python3 skills/git-remote/scripts/remote_guard.py online disable
 ```
 
-The helper is read-only: it never fetches, pulls, pushes, prunes, or reaches
-the network. `git-remote` also owns the publish gate: a local commit does not
-authorize a push, and a request covers only the named remote and branch.
-`plan pull` requires an explicit strategy and refuses a dirty tree, in-progress
-operation, missing or gone upstream, or unresolved divergence. `plan push`
-uses an explicit refspec and `-u` on a first push, blocks non-fast-forward
-pushes, and prints a pinned `--force-with-lease` command only after `--rewrite`
-checks pass.
+The doctor, inspect, plan and verify commands are read-only: they never fetch,
+pull, push, prune, write files, or reach the network. `git-remote` also owns the
+publish gate: a local commit does not authorize a push, and a request covers
+only the named remote and branch. Optional online management is opt-in: ask the
+user whether they want git-remote to manage local remote state and the online
+remote, then run `online enable` only after an explicit yes. While the local
+marker is enabled, `online fetch`, `online pull` and `online push` run the same
+gates and then execute until the user asks to stop, when `online disable` ends
+the standing permission. `plan pull` requires an explicit strategy and refuses a
+dirty tree, in-progress operation, missing or gone upstream, or unresolved
+divergence. `plan push` uses an explicit refspec and `-u` on a first push,
+blocks non-fast-forward pushes, and prints a pinned `--force-with-lease` command
+only after `--rewrite` checks pass.
 
 ## Platform support
 

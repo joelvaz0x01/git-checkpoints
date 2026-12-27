@@ -11,9 +11,8 @@ Notable changes to this project are documented here. The format follows
 - A standalone `git-remote` skill for inspecting remotes and upstream
   tracking, fetching with prune safely, gating pulls and pushes, handling fork
   remotes and tracking repair, and verifying rewritten branches before a pinned
-  `--force-with-lease` push. It owns the remote publish gate: a local commit
-  does not authorize a push, and a request covers only the named remote and
-  branch.
+  `--force-with-lease` push. It owns the publish gate, and an optional
+  user-requested online mode runs gated fetch, pull and push until stopped.
 
 ### Changed
 

@@ -3,11 +3,13 @@
 # Copyright 2026 Joel Vaz
 # SPDX-License-Identifier: MIT
 
-"""remote_guard: doctor, inspect, plan and verify.
+"""remote_guard: doctor, inspect, plan, verify and opt-in online management.
 
 Every test runs the real CLI in throwaway repositories with a local bare
 remote, because tracking, ahead/behind/diverged and gone states are Git's own
-ref and config state. The helper is read-only and never reaches the network.
+ref and config state. Planning commands are read-only and never reach the
+network; online tests exercise execution against the local bare remote only
+after the opt-in marker is enabled.
 """
 import os
 import shlex
@@ -108,7 +110,7 @@ class Cli(Base):
         self.assertIn("choose a plan command", r.stderr)
 
     def test_parser_lists_the_documented_commands(self):
-        self.assertEqual({"doctor", "inspect", "plan", "verify"},
+        self.assertEqual({"doctor", "inspect", "plan", "verify", "online"},
                          set(remote_guard.COMMANDS))
         args = remote_guard.build_parser().parse_args(
             ["plan", "pull", "--ff-only", "origin", "main"])
@@ -116,6 +118,10 @@ class Cli(Base):
         self.assertEqual("ff-only", args.strategy)
         args = remote_guard.build_parser().parse_args(
             ["verify", "--rewrite", "--expect", "a" * 40, "origin", "main"])
+        self.assertTrue(args.rewrite)
+        args = remote_guard.build_parser().parse_args(
+            ["online", "push", "--rewrite", "origin", "main"])
+        self.assertEqual("push", args.online_command)
         self.assertTrue(args.rewrite)
 
     def test_outside_a_repository_is_a_usage_error(self):
@@ -126,6 +132,7 @@ class Cli(Base):
             "inspect": [],
             "plan": ["fetch", "origin"],
             "verify": ["origin", "main"],
+            "online": ["status"],
         }
         for command, extra in commands.items():
             r = guard(outside, command, *extra)
@@ -143,6 +150,10 @@ class Cli(Base):
             (["plan", "push", "origin", "a..b"], "invalid branch name"),
             (["plan", "pull"], "--ff-only"),
             (["plan", "pull", "--ff-only", "origin"], "pass both"),
+            (["online"], "choose an online command"),
+            (["online", "fetch"], "remote"),
+            (["online", "pull"], "--ff-only"),
+            (["online", "push", "origin"], "branch"),
             (["verify", "origin", "main", "--expect", "a" * 40],
              "--expect requires --rewrite"),
         ]
@@ -653,6 +664,132 @@ class Verify(Base):
         self.assertIn("no merge base", r.stdout)
 
 
+class OnlineMode(Base):
+    def enable(self):
+        r = guard(self.tmp, "online", "enable")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        return r
+
+    def test_status_defaults_disabled_and_enable_disable_only_touch_local_state(self):
+        before_refs = git(self.tmp, "for-each-ref",
+                          "--format=%(refname) %(objectname)").stdout
+        before_status = git(self.tmp, "status", "--porcelain").stdout
+        r = guard(self.tmp, "online", "status")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("online: disabled", r.stdout)
+
+        r = self.enable()
+        self.assertIn("online: enabled", r.stdout)
+        self.assertIn("until online disable", r.stdout)
+        r = guard(self.tmp, "online", "status")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("online: enabled", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "git-remote-online")))
+        self.assertEqual(before_refs, git(self.tmp, "for-each-ref",
+                                          "--format=%(refname) %(objectname)").stdout)
+        self.assertEqual(before_status, git(self.tmp, "status", "--porcelain").stdout)
+
+        r = guard(self.tmp, "online", "disable")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("online: disabled", r.stdout)
+        r = guard(self.tmp, "online", "status")
+        self.assertIn("online: disabled", r.stdout)
+        r = guard(self.tmp, "online", "disable")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("already disabled", r.stdout)
+
+    def test_online_commands_refuse_to_run_without_opt_in(self):
+        self.push_from_publisher("remote.txt", "remote\n")
+        remote_sha = self.remote_branch_sha()
+        self.commit_in(self.tmp, "local.txt", "local\n", "feat: local")
+        before_head = self.head()
+        for args in (["online", "fetch", "origin"],
+                     ["online", "pull", "--ff-only"],
+                     ["online", "push", "origin", "main"]):
+            r = guard(self.tmp, *args)
+            self.assertEqual(1, r.returncode, args)
+            self.assertIn("FAIL  online: disabled", r.stdout, args)
+        self.assertEqual(before_head, self.head())
+        self.assertEqual(remote_sha, self.remote_branch_sha())
+
+    def test_online_fetch_and_pull_update_tracking_and_worktree(self):
+        self.enable()
+        self.push_from_publisher("remote.txt", "remote\n")
+        r = guard(self.tmp, "online", "fetch", "origin")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("ok    executed: git fetch --prune --atomic origin", r.stdout)
+        self.assertEqual(
+            self.remote_branch_sha(),
+            git(self.tmp, "rev-parse", "refs/remotes/origin/main").stdout.strip())
+        r = guard(self.tmp, "online", "pull", "--ff-only")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("ok    executed: git pull --ff-only origin main", r.stdout)
+        self.assertEqual(self.remote_branch_sha(), self.head())
+        with open(os.path.join(self.tmp, "remote.txt"), encoding="utf-8") as fh:
+            self.assertEqual("remote\n", fh.read())
+
+    def test_online_pull_blocks_dirty_worktree_without_executing(self):
+        self.enable()
+        self.push_from_publisher("remote.txt", "remote\n")
+        r = guard(self.tmp, "online", "fetch", "origin")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.write("dirty.txt", "keep\n")
+        before_head = self.head()
+        r = guard(self.tmp, "online", "pull", "--ff-only")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("FAIL  online: not executed: pull plan is blocked", r.stdout)
+        self.assertEqual(before_head, self.head())
+        with open(os.path.join(self.tmp, "dirty.txt"), encoding="utf-8") as fh:
+            self.assertEqual("keep\n", fh.read())
+
+    def test_online_push_updates_the_remote_and_first_push_tracks_upstream(self):
+        self.enable()
+        r = guard(self.tmp, "online", "push", "origin", "main")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("ok    executed: git push origin refs/heads/main:refs/heads/main",
+                      r.stdout)
+        sha = self.commit_in(self.tmp, "local.txt", "local\n", "feat: local")
+        r = guard(self.tmp, "online", "push", "origin", "main")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual(sha, self.remote_branch_sha())
+
+        git(self.tmp, "switch", "-q", "-c", "feature")
+        sha = self.commit_in(self.tmp, "feature.txt", "feature\n", "feat: feature")
+        r = guard(self.tmp, "online", "push", "origin", "feature")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn(
+            "ok    executed: git push -u origin refs/heads/feature:refs/heads/feature",
+            r.stdout)
+        self.assertEqual(sha, git(self.bare, "rev-parse",
+                                  "refs/heads/feature").stdout.strip())
+        r = guard(self.tmp, "verify", "origin", "feature")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+
+    def test_online_push_blocks_divergence_and_rewrites_with_pinned_lease(self):
+        self.enable()
+        self.make_diverged()
+        remote_before = self.remote_branch_sha()
+        r = guard(self.tmp, "online", "push", "origin", "main")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("FAIL  online: not executed: push plan is blocked", r.stdout)
+        self.assertEqual(remote_before, self.remote_branch_sha())
+
+        r = guard(self.tmp, "online", "push", "--rewrite", "origin", "main")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn(
+            "git push --force-with-lease=refs/heads/main:%s origin "
+            "refs/heads/main:refs/heads/main" % remote_before, r.stdout)
+        self.assertEqual(self.head(), self.remote_branch_sha())
+
+    def test_disable_stops_online_commands_immediately(self):
+        self.enable()
+        r = guard(self.tmp, "online", "disable")
+        self.assertEqual(0, r.returncode, r.stderr)
+        r = guard(self.tmp, "online", "fetch", "origin")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("FAIL  online: disabled", r.stdout)
+
+
 class ReadOnly(Base):
     def test_plans_and_inspect_do_not_change_refs_or_worktree(self):
         self.make_diverged()
@@ -669,6 +806,7 @@ class ReadOnly(Base):
             ("plan", "push", "--rewrite", "origin", "main"),
             ("verify", "origin", "main"),
             ("verify", "--rewrite", "origin", "main"),
+            ("online", "status"),
         ]
         for args in commands:
             guard(self.tmp, *args)

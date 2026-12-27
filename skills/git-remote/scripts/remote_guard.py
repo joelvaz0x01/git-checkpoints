@@ -4,14 +4,15 @@
 # SPDX-License-Identifier: MIT
 
 # -*- coding: utf-8 -*-
-"""remote_guard.py - inspect remotes and plan fetch, pull and push safely.
+"""remote_guard.py - inspect, plan and optionally manage fetch, pull and push.
 
 A remote-tracking ref is only as good as the last fetch, and `git pull` and
 `git push` can change a branch or the working tree in ways that are easy to
-regret. This helper is read-only: it inspects remotes and upstream tracking,
-prints the safe fetch, pull and push commands, and gates dirty or ambiguous
-pulls and non-fast-forward pushes. It never fetches, pulls, pushes, prunes or
-reaches the network.
+regret. The planning helper is read-only: it inspects remotes and upstream
+tracking, prints the safe fetch, pull and push commands, and gates dirty or
+ambiguous pulls and non-fast-forward pushes. The optional online mode records
+the user's explicit opt-in in local Git metadata and then runs gated fetch,
+pull and push commands against the remote until the user asks to stop.
 
 Commands
     doctor                  environment, remotes, tracking, worktree and config
@@ -23,8 +24,19 @@ Commands
                             gate a push; --rewrite plans a pinned lease
     verify [--rewrite] [--expect <oid>] <remote> <branch>
                             verify tracking sync, or verify a rewrite first
+    online status           report whether opt-in online management is enabled
+    online enable|disable   opt in after asking the user, or stop immediately
+    online fetch <remote>   run a gated pruned fetch
+    online pull --ff-only|--merge|--rebase [<remote> <branch>]
+                            run a gated pull
+    online push [--rewrite] <remote> <branch>
+                            run a gated push, including a pinned lease rewrite
 
-Exit status: 0 ok, 1 check failed, 2 usage or environment error.
+Planning commands never fetch, pull, push, prune, rewrite a ref, write files
+or reach the network. Online commands refuse to run unless the user's opt-in
+marker is present.
+
+Exit status: 0 ok, 1 check or gate failed, 2 usage or environment error.
 """
 
 from __future__ import annotations
@@ -33,14 +45,16 @@ import argparse
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 OID_RE = re.compile(r"^[0-9a-f]{40,64}$")
 URL_CRED_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)([^/@\s]*@)")
+URL_CRED_ANY = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)([^/@\s]*@)")
 CONFIG_MIN = (2, 46)
 FETCH_ATOMIC_MIN = (2, 31)
 
@@ -72,6 +86,42 @@ def clean(text: str) -> str:
     return CONTROL_RE.sub("?", text)
 
 
+def redact_text(text: str) -> str:
+    return URL_CRED_ANY.sub(r"\1***@", clean(text))
+
+
+def command_text(argv: Sequence[str]) -> str:
+    return " ".join(shlex.quote(part) for part in ["git"] + list(argv))
+
+
+def brief_output(out: bytes, err: bytes, limit: int = 500) -> str:
+    raw = err.decode("utf-8", "replace") if err.strip() else out.decode("utf-8", "replace")
+    text = " ".join(redact_text(raw).split())
+    if len(text) > limit:
+        text = text[:limit] + "..."
+    return text
+
+
+def run_online_git(rep: "Report", argv: Sequence[str]) -> None:
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    try:
+        proc = subprocess.run(["git", "--no-pager"] + list(argv),
+                              stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              env=env)
+    except OSError as e:
+        rep.fail("git", "cannot run git: %s" % e)
+        return
+    command = command_text(argv)
+    if proc.returncode == 0:
+        rep.ok("executed", command)
+        return
+    detail = brief_output(proc.stdout, proc.stderr)
+    message = "%s (git exited %d" % (command, proc.returncode)
+    message += ": " + detail + ")" if detail else ")"
+    rep.fail("executed", message)
+
+
 def repo_info() -> Tuple[Optional[str], str]:
     """(worktree top or None for a bare repository, absolute git directory)."""
     rc, out, err = git_text(["rev-parse", "--absolute-git-dir"])
@@ -92,6 +142,54 @@ def toplevel() -> str:
     if top is None:
         raise GuardError("not inside a working tree (bare repository)")
     return top
+
+
+def common_git_dir(gd: str) -> str:
+    rc, out, _ = git_text(["rev-parse", "--git-common-dir"])
+    if rc != 0 or not out.strip():
+        return gd
+    path = out.strip()
+    if not os.path.isabs(path):
+        path = os.path.abspath(path)
+    return path
+
+
+def online_marker_path(gd: str) -> str:
+    return os.path.join(common_git_dir(gd), "git-remote-online")
+
+
+def online_enabled(gd: str) -> bool:
+    path = online_marker_path(gd)
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode)
+
+
+def write_online_marker(gd: str) -> None:
+    path = online_marker_path(gd)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError as e:
+        raise GuardError("cannot enable online mode: %s" % e)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("enabled\n")
+    except OSError as e:
+        raise GuardError("cannot enable online mode: %s" % e)
+
+
+def remove_online_marker(gd: str) -> bool:
+    path = online_marker_path(gd)
+    if not os.path.lexists(path):
+        return False
+    try:
+        os.unlink(path)
+    except OSError as e:
+        raise GuardError("cannot disable online mode: %s" % e)
+    return True
 
 
 def git_version() -> Tuple[int, int, int]:
@@ -482,6 +580,10 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
              or "unset (pass an explicit --ff-only, --merge or --rebase)")
     rep.info("pull.ff", config_get("pull.ff") or "unset")
     rep.info("fetch.prune", config_get("fetch.prune") or "unset (Git default: false)")
+    if online_enabled(gd):
+        rep.info("online", "enabled (opt-in); online commands may manage local state and the remote")
+    else:
+        rep.info("online", "disabled (planning only)")
 
     if version >= FETCH_ATOMIC_MIN:
         rep.ok("features", "fetch --prune --atomic available")
@@ -625,9 +727,13 @@ def rewrite_checks(rep: Report, local_sha: str, remote_sha: str,
 # ---------------------------------------------------------------------------
 
 
-def cmd_plan_fetch(args: argparse.Namespace) -> int:
+def fetch_argv(remote: str) -> List[str]:
+    return ["fetch", "--prune", "--atomic", remote]
+
+
+def evaluate_fetch(remote_name: str) -> Tuple[Report, List[str]]:
     rep = Report()
-    remote = require_remote(args.remote)
+    remote = require_remote(remote_name)
     report_remote(rep, remote)
     specs = remote_fetch_refspecs(remote)
     if specs:
@@ -640,11 +746,23 @@ def cmd_plan_fetch(args: argparse.Namespace) -> int:
                  "truncated until you deepen with git fetch --unshallow")
     rep.info("safety", "--prune deletes stale remote-tracking refs matching the fetch "
              "refspec; local branches, tags and the worktree stay untouched")
-    rep.info("next", "git fetch --prune --atomic %s" % shlex.quote(remote))
+    argv = fetch_argv(remote)
+    rep.info("next", command_text(argv))
+    return rep, argv
+
+
+def cmd_plan_fetch(args: argparse.Namespace) -> int:
+    rep, _argv = evaluate_fetch(args.remote)
     return finish(rep)
 
 
-def cmd_plan_pull(args: argparse.Namespace) -> int:
+def pull_argv(strategy: str, remote: str, branch: str) -> List[str]:
+    strategy_flag = {"ff-only": "--ff-only", "merge": "--no-rebase",
+                     "rebase": "--rebase"}[strategy]
+    return ["pull", strategy_flag, remote, branch]
+
+
+def evaluate_pull(args: argparse.Namespace) -> Tuple[Report, Optional[List[str]]]:
     if (args.remote is None) != (args.branch is None):
         raise GuardError("pass both <remote> and <branch>, or neither to use the current upstream")
     explicit = args.remote is not None
@@ -727,8 +845,7 @@ def cmd_plan_pull(args: argparse.Namespace) -> int:
                 target_branch = remote_branch
                 target_ref = info.upstream_ref
 
-    strategy_flag = {"ff-only": "--ff-only", "merge": "--no-rebase",
-                     "rebase": "--rebase"}[args.strategy]
+    executable: Optional[List[str]] = None
     if target_remote is not None and target_branch is not None and target_ref is not None:
         rep.info("target", "%s -> %s/%s" % (clean(current or "HEAD"), clean(target_remote),
                                             clean(target_branch)))
@@ -769,14 +886,20 @@ def cmd_plan_pull(args: argparse.Namespace) -> int:
                 if is_shallow():
                     rep.warn("shallow", "shallow repository; divergence counts may be "
                              "incomplete")
-        command = "git pull %s %s %s" % (strategy_flag, shlex.quote(target_remote),
-                                         shlex.quote(target_branch))
+        argv = pull_argv(args.strategy, target_remote, target_branch)
+        command = command_text(argv)
         if blocked:
             rep.info("blocked", "resolve the warnings above before running: " + command)
         else:
             rep.info("next", command)
+            executable = argv
     else:
         rep.info("blocked", "resolve the warnings above before pulling")
+    return rep, executable
+
+
+def cmd_plan_pull(args: argparse.Namespace) -> int:
+    rep, _argv = evaluate_pull(args)
     return finish(rep)
 
 
@@ -785,19 +908,24 @@ def upstream_command(remote: str, branch: str) -> str:
         shlex.quote("%s/%s" % (remote, branch)), shlex.quote(branch))
 
 
-def push_command(remote: str, branch: str, add_upstream: bool = False,
-                 rewrite_expect: Optional[str] = None) -> str:
-    parts = ["git", "push"]
+def push_argv(remote: str, branch: str, add_upstream: bool = False,
+              rewrite_expect: Optional[str] = None) -> List[str]:
+    parts = ["push"]
     if add_upstream:
         parts.append("-u")
     if rewrite_expect is not None:
         parts.append("--force-with-lease=refs/heads/%s:%s" % (branch, rewrite_expect))
     parts.append(remote)
     parts.append("refs/heads/%s:refs/heads/%s" % (branch, branch))
-    return " ".join(shlex.quote(part) for part in parts)
+    return parts
 
 
-def cmd_plan_push(args: argparse.Namespace) -> int:
+def push_command(remote: str, branch: str, add_upstream: bool = False,
+                 rewrite_expect: Optional[str] = None) -> str:
+    return command_text(push_argv(remote, branch, add_upstream, rewrite_expect))
+
+
+def evaluate_push(args: argparse.Namespace) -> Tuple[Report, Optional[List[str]]]:
     rep = Report()
     remote = require_remote(args.remote)
     branch = validate_branch_name(args.branch)
@@ -830,20 +958,16 @@ def cmd_plan_push(args: argparse.Namespace) -> int:
         if add_upstream:
             rep.info("upstream", "-u sets %s to track %s/%s after the push"
                      % (clean(branch), clean(remote), clean(branch)))
-        command = push_command(remote, branch, add_upstream=add_upstream)
-        rep.info("next", command)
-        return finish(rep)
+        argv = push_argv(remote, branch, add_upstream=add_upstream)
+        rep.info("next", command_text(argv))
+        return rep, argv
 
     state, ahead, behind = relation(local_sha, remote_sha)
     rel_text = relation_text(state, ahead, behind)
     if state == "in sync":
         rep.ok("tracking", "%s is %s with %s" % (clean(branch), rel_text, clean(tracking_ref)))
-        command = push_command(remote, branch, add_upstream=add_upstream)
-        rep.info("next", command)
     elif state == "ahead":
         rep.info("tracking", "%s is %s %s" % (clean(branch), rel_text, clean(tracking_ref)))
-        command = push_command(remote, branch, add_upstream=add_upstream)
-        rep.info("next", command)
     elif state == "behind":
         rep.warn("tracking", "%s is %s %s; pushing would rewind the remote and is rejected "
                  "without force; fetch and integrate first"
@@ -861,6 +985,7 @@ def cmd_plan_push(args: argparse.Namespace) -> int:
                                                  clean(tracking_ref)))
             if not rewrite_checks(rep, local_sha, remote_sha, None, strict=False):
                 blocked = True
+    executable: Optional[List[str]] = None
     if blocked:
         command = push_command(remote, branch, add_upstream=add_upstream)
         rep.info("blocked", "resolve the warnings above before running: " + command)
@@ -869,12 +994,18 @@ def cmd_plan_push(args: argparse.Namespace) -> int:
                      "plan push --rewrite; never use bare --force")
     else:
         rewrite_expect = remote_sha if state == "diverged" and args.rewrite else None
-        command = push_command(remote, branch, add_upstream=add_upstream,
-                               rewrite_expect=rewrite_expect)
-        rep.info("next", command)
+        argv = push_argv(remote, branch, add_upstream=add_upstream,
+                         rewrite_expect=rewrite_expect)
+        rep.info("next", command_text(argv))
         if rewrite_expect is not None:
             rep.info("lease", "chains the push to the fetched remote tip %s; fetch first "
                      "and do not reuse a stale lease" % short(rewrite_expect))
+        executable = argv
+    return rep, executable
+
+
+def cmd_plan_push(args: argparse.Namespace) -> int:
+    rep, _argv = evaluate_push(args)
     return finish(rep)
 
 
@@ -886,6 +1017,109 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if args.plan_command == "push":
         return cmd_plan_push(args)
     raise GuardError("choose a plan command: fetch, pull or push")
+
+
+# ---------------------------------------------------------------------------
+# optional online management
+# ---------------------------------------------------------------------------
+
+
+def online_required(rep: Report, gd: str) -> bool:
+    if online_enabled(gd):
+        return True
+    rep.fail("online", "disabled; ask the user whether to manage the local and online "
+             "remote, then run remote_guard.py online enable")
+    return False
+
+
+def cmd_online_status(_args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if online_enabled(gd):
+        rep.ok("online", "enabled; local and online remote management is active "
+               "until online disable")
+    else:
+        rep.info("online", "disabled; planning only until the user opts in")
+    return finish(rep)
+
+
+def cmd_online_enable(_args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if not online_enabled(gd):
+        write_online_marker(gd)
+        rep.ok("online", "enabled after explicit user request; local and online remote "
+               "management is active until online disable")
+    else:
+        rep.ok("online", "already enabled; local and online remote management is active "
+               "until online disable")
+    rep.info("scope", "configured remotes of this repository, with an explicit remote and "
+             "branch on every online command")
+    rep.info("stop", "run remote_guard.py online disable when the user asks to stop")
+    return finish(rep)
+
+
+def cmd_online_disable(_args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if remove_online_marker(gd):
+        rep.ok("online", "disabled; remote operations again require planning and "
+               "per-action authorization")
+    else:
+        rep.info("online", "already disabled")
+    return finish(rep)
+
+
+def cmd_online_fetch(args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if not online_required(rep, gd):
+        return finish(rep)
+    plan_rep, argv = evaluate_fetch(args.remote)
+    run_online_git(plan_rep, argv)
+    return finish(plan_rep)
+
+
+def cmd_online_pull(args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if not online_required(rep, gd):
+        return finish(rep)
+    plan_rep, argv = evaluate_pull(args)
+    if argv is None:
+        plan_rep.fail("online", "not executed: pull plan is blocked")
+    else:
+        run_online_git(plan_rep, argv)
+    return finish(plan_rep)
+
+
+def cmd_online_push(args: argparse.Namespace) -> int:
+    rep = Report()
+    _top, gd = repo_info()
+    if not online_required(rep, gd):
+        return finish(rep)
+    plan_rep, argv = evaluate_push(args)
+    if argv is None:
+        plan_rep.fail("online", "not executed: push plan is blocked")
+    else:
+        run_online_git(plan_rep, argv)
+    return finish(plan_rep)
+
+
+ONLINE_COMMANDS: Dict[str, object] = {
+    "status": cmd_online_status,
+    "enable": cmd_online_enable,
+    "disable": cmd_online_disable,
+    "fetch": cmd_online_fetch,
+    "pull": cmd_online_pull,
+    "push": cmd_online_push,
+}
+
+
+def cmd_online(args: argparse.Namespace) -> int:
+    if args.online_command is None:
+        raise GuardError("choose an online command: status, enable, disable, fetch, pull or push")
+    return ONLINE_COMMANDS[args.online_command](args)  # type: ignore[operator]
 
 
 # ---------------------------------------------------------------------------
@@ -953,10 +1187,35 @@ def cmd_verify(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 
+def add_fetch_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("remote", help="configured remote name")
+
+
+def add_pull_arguments(parser: argparse.ArgumentParser) -> None:
+    strategy = parser.add_mutually_exclusive_group(required=True)
+    strategy.add_argument("--ff-only", dest="strategy", action="store_const",
+                          const="ff-only", help="fast-forward only; refuse divergence")
+    strategy.add_argument("--merge", dest="strategy", action="store_const",
+                          const="merge", help="merge (runs git pull --no-rebase)")
+    strategy.add_argument("--rebase", dest="strategy", action="store_const",
+                          const="rebase", help="rebase local commits (runs git pull --rebase)")
+    parser.add_argument("remote", nargs="?",
+                        help="remote name (default: current branch upstream)")
+    parser.add_argument("branch", nargs="?",
+                        help="remote branch (default: current branch upstream)")
+
+
+def add_push_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--rewrite", action="store_true",
+                        help="allow a deliberate diverged rewrite with --force-with-lease")
+    parser.add_argument("remote", help="configured remote name")
+    parser.add_argument("branch", help="local branch name, also the remote branch name")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="remote_guard.py",
-        description="inspect remotes and plan safe fetch, pull and push commands")
+        description="inspect remotes, plan safe fetch/pull/push and run opt-in online management")
     parser.add_argument("--version", action="version", version="remote_guard.py " + VERSION)
     sub = parser.add_subparsers(dest="command")
 
@@ -966,28 +1225,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan = sub.add_parser("plan", help="gate a fetch, pull or push and print the command")
     psub = plan.add_subparsers(dest="plan_command")
-
-    fetch = psub.add_parser("fetch", help="plan a safe pruned fetch")
-    fetch.add_argument("remote", help="configured remote name")
-
-    pull = psub.add_parser("pull", help="gate a pull and choose an explicit strategy")
-    strategy = pull.add_mutually_exclusive_group(required=True)
-    strategy.add_argument("--ff-only", dest="strategy", action="store_const",
-                          const="ff-only", help="fast-forward only; refuse divergence")
-    strategy.add_argument("--merge", dest="strategy", action="store_const",
-                          const="merge", help="merge (runs git pull --no-rebase)")
-    strategy.add_argument("--rebase", dest="strategy", action="store_const",
-                          const="rebase", help="rebase local commits (runs git pull --rebase)")
-    pull.add_argument("remote", nargs="?",
-                      help="remote name (default: current branch upstream)")
-    pull.add_argument("branch", nargs="?",
-                      help="remote branch (default: current branch upstream)")
-
-    push = psub.add_parser("push", help="gate a push; --rewrite plans a pinned lease")
-    push.add_argument("--rewrite", action="store_true",
-                      help="allow a deliberate diverged rewrite with --force-with-lease")
-    push.add_argument("remote", help="configured remote name")
-    push.add_argument("branch", help="local branch name, also the remote branch name")
+    add_fetch_arguments(psub.add_parser("fetch", help="plan a safe pruned fetch"))
+    add_pull_arguments(psub.add_parser("pull", help="gate a pull and choose an explicit strategy"))
+    add_push_arguments(psub.add_parser("push", help="gate a push; --rewrite plans a pinned lease"))
 
     verify = sub.add_parser("verify", help="verify tracking sync or a rewrite before force push")
     verify.add_argument("--rewrite", action="store_true",
@@ -996,6 +1236,16 @@ def build_parser() -> argparse.ArgumentParser:
                         help="with --rewrite, require remote-tracking ref to equal this full id")
     verify.add_argument("remote", help="configured remote name")
     verify.add_argument("branch", help="local branch name")
+
+    online = sub.add_parser(
+        "online", help="manage local remote state and the online remote after user opt-in")
+    osub = online.add_subparsers(dest="online_command")
+    osub.add_parser("status", help="show whether opt-in online management is enabled")
+    osub.add_parser("enable", help="enable online management after an explicit user request")
+    osub.add_parser("disable", help="stop online management immediately")
+    add_fetch_arguments(osub.add_parser("fetch", help="run a gated pruned fetch"))
+    add_pull_arguments(osub.add_parser("pull", help="run a gated pull"))
+    add_push_arguments(osub.add_parser("push", help="run a gated push"))
     return parser
 
 
@@ -1004,6 +1254,7 @@ COMMANDS: Dict[str, object] = {
     "inspect": cmd_inspect,
     "plan": cmd_plan,
     "verify": cmd_verify,
+    "online": cmd_online,
 }
 
 
@@ -1020,7 +1271,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("error: " + clean(str(e)), file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print("interrupted; nothing was written or fetched", file=sys.stderr)
+        print("interrupted; an online git command may not have completed",
+              file=sys.stderr)
         return 2
 
 

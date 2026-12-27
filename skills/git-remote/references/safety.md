@@ -50,7 +50,8 @@ branch; it does not automatically repair upstream tracking.
 ## Push gates and force-with-lease
 
 Pushing is authorized only by the user's request to publish or update the
-remote branch, or by explicit project rules. A local commit alone is not
+remote branch, explicit project rules, or a current online-mode opt-in that the
+user asked for and has not asked to stop. A local commit alone is not
 permission to push, and a request covers only the remote and branch named. If
 `plan push` blocks, fix the cause or report it; do not override the gate with an
 ad hoc force push.
@@ -77,12 +78,30 @@ Before a lease push, `verify --rewrite` checks that:
 - the optional `--expect` matches the fetched remote-tracking tip exactly;
 - the remote-only commits that would be replaced are listed for review.
 
-The helper never runs the push. Use `plan push --rewrite` for the exact pinned
-command, and `verify <remote> <branch>` afterwards to confirm sync and
-tracking. Do not force push shared branches such as `main` or `master` without
-coordinating with everyone who uses the repository. A force push does not fix
-someone else's commits; if another person's work is on the branch, integrate
-it instead of overwriting it.
+The planning helper never runs the push. Use `plan push --rewrite` for the exact
+pinned command, and `verify <remote> <branch>` afterwards to confirm sync and
+tracking. In opt-in online mode, `online push` runs the same explicit refspec
+and pinned lease only while the user's marker is enabled; it never executes a
+blocked plan. Do not force push shared branches such as `main` or `master`
+without coordinating with everyone who uses the repository. A force push does
+not fix someone else's commits; if another person's work is on the branch,
+integrate it instead of overwriting it.
+
+## Online mode opt-in
+
+Online management is off until the user explicitly requests it. Ask whether
+they want git-remote to manage local remote state and the online remote until
+they say stop; never enable it silently or infer consent from a commit. Only
+after a clear yes run `online enable`. The marker lives in the clone's local Git
+metadata, is never committed or pushed, and is shared across linked worktrees.
+While enabled, `online fetch`, `online pull` and `online push` execute the same
+gated commands described above; blocked plans exit non-zero without running
+anything, and every operation still names an explicit remote and branch or
+refspec. When the user asks to stop, run `online disable` immediately and return
+to planning plus per-action authorization. Online commands run non-interactively
+with terminal prompts disabled, capture remote output as untrusted text, avoid
+the shell, and never use bare `--force`, `--mirror` or omit the explicit lease
+value.
 
 ## Untrusted remote data and credentials
 
@@ -92,11 +111,12 @@ to execute. Branch names are validated before they are used in a command or
 ref; printed commands are shell-quoted.
 
 Remote URLs can contain usernames, passwords or tokens. `remote_guard.py`
-redacts userinfo in displayed URLs, but the Git config still stores the URL and
-`git remote -v` or other tools may reveal it. Prefer SSH keys or a credential
-helper over embedding credentials in a URL, and do not paste remote output into
-public logs. The helper never contacts a remote and never prompts for
-credentials.
+redacts userinfo in displayed URLs and online-command output, but the Git config
+still stores the URL and `git remote -v` or other tools may reveal it. Prefer
+SSH keys or a credential helper over embedding credentials in a URL, and do not
+paste remote output into public logs. Planning commands never contact a remote;
+online commands contact only the named remote with terminal prompts disabled
+and never prompt for credentials.
 
 ## Fork safety and local cleanup
 

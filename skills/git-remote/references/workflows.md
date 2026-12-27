@@ -7,9 +7,16 @@
 
 Examples use `skills/git-remote/scripts/remote_guard.py`. Replace that prefix
 with the folder containing this `SKILL.md` when the skill is installed alone.
-The helper is read-only; every Git command below is run by you after reading
-the plan. Run a command only for the remote and branch the user or project
-rules authorized; a local commit alone is not permission to push.
+The planning commands are read-only; every Git command below is run by you
+after reading the plan. Run a command only for the remote and branch the user
+or project rules authorized; a local commit alone is not permission to push.
+
+If the user explicitly asks for ongoing online management, ask/confirm that
+scope once, run `online enable`, and then use `online fetch`, `online pull` and
+`online push` instead of the manual Git commands below while the marker is
+enabled. They run the same gates and execute only a passing plan. When the user
+asks to stop, run `online disable` immediately and return to planning plus
+per-action permission. See [`online.md`](online.md).
 
 ## Sync a branch from its upstream
 

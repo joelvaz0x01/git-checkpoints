@@ -29,7 +29,7 @@ class Docs(unittest.TestCase):
         self.assertTrue(text.startswith("---\nname: git-remote\n"))
         description = text.split("description:", 1)[1].split("\n", 1)[0]
         for word in ("remote", "fetch", "prune", "pull", "push", "publish",
-                     "force-with-lease", "upstream", "fork"):
+                     "online", "force-with-lease", "upstream", "fork"):
             self.assertIn(word, description.lower())
 
     def test_every_helper_command_is_documented(self):
@@ -40,6 +40,9 @@ class Docs(unittest.TestCase):
         for subcommand in ("fetch", "pull", "push"):
             self.assertIn("remote_guard.py plan %s" % subcommand, text,
                           "SKILL.md never mentions plan %s" % subcommand)
+        for subcommand in ("status", "enable", "disable", "fetch", "pull", "push"):
+            self.assertIn("remote_guard.py online %s" % subcommand, text,
+                          "SKILL.md never mentions online %s" % subcommand)
         self.assertIn("remote_guard.py inspect", text)
         self.assertIn("remote_guard.py verify", text)
         self.assertIn("verify --rewrite", text)
@@ -53,19 +56,47 @@ class Docs(unittest.TestCase):
 
     def test_relative_links_resolve(self):
         for name in ("SKILL.md", os.path.join("references", "workflows.md"),
-                     os.path.join("references", "safety.md")):
+                     os.path.join("references", "safety.md"),
+                     os.path.join("references", "online.md")):
             text = read(name)
+            base = os.path.dirname(os.path.join(SKILL, name))
             for link in re.findall(r"\]\(([^)#]+\.md)\)", text):
                 if link.startswith("http"):
                     continue
-                self.assertTrue(os.path.isfile(os.path.join(SKILL, link)),
+                self.assertTrue(os.path.isfile(os.path.join(base, link)),
                                 "%s: %s" % (name, link))
 
     def test_skill_states_its_read_only_and_network_boundaries(self):
         text = " ".join(read("SKILL.md").split())
+        self.assertIn("In its default planning commands, `remote_guard.py` is read-only", text)
         self.assertIn("never fetches, pulls, pushes, prunes", text)
         self.assertIn("never reaches the network", text)
         self.assertIn("read-only", text)
+
+    def test_online_mode_is_opt_in_and_stops_on_request(self):
+        text = " ".join(read("SKILL.md").split())
+        for phrase in ("Optional online management (opt-in)",
+                       "ask the user whether they want git-remote",
+                       "Never enable it without an explicit yes",
+                       "remote_guard.py online enable",
+                       "remote_guard.py online status",
+                       "remote_guard.py online fetch",
+                       "remote_guard.py online pull",
+                       "remote_guard.py online push",
+                       "online disable",
+                       "until the user asks to stop",
+                       "local Git metadata",
+                       "never in a tracked file"):
+            self.assertIn(phrase, text)
+        online = " ".join(read(os.path.join("references", "online.md")).split())
+        for phrase in ("only after the user explicitly asks",
+                       "online enable", "online disable",
+                       "shared by linked worktrees", "until the user asks to stop",
+                       "terminal prompts disabled",
+                       "same gates as `plan`",
+                       "not executed",
+                       "untrusted data"):
+            self.assertIn(phrase, online)
 
     def test_pull_rules_require_explicit_strategy_and_gates(self):
         text = " ".join(read("SKILL.md").split())
@@ -108,7 +139,8 @@ class Docs(unittest.TestCase):
                        "origin", "git branch --set-upstream-to",
                        "git branch --merged", "git branch -d",
                        "verify --rewrite", "--force-with-lease=",
-                       "plan push --rewrite", "<fetched-remote-oid>"):
+                       "plan push --rewrite", "<fetched-remote-oid>",
+                       "online enable", "online disable", "online fetch"):
             self.assertIn(phrase, text)
 
     def test_safety_reference_covers_gates_credentials_and_recovery(self):
@@ -116,17 +148,20 @@ class Docs(unittest.TestCase):
         for phrase in ("dirty worktree", "--ff-only", "--merge", "--rebase",
                        "never use bare `--force`", "pinned lease",
                        "merge base", "redacts userinfo", "untrusted data",
-                       "shallow", "git branch -D", "git-recover"):
+                       "shallow", "git branch -D", "git-recover",
+                       "Online mode opt-in", "online enable", "online disable"):
             self.assertIn(phrase, text)
 
     def test_no_placeholder_text(self):
         for rel in ("SKILL.md", os.path.join("references", "workflows.md"),
-                    os.path.join("references", "safety.md")):
+                    os.path.join("references", "safety.md"),
+                    os.path.join("references", "online.md")):
             self.assertNotRegex(read(rel), r"\b(TODO|TBD|FIXME|XXX)\b", rel)
 
     def test_headings_start_at_level_one(self):
         for rel in ("SKILL.md", os.path.join("references", "workflows.md"),
-                    os.path.join("references", "safety.md")):
+                    os.path.join("references", "safety.md"),
+                    os.path.join("references", "online.md")):
             first = next(line for line in read(rel).splitlines() if line.startswith("#"))
             self.assertTrue(first.startswith("# "), rel)
 

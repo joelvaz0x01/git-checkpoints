@@ -288,6 +288,8 @@ class Repository(unittest.TestCase):
         self.assertNotIn("Commit locally only", text)
         self.assertIn("`git-remote` controls remote operations", flat)
         self.assertIn("A local commit alone is not permission to push", flat)
+        self.assertIn("Online management is optional", flat)
+        self.assertIn("until they say stop", flat)
         self.assertIn("Never create a merge commit", text)
         self.assertIn("Every published skill works completely standalone", text)
         self.assertIn("The internal `.agents/skills/git-upstream/` skill is the only", text)
