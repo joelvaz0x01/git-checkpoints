@@ -368,17 +368,25 @@ class Repository(unittest.TestCase):
         self.assertIn("Keep a Changelog", changelog)
         self.assertIn("Semantic Versioning", changelog)
         self.assertLessEqual(len(changelog.splitlines()), 120)
-        section_match = re.search(
+        sections = re.findall(
             r"(?ms)^## \[(?!Unreleased\])[^\]]+\][^\n]*\n(.*?)(?=^## |\Z)", changelog)
-        if section_match is None:
-            section_match = re.search(
+        if not sections:
+            unreleased = re.search(
                 r"(?ms)^## \[Unreleased\][^\n]*\n(.*?)(?=^## |\Z)", changelog)
-        self.assertIsNotNone(section_match)
-        section = section_match.group(1)
-        self.assertEqual(["Added", "Security"], re.findall(r"(?m)^### (.+)$", section))
+            self.assertIsNotNone(unreleased)
+            sections = [unreleased.group(1)]
+        latest_headings = re.findall(r"(?m)^### (.+)$", sections[0])
+        self.assertTrue(latest_headings)
+        self.assertEqual(len(latest_headings), len(set(latest_headings)))
+        self.assertLessEqual(
+            set(latest_headings),
+            {"Added", "Changed", "Fixed", "Removed", "Security"})
+        self.assertEqual(["Added", "Security"],
+                         re.findall(r"(?m)^### (.+)$", sections[-1]))
         self.assertNotIn("References cover", changelog)
         self.assertNotIn("The helper never", changelog)
-        self.assertEqual([], checkpoint_release.changelog_style_issues(section))
+        for section in sections:
+            self.assertEqual([], checkpoint_release.changelog_style_issues(section))
 
     def test_graphify_output_is_ignored(self):
         self.assertIn("graphify-out/", self.read(".gitignore"))
