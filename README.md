@@ -25,6 +25,7 @@ no forge account or token, and do not use the network. They exit `0` on success,
 | [git-recover](skills/git-recover/SKILL.md) | Find unreachable commits, blobs, and files, then rescue them without moving `HEAD`. |
 | [git-undo](skills/git-undo/SKILL.md) | Snapshot work and choose safely between restore, reset, revert, clean, and branch-pointer changes. |
 | [git-stash](skills/git-stash/SKILL.md) | Plan and inspect stashes, verify an apply, and refuse to drop work that is not retained. |
+| [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, gate pull and push strategies, repair tracking, and verify rewrites before `--force-with-lease`. |
 
 ## Install
 
@@ -285,6 +286,29 @@ python3 skills/git-stash/scripts/stash_guard.py check --clear
 its untracked-files commit. `check --drop` passes only when the entry is in
 `HEAD` or currently applied.
 
+### git-remote
+
+Helper: `skills/git-remote/scripts/remote_guard.py`.
+
+```sh
+python3 skills/git-remote/scripts/remote_guard.py doctor
+python3 skills/git-remote/scripts/remote_guard.py inspect
+python3 skills/git-remote/scripts/remote_guard.py plan fetch origin
+python3 skills/git-remote/scripts/remote_guard.py plan pull --ff-only
+python3 skills/git-remote/scripts/remote_guard.py plan pull --rebase origin main
+python3 skills/git-remote/scripts/remote_guard.py plan push origin feature
+python3 skills/git-remote/scripts/remote_guard.py plan push --rewrite origin feature
+python3 skills/git-remote/scripts/remote_guard.py verify origin feature
+python3 skills/git-remote/scripts/remote_guard.py verify --rewrite origin feature --expect <oid>
+```
+
+The helper is read-only: it never fetches, pulls, pushes, prunes, or reaches
+the network. `plan pull` requires an explicit strategy and refuses a dirty tree,
+in-progress operation, missing or gone upstream, or unresolved divergence.
+`plan push` uses an explicit refspec and `-u` on a first push, blocks
+non-fast-forward pushes, and prints a pinned `--force-with-lease` command only
+after `--rewrite` checks pass.
+
 ## Platform support
 
 The helpers use standard-library Python and `git` without a POSIX shell
@@ -332,6 +356,7 @@ missing or unavailable result stays a grey `pending` badge.
 | git-history | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/snyk) |
 | git-recover | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/snyk) |
 | git-undo | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/snyk) |
+| git-remote | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/snyk) |
 | git-stash | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/snyk) |
 
 The providers cannot run locally, so skills.sh is the scan engine. Results come

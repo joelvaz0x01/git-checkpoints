@@ -6,6 +6,13 @@ Notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A standalone `git-remote` skill for inspecting remotes and upstream
+  tracking, fetching with prune safely, gating pulls and pushes, handling fork
+  remotes and tracking repair, and verifying rewritten branches before a pinned
+  `--force-with-lease` push.
+
 ### Changed
 
 - The security badge workflow now runs on every push to `master` and daily on

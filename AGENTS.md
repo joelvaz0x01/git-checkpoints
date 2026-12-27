@@ -2,10 +2,10 @@
 
 This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
 `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
-`git-history`, `git-recover`, `git-undo` and `git-stash` skills and uses all of
-its local `git-*` skills on itself. Do not call a globally installed
-`checkpoint` or a bare `git commit`; use the local copy of the skill that owns
-the task.
+`git-history`, `git-recover`, `git-undo`, `git-stash` and `git-remote` skills
+and uses all of its local `git-*` skills on itself. Do not call a globally
+installed `checkpoint` or a bare `git commit`; use the local copy of the skill
+that owns the task.
 
 - `skills/` is the published set. `.agents/skills/<name>` symlinks each published
   skill so an agent working in this checkout loads the same files without
@@ -22,9 +22,9 @@ the task.
   `skills/<name>/SKILL.md` and use the helper from this checkout's own folder:
   `git-checkpoints` for checkpoints and releases; `git-merge`, `git-rebase`,
   `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
-  `git-history`, `git-recover`, `git-undo` and `git-stash` for their named
-  procedures; and the internal `git-upstream` skill for upstream checks and
-  skill repairs. Do not replace these with ad-hoc Git commands, globally
+  `git-history`, `git-recover`, `git-undo`, `git-stash` and `git-remote` for
+  their named procedures; and the internal `git-upstream` skill for upstream
+  checks and skill repairs. Do not replace these with ad-hoc Git commands, globally
   installed skills, or skills from another author.
 - **Any code agent must work only on `dev`, not on `master`.** Future changes
   to this repository are made on `dev`; releases merge to `master`. Do not make
@@ -136,5 +136,6 @@ procedure: `skills/git-cherry-pick/SKILL.md`. Worktree procedure:
 `skills/git-patch/SKILL.md`. History procedure:
 `skills/git-history/SKILL.md`. Recovery procedure:
 `skills/git-recover/SKILL.md`. Undo procedure: `skills/git-undo/SKILL.md`.
-Stash procedure: `skills/git-stash/SKILL.md`. Checking upstream Git releases
+Stash procedure: `skills/git-stash/SKILL.md`. Remote procedure:
+`skills/git-remote/SKILL.md`. Checking upstream Git releases
 and the version gates in these skills: `.agents/skills/git-upstream/SKILL.md`.
