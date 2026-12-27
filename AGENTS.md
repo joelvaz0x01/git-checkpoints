@@ -49,8 +49,11 @@ that owns the task.
   commit. Run the gates first: `python3 -m unittest discover -s tests -p
   "test_*.py"` (set `GITLEAKS_TEST_BIN` to the gitleaks binary when installed).
 - Install the message hook from this copy: `$CP install-hook`.
-- **Commit locally only.** Never run `git push`, `gh release`, `git tag`, or a
-  forge API call unless the user asked for that exact action. The user pushes.
+- **`git-remote` controls remote operations.** Use
+  `skills/git-remote/SKILL.md` for fetch, pull, push, prune, upstream tracking
+  and force-with-lease decisions. It owns the publish gate, including when a
+  remote update is authorized and which exact remote and branch may be updated.
+  A local commit alone is not permission to push.
 - **Changelog before tags.** `CHANGELOG.md` is the source of truth for release
   notes. Keep its `Unreleased` entries current for notable user-visible
   changes. Before creating a release tag, make sure the section for that
@@ -83,16 +86,16 @@ that owns the task.
   Never substitute the one-line tag summary or generated notes. An already
   published release is immutable: fix it forward with a new patch release. If
   the release is fixed before publishing, keep the tag and release notes in
-  sync. Do not push, tag or publish a release unless the user asked for that
-  exact action.
+  sync. Creating a release tag or publishing a release still requires the
+  user's explicit request; use the local `git-remote` skill for its push.
 - **Never create a merge commit as part of a checkpoint.** Do not run `git pull`
   or `git merge` while recording work. If `origin/master` and local `master`
   have diverged, stop and report it: the user decides between
-  `git pull --rebase` and `git push --force-with-lease`. An accidental
+  `git pull --rebase` and a verified force-with-lease push. An accidental
   `Merge branch 'master' of ...` commit is not a checkpoint; it means a pull
   papered over the divergence. When the user explicitly asks to integrate a
-  branch, follow `skills/git-merge/SKILL.md`; that merge is the goal, and it is
-  still local-only.
+  branch, follow `skills/git-merge/SKILL.md`; that merge is the goal, and
+  publishing it is controlled separately by `skills/git-remote/SKILL.md`.
 - Never claim a test or scan result you did not run. If a gate fails, do not
   commit; report the failure.
 - **Every published skill works completely standalone.** Every published skill

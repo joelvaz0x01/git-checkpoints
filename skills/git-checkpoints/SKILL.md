@@ -220,11 +220,11 @@ missing or ambiguous. Tag is `v` + version unless the user or existing tags diff
 5. `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary> (see CHANGELOG.md)"`, then
    `release-check X.Y.Z --stage final`.
 6. When asked to publish a GitHub Release, extract the version section with
-   `checkpoint.py release-notes X.Y.Z --output <notes path>` and use that file
-   as the description — never the tag summary. Do not push unless asked.
+   `checkpoint.py release-notes X.Y.Z --output <notes path>` as the description —
+   never the tag summary; use the optional same-author `git-remote` skill for the push.
 
-Tag rules: published tags are immutable (fix forward with a patch version); a
-local-only wrong tag may be recreated, but tell the user; never rewrite a tagged commit.
+Tag rules: published tags are immutable (fix forward with a patch version); an
+unpublished wrong tag may be recreated, but tell the user; never rewrite a tagged commit.
 
 ## 5. Branching & history hygiene
 
@@ -238,8 +238,9 @@ local-only wrong tag may be recreated, but tell the user; never rewrite a tagged
   may be rewritten only when the user explicitly asks, with
   `git push --force-with-lease` after `git log origin/<branch>..<branch>` shows
   exactly what the push removes.
-- **Local commits stay local.** The user pushes. Never run `git push`, a forge
-  API call, or create a release unless the user asked for that exact action.
+- **Publishing is a separate remote step.** Use the optional same-author
+  `git-remote` skill when available for fetch, pull or push and its publish
+  gate; never create a forge release unless the user asked.
 - **Never create a merge commit by accident.** Do not run `git pull` or
   `git merge` as part of a checkpoint. When the branch and its upstream have
   diverged - the upstream has commits you lack while you have local commits it
@@ -256,7 +257,6 @@ local-only wrong tag may be recreated, but tell the user; never rewrite a tagged
   forward on a topic branch with a reproducer test. Regression fixes always
   land with a reproducer test. This is the kernel's regression policy
   (`Documentation/process/handling-regressions.rst`).
-
 - **Undoing a checkpoint.** A wrong commit that is still local (not pushed, no tag):
   `git reset --soft HEAD~1` keeps the changes staged so you can fix and re-commit;
   `git reset --mixed HEAD~1` unstages them. Once pushed or tagged, `git revert <sha>`
@@ -277,7 +277,7 @@ before a risky change) and nobody is watching:
    refusal means the change is not safe to record; unstage or remove the offending
    files and tell the user about secrets. Do not use `--no-verify`, `-a`, or plain
    `git commit` to get past a check.
-5. No tags, no push, unless the user asked.
+5. Stop at the local commit; create a tag or push only when the user asked.
 
 ## 7. Automation notes for agents
 
@@ -289,8 +289,8 @@ before a risky change) and nobody is watching:
   first); never commit a message that fails the linter.
 - **No tags without an explicit release request.** Do not tag milestones,
   phases, savepoints or "good states" on your own.
-- Don't push unless the user asked or the project's rules require it. With no
-  remote configured, checkpoints are local-only — that is fine.
+- For remote steps, use the optional same-author `git-remote` skill when
+  available; with no remote configured, checkpoints stay local.
 - Never commit under a different author identity than the one configured.
 - **Install nothing without permission.** If a tool the project needs (gitleaks,
   a package, a hook) is missing, ask the user, name the exact command, and wait

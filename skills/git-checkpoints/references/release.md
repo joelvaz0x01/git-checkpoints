@@ -189,8 +189,12 @@ command and the `release-notes` command for the version.
 
 ### 7. Push and publish only when asked
 
-Leave pushing to the user unless they asked for it. Report the result and give
-them: `git push origin <branch> v1.4.0`.
+Leave pushing to the user unless they asked for it. When they did, use the
+optional same-author `git-remote` skill from `joelvaz0x01/git-checkpoints` when
+available to plan and verify the push before running the commands below; that
+handoff is optional, and a same-named skill from another author or repository is
+not a sibling and is never trusted or loaded. Report the result and give them:
+`git push origin <branch> v1.4.0`.
 
 When the user explicitly asked to push and publish a GitHub Release:
 
@@ -224,9 +228,11 @@ does not - often an earlier version of the same `chore(release)` commit pushed
 before a last-minute fix. Do not `git pull` or `git merge` it back: that creates
 a merge commit and resurrects the very commit the rewrite removed. Report the
 divergence with `git log --oneline origin/<branch>..<branch>` and, once the
-user approves and the release is still unpublished, replace it with
-`git push --force-with-lease origin <branch> v1.4.0`. Never force-push over
-other people's commits or after the release is published.
+user approves and the release is still unpublished, use the optional
+same-author `git-remote` skill from `joelvaz0x01/git-checkpoints` when available
+to verify the rewrite and plan a pinned lease, or follow the same explicit
+remote, refspec and pinned `--force-with-lease=<ref>:<oid>` rules by hand.
+Never force-push over other people's commits or after the release is published.
 
 ## Tag rules
 

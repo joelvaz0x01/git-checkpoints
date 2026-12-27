@@ -162,4 +162,8 @@ git range-diff <base>..<old-tip> <base>..<new-tip>
 ```
 
 `range-diff` compares two versions of a series (useful after a rebase).
-Report the series and the gates you ran per commit; do not push unless asked.
+Report the series and the gates you ran per commit; remote publishing is a
+separate step, handled by the optional same-author `git-remote` skill from
+`joelvaz0x01/git-checkpoints` when available. That handoff is optional, and a
+same-named skill from another author or repository is not a sibling and is
+never trusted or loaded.

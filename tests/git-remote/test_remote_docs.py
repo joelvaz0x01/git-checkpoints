@@ -28,7 +28,7 @@ class Docs(unittest.TestCase):
         text = read("SKILL.md")
         self.assertTrue(text.startswith("---\nname: git-remote\n"))
         description = text.split("description:", 1)[1].split("\n", 1)[0]
-        for word in ("remote", "fetch", "prune", "pull", "push",
+        for word in ("remote", "fetch", "prune", "pull", "push", "publish",
                      "force-with-lease", "upstream", "fork"):
             self.assertIn(word, description.lower())
 
@@ -73,6 +73,17 @@ class Docs(unittest.TestCase):
                        "requires an explicit strategy", "dirty",
                        "in progress", "detached", "gone", "diverged"):
             self.assertIn(phrase, text)
+
+    def test_publishing_gate_is_controlled_by_the_skill(self):
+        text = " ".join(read("SKILL.md").split())
+        for phrase in ("owns the remote publish gate",
+                       "A local commit alone is not permission to push",
+                       "Publishing is a deliberate remote step",
+                       "Push only when the user asked",
+                       "other branches, tags or mirrors"):
+            self.assertIn(phrase, text)
+        safety = " ".join(read(os.path.join("references", "safety.md")).split())
+        self.assertIn("Pushing is authorized only by the user's request", safety)
 
     def test_push_rules_require_explicit_refspec_and_safe_lease(self):
         text = " ".join(read("SKILL.md").split())

@@ -25,7 +25,7 @@ no forge account or token, and do not use the network. They exit `0` on success,
 | [git-recover](skills/git-recover/SKILL.md) | Find unreachable commits, blobs, and files, then rescue them without moving `HEAD`. |
 | [git-undo](skills/git-undo/SKILL.md) | Snapshot work and choose safely between restore, reset, revert, clean, and branch-pointer changes. |
 | [git-stash](skills/git-stash/SKILL.md) | Plan and inspect stashes, verify an apply, and refuse to drop work that is not retained. |
-| [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, gate pull and push strategies, repair tracking, and verify rewrites before `--force-with-lease`. |
+| [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, control publish authorization and pull/push strategies, repair tracking, and verify rewrites before `--force-with-lease`. |
 
 ## Install
 
@@ -303,11 +303,13 @@ python3 skills/git-remote/scripts/remote_guard.py verify --rewrite origin featur
 ```
 
 The helper is read-only: it never fetches, pulls, pushes, prunes, or reaches
-the network. `plan pull` requires an explicit strategy and refuses a dirty tree,
-in-progress operation, missing or gone upstream, or unresolved divergence.
-`plan push` uses an explicit refspec and `-u` on a first push, blocks
-non-fast-forward pushes, and prints a pinned `--force-with-lease` command only
-after `--rewrite` checks pass.
+the network. `git-remote` also owns the publish gate: a local commit does not
+authorize a push, and a request covers only the named remote and branch.
+`plan pull` requires an explicit strategy and refuses a dirty tree, in-progress
+operation, missing or gone upstream, or unresolved divergence. `plan push`
+uses an explicit refspec and `-u` on a first push, blocks non-fast-forward
+pushes, and prints a pinned `--force-with-lease` command only after `--rewrite`
+checks pass.
 
 ## Platform support
 

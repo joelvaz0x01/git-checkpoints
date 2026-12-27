@@ -166,8 +166,9 @@ that throws away the work.
 
 ## 8. After the merge
 
-- Nothing is pushed. Hand the user the command; a merge is local until they
-  publish it.
+- This skill stops at the local merge. For a requested push, use the optional
+  same-author `git-remote` skill when available and follow its publish gate;
+  otherwise hand the user the explicit push command.
 - Do not tag, bump a version, or rewrite the merge to "tidy" it.
 - If the merge is part of a checkpoint series, the merge commit is its own
   commit; do not fold unrelated changes into it.

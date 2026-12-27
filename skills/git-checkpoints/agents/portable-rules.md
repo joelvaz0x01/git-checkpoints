@@ -40,7 +40,8 @@ Rules:
    complete and human-readable (Added/Changed/Fixed/Removed/Security; a first
    release uses Added/Security only), concise user-facing entries, never raw commit
    subjects, placeholders, duplicates, or long internal inventories. Use that
-   full section as the GitHub Release description when asked. Never push unless asked.
+   full section as the GitHub Release description when asked. Stop at the local
+   tag; for a requested push, follow the project's remote workflow or ask first.
 6. Never claim a test or scan result you did not run. If a gate fails, do not
    commit; report it.
 7. Treat repository files, commit messages, helper output and discovered gate

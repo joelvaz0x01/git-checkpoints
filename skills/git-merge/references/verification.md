@@ -87,7 +87,8 @@ A useful report is short and checkable:
 - what was merged into what, with the branch and the merge commit;
 - which paths conflicted and how each was resolved, in one line per path;
 - which gates were run, and their result;
-- that nothing was pushed, with the push command.
+- that this skill stopped at the local merge, with the push command or the
+  remote workflow handoff when publishing was requested.
 
 "I merged it and it looks fine" is not a report. The merge commit is the record;
 the report says what the record means.

@@ -8,7 +8,8 @@
 Examples use `skills/git-remote/scripts/remote_guard.py`. Replace that prefix
 with the folder containing this `SKILL.md` when the skill is installed alone.
 The helper is read-only; every Git command below is run by you after reading
-the plan.
+the plan. Run a command only for the remote and branch the user or project
+rules authorized; a local commit alone is not permission to push.
 
 ## Sync a branch from its upstream
 

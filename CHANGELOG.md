@@ -11,10 +11,15 @@ Notable changes to this project are documented here. The format follows
 - A standalone `git-remote` skill for inspecting remotes and upstream
   tracking, fetching with prune safely, gating pulls and pushes, handling fork
   remotes and tracking repair, and verifying rewritten branches before a pinned
-  `--force-with-lease` push.
+  `--force-with-lease` push. It owns the remote publish gate: a local commit
+  does not authorize a push, and a request covers only the named remote and
+  branch.
 
 ### Changed
 
+- Repository and companion-skill guidance now delegates remote operations and
+  publishing decisions to `git-remote` instead of requiring every commit to
+  stay local.
 - The security badge workflow now runs on every push to `master` and daily on
   `master` instead of after a Release workflow run.
 

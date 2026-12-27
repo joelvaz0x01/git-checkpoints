@@ -19,6 +19,6 @@ is vendored in the repository, that path is `skills/git-merge/SKILL.md`.
 - Commit the merge with its prepared message; do not amend or rebase it after
   the fact, and do not fold unrelated changes into it.
 - Finish with `merge_guard.py verify <ref>` and report what was merged, how each
-  conflict was resolved, which gates ran, and that nothing was pushed.
-- Commit locally only. Never push, tag or open a pull request unless the user
-  asked for that exact action.
+  conflict was resolved, which gates ran, and that the merge stayed local.
+- Stop at the local merge. For a requested push, use the project's remote
+  workflow if one exists; otherwise give the user the exact command.

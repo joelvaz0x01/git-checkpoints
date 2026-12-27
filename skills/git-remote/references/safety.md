@@ -49,6 +49,12 @@ branch; it does not automatically repair upstream tracking.
 
 ## Push gates and force-with-lease
 
+Pushing is authorized only by the user's request to publish or update the
+remote branch, or by explicit project rules. A local commit alone is not
+permission to push, and a request covers only the remote and branch named. If
+`plan push` blocks, fix the cause or report it; do not override the gate with an
+ad hoc force push.
+
 `plan push <remote> <branch>` uses the full refspec
 `refs/heads/<branch>:refs/heads/<branch>` and ignores `push.default` and
 `remote.pushDefault`. It adds `-u` on a first push when the branch has no
