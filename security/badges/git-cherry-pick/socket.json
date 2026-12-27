@@ -1,6 +1,6 @@
 {
-  "color": "lightgrey",
+  "color": "brightgreen",
   "label": "Socket",
-  "message": "pending",
+  "message": "pass",
   "schemaVersion": 1
 }
