@@ -283,6 +283,10 @@ class Repository(unittest.TestCase):
 
     def test_repository_rules_use_the_local_skill(self):
         text = self.read("AGENTS.md")
+        flat = " ".join(text.split())
+        self.assertIn("uses all of its local `git-*` skills on itself", flat)
+        self.assertIn("Use the matching local `git-*` skill for every Git operation", flat)
+        self.assertNotIn("uses the `git-checkpoints` copy on itself", flat)
         self.assertIn("skills/git-checkpoints/scripts/checkpoint.py", text)
         self.assertIn("draft-path", text)
         self.assertIn("Commit locally only", text)

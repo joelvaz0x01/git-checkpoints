@@ -2,9 +2,10 @@
 
 This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
 `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
-`git-history`, `git-recover`, `git-undo` and `git-stash` skills and uses the
-`git-checkpoints` copy on itself. Do not call a globally installed `checkpoint`
-or a bare `git commit`.
+`git-history`, `git-recover`, `git-undo` and `git-stash` skills and uses all of
+its local `git-*` skills on itself. Do not call a globally installed
+`checkpoint` or a bare `git commit`; use the local copy of the skill that owns
+the task.
 
 - `skills/` is the published set. `.agents/skills/<name>` symlinks each published
   skill so an agent working in this checkout loads the same files without
@@ -17,6 +18,14 @@ or a bare `git commit`.
   repository that may reach the network.
 
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
+- **Use the matching local `git-*` skill for every Git operation.** Read its
+  `skills/<name>/SKILL.md` and use the helper from this checkout's own folder:
+  `git-checkpoints` for checkpoints and releases; `git-merge`, `git-rebase`,
+  `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
+  `git-history`, `git-recover`, `git-undo` and `git-stash` for their named
+  procedures; and the internal `git-upstream` skill for upstream checks and
+  skill repairs. Do not replace these with ad-hoc Git commands, globally
+  installed skills, or skills from another author.
 - **Any code agent must work only on `dev`, not on `master`.** Future changes
   to this repository are made on `dev`; releases merge to `master`. Do not make
   repository changes directly on `master`. If the checkout is not on `dev`,
