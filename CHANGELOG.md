@@ -4,7 +4,7 @@ Notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-27
 
 ### Added
 
@@ -17,9 +17,9 @@ Notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- Repository and companion-skill guidance now delegates remote operations and
-  publishing decisions to `git-remote` instead of requiring every commit to
-  stay local.
+- Repository and companion-skill guidance now requires using the matching local
+  `git-*` skill for each Git operation and delegates remote operations and
+  publishing decisions to `git-remote` instead of keeping every commit local.
 - The security badge workflow now runs on every push to `master` and daily on
   `master` instead of after a Release workflow run.
 
