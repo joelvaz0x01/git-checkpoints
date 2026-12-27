@@ -25,7 +25,8 @@ Commands
     verify [--rewrite] [--expect <oid>] <remote> <branch>
                             verify tracking sync, or verify a rewrite first
     online status           report whether opt-in online management is enabled
-    online enable|disable   opt in after asking the user, or stop immediately
+    online enable|disable   opt in after asking the user, or stop immediately;
+                            also adds/removes a managed reminder block in AGENTS.md
     online fetch <remote>   run a gated pruned fetch
     online pull --ff-only|--merge|--rebase [<remote> <branch>]
                             run a gated pull
@@ -34,7 +35,8 @@ Commands
 
 Planning commands never fetch, pull, push, prune, rewrite a ref, write files
 or reach the network. Online commands refuse to run unless the user's opt-in
-marker is present.
+marker is present. Enabling also records a local reminder in the worktree's
+AGENTS.md when that regular file exists; disabling removes it.
 
 Exit status: 0 ok, 1 check or gate failed, 2 usage or environment error.
 """
@@ -48,13 +50,28 @@ import shlex
 import stat
 import subprocess
 import sys
+import tempfile
 from typing import Dict, List, Optional, Sequence, Tuple
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 OID_RE = re.compile(r"^[0-9a-f]{40,64}$")
 URL_CRED_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)([^/@\s]*@)")
 URL_CRED_ANY = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)([^/@\s]*@)")
+ONLINE_BEGIN = "<!-- git-remote:online:start -->"
+ONLINE_END = "<!-- git-remote:online:end -->"
+ONLINE_REMINDER = """\
+<!-- git-remote:online:start -->
+## git-remote online mode (local reminder)
+
+Online management is enabled for this checkout after an explicit user request.
+It remains active until the user asks to stop; do not ask again for every fetch,
+pull or push while it is enabled. Use `remote_guard.py online fetch`, `online
+pull` or `online push` under the skill's safety gates. When the user asks to
+stop, run `remote_guard.py online disable`. The clone's local Git marker is the
+source of truth; this reminder is local state and must not be committed.
+<!-- git-remote:online:end -->
+"""
 CONFIG_MIN = (2, 46)
 FETCH_ATOMIC_MIN = (2, 31)
 
@@ -190,6 +207,94 @@ def remove_online_marker(gd: str) -> bool:
     except OSError as e:
         raise GuardError("cannot disable online mode: %s" % e)
     return True
+
+
+def strip_agents_reminder(text: str) -> Tuple[str, bool]:
+    lines = text.splitlines(keepends=True)
+    kept: List[str] = []
+    removed = False
+    i = 0
+    while i < len(lines):
+        if lines[i].strip() == ONLINE_BEGIN:
+            j = i + 1
+            while j < len(lines) and lines[j].strip() != ONLINE_END:
+                j += 1
+            if j < len(lines):
+                if kept and kept[-1].strip() == "":
+                    kept.pop()
+                i = j + 1
+                removed = True
+                continue
+        kept.append(lines[i])
+        i += 1
+    return "".join(kept), removed
+
+
+def render_agents_reminder(text: str) -> str:
+    base, _removed = strip_agents_reminder(text)
+    if base and not base.endswith("\n"):
+        base += "\n"
+    if base and not base.endswith("\n\n"):
+        base += "\n"
+    return base + ONLINE_REMINDER
+
+
+def update_agents_reminder(top: Optional[str], enabled: bool,
+                           rep: "Report") -> None:
+    if top is None:
+        if enabled:
+            rep.info("agents", "bare repository has no AGENTS.md; reminder skipped")
+        return
+    path = os.path.join(top, "AGENTS.md")
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        if enabled:
+            rep.info("agents", "no AGENTS.md at worktree root; reminder skipped")
+        return
+    except OSError as e:
+        rep.warn("agents", "cannot inspect AGENTS.md: %s" % e)
+        return
+    if not stat.S_ISREG(info.st_mode):
+        rep.warn("agents", "AGENTS.md is not a regular file; reminder not written")
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError) as e:
+        rep.warn("agents", "cannot read AGENTS.md: %s" % e)
+        return
+    if enabled:
+        updated = render_agents_reminder(text)
+        if updated == text:
+            rep.info("agents", "AGENTS.md already records online mode")
+            return
+        action = "recorded online mode in AGENTS.md; keep this local reminder uncommitted"
+    else:
+        updated, removed = strip_agents_reminder(text)
+        if not removed:
+            return
+        action = "removed online mode reminder from AGENTS.md"
+    directory = os.path.dirname(path)
+    tmp_path: Optional[str] = None
+    try:
+        fd, tmp_path = tempfile.mkstemp(prefix=".AGENTS.md.", suffix=".tmp",
+                                        dir=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(updated)
+        os.chmod(tmp_path, stat.S_IMODE(info.st_mode))
+        os.replace(tmp_path, path)
+        tmp_path = None
+    except OSError as e:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        rep.warn("agents", "cannot update AGENTS.md: %s" % e)
+        return
+    rep.ok("agents", action)
 
 
 def git_version() -> Tuple[int, int, int]:
@@ -1045,7 +1150,7 @@ def cmd_online_status(_args: argparse.Namespace) -> int:
 
 def cmd_online_enable(_args: argparse.Namespace) -> int:
     rep = Report()
-    _top, gd = repo_info()
+    top, gd = repo_info()
     if not online_enabled(gd):
         write_online_marker(gd)
         rep.ok("online", "enabled after explicit user request; local and online remote "
@@ -1053,6 +1158,7 @@ def cmd_online_enable(_args: argparse.Namespace) -> int:
     else:
         rep.ok("online", "already enabled; local and online remote management is active "
                "until online disable")
+    update_agents_reminder(top, True, rep)
     rep.info("scope", "configured remotes of this repository, with an explicit remote and "
              "branch on every online command")
     rep.info("stop", "run remote_guard.py online disable when the user asks to stop")
@@ -1061,12 +1167,13 @@ def cmd_online_enable(_args: argparse.Namespace) -> int:
 
 def cmd_online_disable(_args: argparse.Namespace) -> int:
     rep = Report()
-    _top, gd = repo_info()
+    top, gd = repo_info()
     if remove_online_marker(gd):
         rep.ok("online", "disabled; remote operations again require planning and "
                "per-action authorization")
     else:
         rep.info("online", "already disabled")
+    update_agents_reminder(top, False, rep)
     return finish(rep)
 
 

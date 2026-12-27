@@ -12,7 +12,8 @@ Notable changes to this project are documented here. The format follows
   tracking, fetching with prune safely, gating pulls and pushes, handling fork
   remotes and tracking repair, and verifying rewritten branches before a pinned
   `--force-with-lease` push. It owns the publish gate, and an optional
-  user-requested online mode runs gated fetch, pull and push until stopped.
+  user-requested online mode runs gated fetch, pull and push until stopped,
+  adding a local reminder block to `AGENTS.md` while enabled.
 
 ### Changed
 

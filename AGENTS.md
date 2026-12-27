@@ -56,7 +56,9 @@ that owns the task.
   A local commit alone is not permission to push. Online management is
   optional: ask the user if they want git-remote to manage local remote state
   and the online remote until they say stop; only after an explicit yes run
-  `online enable`, and run `online disable` as soon as they ask to stop.
+  `online enable` (which adds a local, uncommitted reminder block to
+  `AGENTS.md`), and run `online disable` as soon as they ask to stop (which
+  removes it).
 - **Changelog before tags.** `CHANGELOG.md` is the source of truth for release
   notes. Keep its `Unreleased` entries current for notable user-visible
   changes. Before creating a release tag, make sure the section for that

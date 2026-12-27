@@ -698,6 +698,44 @@ class OnlineMode(Base):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("already disabled", r.stdout)
 
+    def test_enable_and_disable_manage_agents_reminder(self):
+        original = "# Agent rules\n\n- Keep this line.\n"
+        self.write("AGENTS.md", original)
+        r = self.enable()
+        self.assertIn("agents: recorded online mode in AGENTS.md", r.stdout)
+        with open(os.path.join(self.tmp, "AGENTS.md"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertTrue(text.startswith(original))
+        self.assertIn(remote_guard.ONLINE_BEGIN, text)
+        self.assertIn("until the user asks to stop", text)
+        self.assertIn("must not be committed", text)
+        self.assertEqual(1, text.count(remote_guard.ONLINE_BEGIN))
+        r = self.enable()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("agents: AGENTS.md already records online mode", r.stdout)
+        with open(os.path.join(self.tmp, "AGENTS.md"), encoding="utf-8") as fh:
+            self.assertEqual(text, fh.read())
+        r = guard(self.tmp, "online", "disable")
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("agents: removed online mode reminder from AGENTS.md", r.stdout)
+        with open(os.path.join(self.tmp, "AGENTS.md"), encoding="utf-8") as fh:
+            self.assertEqual(original, fh.read())
+
+    def test_missing_agents_file_is_skipped_and_symlink_is_not_followed(self):
+        r = self.enable()
+        self.assertIn("agents: no AGENTS.md at worktree root; reminder skipped", r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "AGENTS.md")))
+        guard(self.tmp, "online", "disable")
+        target = os.path.join(self.outer, "outside-agents.md")
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write("do not touch\n")
+        os.symlink(target, os.path.join(self.tmp, "AGENTS.md"))
+        r = self.enable()
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("warn  agents: AGENTS.md is not a regular file", r.stdout)
+        with open(target, encoding="utf-8") as fh:
+            self.assertEqual("do not touch\n", fh.read())
+
     def test_online_commands_refuse_to_run_without_opt_in(self):
         self.push_from_publisher("remote.txt", "remote\n")
         remote_sha = self.remote_branch_sha()

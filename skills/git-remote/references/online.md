@@ -31,14 +31,25 @@ python3 skills/git-remote/scripts/remote_guard.py online disable
 python3 skills/git-remote/scripts/remote_guard.py online status
 ```
 
-The state is a marker in the clone's local Git metadata (under the common Git
-directory, shared by linked worktrees), never a tracked file and never pushed.
-It persists across agent sessions until `online disable`, so a later session
-checks `online status` before asking again. If the marker is missing or
-unreadable, online commands refuse to run; run `online enable` again only after
-the user confirms they still want the service. `online disable` works even when
-already disabled. Disabling is immediate and ends the standing permission; go
-back to `plan` and ask per action.
+The authoritative state is a marker in the clone's local Git metadata (under
+the common Git directory, shared by linked worktrees), never committed and
+never pushed. It persists across agent sessions until `online disable`, so a
+later session can check `online status` before asking again. If the marker is
+missing or unreadable, online commands refuse to run; run `online enable` again
+only after the user confirms they still want the service. `online disable`
+works even when already disabled. Disabling is immediate and ends the standing
+permission; go back to `plan` and ask per action.
+
+So code agents that only read the project instructions remember the decision,
+`online enable` also inserts a managed block between
+`<!-- git-remote:online:start -->` and `<!-- git-remote:online:end -->` at the
+end of the worktree's existing `AGENTS.md`. The block tells agents to keep
+using the gated online commands without asking again and to stop on request.
+It is local state, not a repository change: keep it uncommitted and do not
+include it in a push. `online disable` removes the block and restores the
+surrounding file. If `AGENTS.md` is absent, a symlink or another non-regular
+file, or cannot be read or written safely, the helper skips or warns and the
+local Git marker remains authoritative.
 
 ## Scope while enabled
 

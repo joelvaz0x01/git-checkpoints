@@ -94,7 +94,11 @@ they want git-remote to manage local remote state and the online remote until
 they say stop; never enable it silently or infer consent from a commit. Only
 after a clear yes run `online enable`. The marker lives in the clone's local Git
 metadata, is never committed or pushed, and is shared across linked worktrees.
-While enabled, `online fetch`, `online pull` and `online push` execute the same
+The helper also adds a marked local reminder block to an existing regular
+`AGENTS.md` so code agents remember the decision; keep that block uncommitted
+and never stage it, and `online disable` removes it. It never follows symlinks
+or writes when the file is not a regular file. While enabled, `online fetch`,
+`online pull` and `online push` execute the same
 gated commands described above; blocked plans exit non-zero without running
 anything, and every operation still names an explicit remote and branch or
 refspec. When the user asks to stop, run `online disable` immediately and return

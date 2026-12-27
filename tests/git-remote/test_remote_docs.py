@@ -86,7 +86,9 @@ class Docs(unittest.TestCase):
                        "online disable",
                        "until the user asks to stop",
                        "local Git metadata",
-                       "never in a tracked file"):
+                       "never committed",
+                       "AGENTS.md",
+                       "uncommitted"):
             self.assertIn(phrase, text)
         online = " ".join(read(os.path.join("references", "online.md")).split())
         for phrase in ("only after the user explicitly asks",
@@ -95,7 +97,10 @@ class Docs(unittest.TestCase):
                        "terminal prompts disabled",
                        "same gates as `plan`",
                        "not executed",
-                       "untrusted data"):
+                       "untrusted data",
+                       "AGENTS.md",
+                       "keep it uncommitted",
+                       "non-regular"):
             self.assertIn(phrase, online)
 
     def test_pull_rules_require_explicit_strategy_and_gates(self):

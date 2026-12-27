@@ -53,9 +53,13 @@ python3 skills/git-remote/scripts/remote_guard.py online pull --ff-only
 python3 skills/git-remote/scripts/remote_guard.py online push origin feature
 ```
 
-If the user declines, stay planning-only and ask per action. The opt-in marker
-lives in this clone's local Git metadata, never in a tracked file, and persists
-across sessions until the user asks to stop. Whenever they ask to stop, run
+If the user declines, stay planning-only and ask per action. The authoritative
+opt-in marker lives in this clone's local Git metadata and is never committed
+or pushed; it persists across sessions until the user asks to stop. When
+enabling, the helper also writes a marked local reminder block into the
+worktree's existing `AGENTS.md` so later code agents remember the decision
+without being asked again; that reminder must stay uncommitted, and `online
+disable` removes it. Whenever they ask to stop, run
 `python3 skills/git-remote/scripts/remote_guard.py online disable` and return
 to planning plus per-action permission. See
 [`references/online.md`](references/online.md) for the full workflow and scope.
@@ -218,9 +222,12 @@ reflog first if it matters.
   command executes Git against a remote, and only while the opt-in marker is
   enabled.
 - **Online management is opt-in and revocable.** Ask the user before running
-  `online enable`; never enable it on your own. It stays active across sessions
-  until the user asks to stop, then immediately run `online disable` and return
-  to planning plus per-action permission.
+  `online enable`; never enable it on your own. Once enabled, `online enable`
+  records a managed reminder block in the worktree's `AGENTS.md` when that
+  regular file exists; keep the block local and uncommitted. It stays active
+  across sessions until the user asks to stop, then immediately run `online
+  disable` (which removes the reminder) and return to planning plus per-action
+  permission.
 - **Protect credentials.** Remote URLs can embed tokens; the helper redacts URL
   userinfo when displaying them, but `git config` still stores the URL. Prefer
   SSH agents or a credential helper over credentials in a remote URL.
