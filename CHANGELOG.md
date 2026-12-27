@@ -4,6 +4,19 @@ Notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The security badge workflow now runs on every push to `master` and daily on
+  `master` instead of after a Release workflow run.
+
+### Fixed
+
+- Security badges now publish the latest audit result for each provider even
+  when it predates the latest commit touching the skill folder; missing or
+  unavailable results remain `pending`.
+
 ## [1.0.0] - 2026-12-27
 
 First public release.

@@ -14,11 +14,10 @@ The providers cannot be run locally: Gen Agent Trust Hub only scans its own
 catalogue, and Socket and Snyk need account tokens. skills.sh is therefore the
 scan engine; this script only reads and formats its results.
 
-A provider result is published only when it is at least as new as the last
-commit touching its skill folder. Missing, unavailable or stale results show a
-grey `pending` badge. A failed audit is a result, not a CI error: the script
-exits 0 for pass, warn, fail, pending and unavailable results. It exits 2 for
-bad usage or a badge write failure.
+Fetched provider results are published as-is. Missing, unavailable or malformed
+results show a grey `pending` badge. A failed audit is a result, not a CI
+error: the script exits 0 for pass, warn, fail, pending and unavailable
+results. It exits 2 for bad usage or a badge write failure.
 
 Usage:
     python3 tools/security_audit.py --source owner/repo --skill git-checkpoints \
@@ -30,7 +29,6 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -207,39 +205,6 @@ def entry_timestamp(entry: Optional[Dict]) -> Optional[datetime]:
     return None
 
 
-def skill_commit_time(
-    skill: str,
-    repo_root: str = ".",
-    runner: Callable = subprocess.run,
-) -> Optional[datetime]:
-    """Return the last commit time for skills/<skill>, or None on failure."""
-    try:
-        result = runner(
-            ["git", "-C", repo_root, "log", "-1", "--format=%cI", "--",
-             "skills/%s" % skill],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            universal_newlines=True,
-            timeout=15,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0:
-        return None
-    output = (result.stdout or "").strip()
-    if not output:
-        return None
-    return _parse_timestamp(output.splitlines()[0])
-
-
-def entry_is_current(entry: Optional[Dict], skill_changed_at: Optional[datetime]) -> bool:
-    """Return whether an audit exists and is not older than the skill folder."""
-    if not isinstance(entry, dict) or skill_changed_at is None:
-        return False
-    audited_at = entry_timestamp(entry)
-    return audited_at is not None and audited_at >= skill_changed_at
-
-
 def newest_entry(primary: Optional[Dict], fallback: Optional[Dict]) -> Optional[Dict]:
     """Keep the provider entry with the newest audit timestamp.
 
@@ -372,7 +337,6 @@ def summary_markdown(
     source: str,
     skill: str,
     entries: Dict[str, Dict],
-    note: Optional[str],
     diagnostic: Optional[str],
 ) -> str:
     source_text = _summary_text(source)
@@ -399,8 +363,6 @@ def summary_markdown(
     ]
     if diagnostic and diagnostic not in ("detail", "compact"):
         lines += ["", "Audit feed: `%s`." % _summary_text(diagnostic)]
-    if note:
-        lines += ["", "Note: %s." % _summary_text(note)]
     return "\n".join(lines) + "\n"
 
 
@@ -420,26 +382,12 @@ def main(argv=None) -> int:
         print("error: --source owner/repo is required", file=sys.stderr)
         return 2
 
-    fetched, diagnostic = fetch_audits(
+    entries, diagnostic = fetch_audits(
         args.api_url,
         args.compact_url,
         args.source,
         args.skill,
     )
-    skill_changed_at = skill_commit_time(args.skill)
-    entries = {}
-    stale = False
-    for key, entry in fetched.items():
-        if entry_is_current(entry, skill_changed_at):
-            entries[key] = entry
-        else:
-            stale = True
-    note = None
-    if fetched and stale:
-        if skill_changed_at is None:
-            note = "cannot determine the latest commit for skills/%s; showing pending" % args.skill
-        else:
-            note = "waiting for an audit newer than the latest change to skills/%s" % args.skill
 
     try:
         changed = write_badges(args.badges, entries)
@@ -455,7 +403,7 @@ def main(argv=None) -> int:
     else:
         print("badges unchanged")
 
-    report = summary_markdown(args.source, args.skill, entries, note, diagnostic)
+    report = summary_markdown(args.source, args.skill, entries, diagnostic)
     print(report)
     if args.summary:
         try:

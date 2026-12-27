@@ -116,17 +116,13 @@ class Repository(unittest.TestCase):
         self.assertNotIn("npx", text)
         self.assertIn("security/badges", text)
         self.assertIn("contents: write", text)
-        # Badge updates wait for a successful Release workflow run and audit
-        # the released commit; a daily schedule also refreshes master.
-        self.assertIn("workflow_run:", text)
-        self.assertIn('workflows: ["Release"]', text)
-        self.assertIn("types: [completed]", text)
-        self.assertIn("github.event.workflow_run.conclusion == 'success'", text)
-        self.assertIn("github.event_name == 'schedule'", text)
+        # Badge updates run on every master push and daily on master only.
+        self.assertIn('"on":\n  push:\n    branches: [master]\n'
+                      '  schedule:\n    - cron: "17 4 * * *"', text)
+        self.assertNotIn("workflow_run", text)
+        self.assertNotIn("Release", text)
         self.assertIn("github.ref == 'refs/heads/master'", text)
-        self.assertIn("ref: ${{ github.event.workflow_run.head_sha || github.ref }}", text)
-        self.assertIn('  schedule:\n    - cron: "17 4 * * *"', text)
-        self.assertNotIn("push:", text)
+        self.assertIn("ref: ${{ github.ref }}", text)
         self.assertNotIn("workflow_dispatch:", text)
         # one audit per skill folder, discovered rather than hard-coded
         self.assertIn("tools/list_skills.py", text)
