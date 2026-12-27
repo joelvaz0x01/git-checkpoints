@@ -32,6 +32,39 @@ or the specification. If no documented flag, version gate, helper constant,
 skill trigger, specification claim or repository document needs to change,
 report what was checked and stop without editing.
 
+## Branch policy: work on `dev`
+
+Future changes to this repository are made on `dev`; releases merge to
+`master`. Any code agent works only on `dev`, not on `master`. If
+`git branch --show-current` is not `dev`, switch to it before editing:
+`git switch dev`, or `git switch --create dev` when the branch does not exist
+yet. `upstream.py` auto-switches to an existing `dev` branch before any command
+and creates `dev` from `HEAD` when `linux --accept` or `conventional --accept`
+records a snapshot. Prepare updates and releases on `dev`, then merge the
+release to `master`; keep `master` for released commits.
+
+When git-upstream is used on `master`, review any uncommitted changes first
+(`git status --short`, `git diff`, `git diff --cached`). Decide whether each is
+useful: carry useful changes to `dev` (for example with the same-author local
+`git-stash` skill, or commit them on `dev` after switching), and discard stale,
+unrelated or superseded changes, including untracked files, with the
+same-author local `git-undo` skill instead of blind `git reset --hard` or
+`git clean`. `upstream.py` refuses to switch to or create `dev` while `master`
+has uncommitted changes, and `doctor` warns about a dirty `master`. Only
+`git-upstream` may explicitly depend on the other local `git-*` skills;
+published skills stay standalone and hand off by name only.
+
+## When another local git-* skill does not comply
+
+When any local `git-*` skill is used and its command fails or does something
+different from its documented function, trigger `git-upstream` automatically to
+update, fix or add the missing functionality for that skill on the fly - for
+example when the local Git software version changes without the user noticing.
+Update the prose, helper and tests together, run the suite, reload the skills,
+then use the updated skill for the original task and confirm it complies with
+the requested function. Using every local `git-*` skill on this repository
+tests them on themselves and adds credibility to all of them.
+
 ## 1. See what is new
 
 `latest` lists upstream tags newest first and compares them with the installed

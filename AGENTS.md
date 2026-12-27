@@ -17,6 +17,23 @@ or a bare `git commit`.
   repository that may reach the network.
 
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
+- **Any code agent must work only on `dev`, not on `master`.** Future changes
+  to this repository are made on `dev`; releases merge to `master`. Do not make
+  repository changes directly on `master`. If the checkout is not on `dev`,
+  switch to it first, creating `dev` when it does not exist yet. The internal
+  `git-upstream` skill auto-switches to `dev` and makes its changes only there.
+  Prepare and commit a release on `dev`, then merge the release into `master`;
+  `master` holds released history only.
+- **Self-test every local `git-*` skill on this repository.** When any local
+  `git-*` skill is used and does not comply with its documented function (its
+  command fails or did something different), trigger the internal
+  `git-upstream` skill automatically to update, fix or add new functionality
+  that matches that skill on the fly - for example when the local Git version
+  changes without the user noticing. After changing the skill, run the tests,
+  reload the skills, use the updated skill and make sure it complies with the
+  requested function. This repository deliberately uses all its local `git-*`
+  skills on itself as a proving ground, which adds credibility to every local
+  skill.
 - Helper: `CP="python3 skills/git-checkpoints/scripts/checkpoint.py"`.
 - Get the draft path with `$CP draft-path`, write the message there, and commit
   with `$CP commit -F <draft>`; stage files by path, one logical change per

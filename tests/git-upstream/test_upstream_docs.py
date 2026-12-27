@@ -116,6 +116,43 @@ class Docs(unittest.TestCase):
                 continue
             self.assertTrue(os.path.isfile(os.path.join(SKILL, link)), link)
 
+    def test_dev_branch_policy_is_documented(self):
+        text = " ".join(read("SKILL.md").split())
+        for phrase in ("Future changes to this repository are developed on `dev`",
+                       "releases merge to `master`",
+                       "Any code agent works only on `dev`, not on `master`",
+                       "git switch dev",
+                       "git switch --create dev",
+                       "auto-switches to an existing `dev` branch",
+                       "creates `dev` from `HEAD`",
+                       "Never edit or commit git-upstream changes directly on `master`",
+                       "review any uncommitted changes",
+                       "discard stale, unrelated or superseded changes",
+                       "same-author local `git-undo` skill",
+                       "refuses to auto-switch to `dev` or create it while `master` has uncommitted changes",
+                       "automatic update loop starts when any local `git-*` skill is used",
+                       "does not comply with its documented function",
+                       "update, fix or add new functionality",
+                       "run the tests, reload the skills",
+                       "credibility"):
+            self.assertIn(phrase, text, phrase)
+        ref = " ".join(read(os.path.join("references", "updating-skills.md")).split())
+        for phrase in ("Future changes to this repository are made on `dev`",
+                       "releases merge to `master`",
+                       "Any code agent works only on `dev`, not on `master`",
+                       "git switch dev",
+                       "git switch --create dev",
+                       "auto-switches to an existing `dev` branch",
+                       "creates `dev` from `HEAD`",
+                       "review any uncommitted changes first",
+                       "discard stale, unrelated or superseded changes",
+                       "same-author local `git-undo` skill",
+                       "Only `git-upstream` may explicitly depend on the other local `git-*` skills",
+                       "When another local git-* skill does not comply",
+                       "reload the skills",
+                       "adds credibility"):
+            self.assertIn(phrase, ref, phrase)
+
     def test_untrusted_notes_rule_is_stated(self):
         text = read("SKILL.md")
         self.assertIn("untrusted", text.lower())

@@ -291,6 +291,19 @@ class Repository(unittest.TestCase):
         self.assertIn("The internal `.agents/skills/git-upstream/` skill is the only", text)
         self.assertIn("repository-only and may depend on the published skills", " ".join(text.split()))
 
+    def test_agent_rules_develop_future_changes_on_dev_and_merge_releases_to_master(self):
+        text = " ".join(self.read("AGENTS.md").split())
+        for phrase in ("Any code agent must work only on `dev`, not on `master`",
+                       "Future changes to this repository are made on `dev`; releases merge to `master`",
+                       "The internal `git-upstream` skill auto-switches to `dev`",
+                       "Prepare and commit a release on `dev`, then merge the release into `master`",
+                       "Self-test every local `git-*` skill on this repository",
+                       "does not comply with its documented function",
+                       "trigger the internal `git-upstream` skill automatically",
+                       "run the tests, reload the skills, use the updated skill",
+                       "adds credibility to every local skill"):
+            self.assertIn(phrase, text, phrase)
+
     def test_agent_rules_enforce_standalone_published_skills_through_git_upstream(self):
         text = " ".join(self.read("AGENTS.md").split())
         self.assertIn("creating, reviewing or validating a skill", text)

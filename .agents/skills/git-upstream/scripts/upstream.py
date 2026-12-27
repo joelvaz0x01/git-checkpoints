@@ -152,6 +152,7 @@ INTERNAL_SKILL_REF_RE = re.compile(
 NETWORK_TIMEOUT = 120
 NOTE_LIMIT = 200
 MAX_NOTE_BYTES = 1024 * 1024
+DEV_BRANCH = "dev"
 
 
 class UpstreamError(Exception):
@@ -190,6 +191,53 @@ def toplevel() -> str:
     if rc != 0:
         raise UpstreamError("not inside a git repository")
     return out.strip()
+
+
+def current_branch() -> Optional[str]:
+    rc, out, _ = git_text(["symbolic-ref", "--quiet", "--short", "HEAD"])
+    return out.strip() if rc == 0 and out.strip() else None
+
+
+def branch_exists(name: str) -> bool:
+    rc, _out, _err = git_text(["rev-parse", "--verify", "--quiet", "refs/heads/" + name])
+    return rc == 0
+
+
+def uncommitted_changes() -> List[str]:
+    rc, out, err = git_text(["status", "--porcelain"])
+    if rc != 0:
+        raise UpstreamError("cannot read the worktree status: %s"
+                            % clean(err.strip() or "exit %d" % rc))
+    return [line for line in out.splitlines() if line.strip()]
+
+
+def ensure_dev_branch(create: bool = False) -> None:
+    """Keep git-upstream changes on `dev`; switch to it, creating it when allowed."""
+    branch = current_branch()
+    if branch == DEV_BRANCH:
+        return
+    if branch == "master" and (create or branch_exists(DEV_BRANCH)):
+        if uncommitted_changes():
+            raise UpstreamError(
+                "uncommitted changes on master: review them; keep what is useful on dev "
+                "and discard the rest with the local git-undo skill before switching")
+    if branch_exists(DEV_BRANCH):
+        rc, _out, err = git_text(["switch", "--quiet", DEV_BRANCH])
+        if rc != 0:
+            raise UpstreamError("cannot switch to branch %s: %s"
+                                % (DEV_BRANCH, clean(err.strip() or "exit %d" % rc)))
+        return
+    if not create:
+        return
+    rc, _out, err = git_text(["switch", "--quiet", "--create", DEV_BRANCH])
+    if rc != 0:
+        raise UpstreamError("cannot create branch %s: %s"
+                            % (DEV_BRANCH, clean(err.strip() or "exit %d" % rc)))
+
+
+def command_changes_repository(args: argparse.Namespace) -> bool:
+    return (args.command in ("linux", "conventional")
+            and bool(getattr(args, "accept", False)))
 
 
 def git_dir() -> str:
@@ -693,6 +741,14 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     rep = Report()
     version = git_version()
     rep.ok("git", "%d.%d.%d at %s" % (version[0], version[1], version[2], toplevel()))
+    branch = current_branch()
+    rep.info("branch", branch or "(detached)")
+    if branch == "master":
+        changes = uncommitted_changes()
+        if changes:
+            rep.warn("master worktree", "%d uncommitted change(s); review them and discard "
+                     "unrelated work with the local git-undo skill before working on dev"
+                     % len(changes))
     rep.info("remote", default_remote() + ("" if config_get("git-upstream.remote")
                                            else " (default; set git-upstream.remote to change it)"))
     conventional_remote = config_get("git-upstream.conventional-remote")
@@ -1495,6 +1551,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         toplevel()
+        ensure_dev_branch(create=command_changes_repository(args))
         return COMMANDS[args.command](args)  # type: ignore[operator]
     except UpstreamError as e:
         print("error: " + clean(str(e)), file=sys.stderr)

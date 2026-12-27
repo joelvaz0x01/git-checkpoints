@@ -41,11 +41,13 @@ First public release.
   third-party actions.
 - Security badge workflow and badges for Gen Agent Trust Hub, Socket, and Snyk,
   one per published skill, read from the published skills.sh audit results.
-- An internal `.agents/skills/git-upstream/` maintenance skill for tracking Git
-  release notes, Conventional Commits versions, and cited Linux kernel
-  documentation, plus standalone-skill validation. `check` scans scripts,
-  tests, workflows and docs for deprecated Git usage and fails on it. It is not
-  published and is the only helper allowed to use the network.
+- An internal `.agents/skills/git-upstream/` maintenance skill for Git release
+  notes, Conventional Commits versions, cited Linux kernel documentation and
+  standalone-skill validation. `check` fails on deprecated Git usage. It is
+  unpublished, the only helper allowed to use the network, and keeps changes on
+  `dev` while releasing to `master`: it reviews uncommitted `master` work with
+  local `git-*` skills and automatically repairs any local `git-*` skill that
+  fails or diverges after a Git change.
 - Helpers require Git 2.46+ and use the current `git config get`/`set`
   subcommands and `git ls-remote --branches` instead of the deprecated
   operation modes, key/value config spelling and `--heads` option.

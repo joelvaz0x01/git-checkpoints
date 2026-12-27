@@ -970,6 +970,70 @@ class Conventional(Fixture):
         self.assertIn("docs claim 1.0.0 but the latest accepted snapshot is v1.1.0", stale.stdout)
 
 
+class Branch(Fixture):
+    def branch(self):
+        return git(self.work, "symbolic-ref", "--short", "HEAD").stdout.strip()
+
+    def make_spec(self):
+        spec = os.path.join(self.tmp, "spec")
+        os.makedirs(spec)
+        self.assertEqual(0, git(spec, "init", "-q", "-b", "main").returncode)
+        write(os.path.join(spec, "content", "v1.0.0", "index.md"),
+              "# Conventional Commits 1.0.0\n\nRule one.\n")
+        self.assertEqual(0, git(spec, "add", "-A").returncode)
+        self.assertEqual(0, git(spec, "commit", "-q", "-m", "spec 1.0.0").returncode)
+        return spec
+
+    def test_accept_creates_and_switches_to_dev(self):
+        spec = self.make_spec()
+        self.assertEqual("main", self.branch())
+        r = up(self.work, "conventional", "--repo", spec, "--accept")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("dev", self.branch())
+
+    def test_accept_switches_to_an_existing_dev_branch(self):
+        spec = self.make_spec()
+        self.assertEqual(0, git(self.work, "branch", "dev").returncode)
+        self.assertEqual("main", self.branch())
+        r = up(self.work, "conventional", "--repo", spec, "--accept")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("dev", self.branch())
+
+    def test_read_only_command_switches_only_when_dev_exists(self):
+        r = up(self.work, "doctor")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("main", self.branch())
+
+        self.assertEqual(0, git(self.work, "branch", "dev").returncode)
+        r = up(self.work, "doctor")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertEqual("dev", self.branch())
+
+    def test_uncommitted_changes_on_master_must_be_reviewed_before_switching(self):
+        spec = self.make_spec()
+        self.assertEqual(0, git(self.work, "branch", "-m", "master").returncode)
+        write(os.path.join(self.work, "wip.txt"), "unreviewed work\n")
+
+        doctor = up(self.work, "doctor")
+        self.assertEqual(0, doctor.returncode, doctor.stderr)
+        self.assertIn("master worktree", doctor.stdout)
+        self.assertIn("uncommitted change", doctor.stdout)
+
+        blocked = up(self.work, "conventional", "--repo", spec, "--accept")
+        self.assertEqual(2, blocked.returncode)
+        self.assertIn("uncommitted changes on master", blocked.stderr)
+        self.assertEqual("master", self.branch())
+        self.assertFalse(os.path.exists(self.snapshot_path()))
+
+        self.assertEqual(0, git(self.work, "clean", "-fd").returncode)
+        accepted = up(self.work, "conventional", "--repo", spec, "--accept")
+        self.assertEqual(0, accepted.returncode, accepted.stderr)
+        self.assertEqual("dev", self.branch())
+
+    def snapshot_path(self):
+        return os.path.join(self.work, ".git", "git-upstream", "conventional", "v1.0.0.md")
+
+
 class Cli(Fixture):
     def test_doctor_prints_the_environment(self):
         r = up(self.work, "doctor")
