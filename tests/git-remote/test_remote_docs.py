@@ -88,6 +88,9 @@ class Docs(unittest.TestCase):
                        "local Git metadata",
                        "never committed",
                        "never write it into `AGENTS.md` or another project file",
+                       "standing authorization for all remote management of the user's task",
+                       "not only local Git work",
+                       "all remote management for the task is authorized",
                        "online status"):
             self.assertIn(phrase, text)
         online = " ".join(read(os.path.join("references", "online.md")).split())
@@ -99,8 +102,13 @@ class Docs(unittest.TestCase):
                        "not executed",
                        "untrusted data",
                        "Never write online state into `AGENTS.md`",
+                       "authorizes all remote management for the ongoing task the user requested, not only local Git state",
                        "online status"):
             self.assertIn(phrase, online)
+        safety = " ".join(read(os.path.join("references", "safety.md")).split())
+        self.assertIn("all remote management for the task is authorized, not only local Git work", safety)
+        workflows = " ".join(read(os.path.join("references", "workflows.md")).split())
+        self.assertIn("manage all remote operations for the task through these commands, not only local Git work", workflows)
 
     def test_pull_rules_require_explicit_strategy_and_gates(self):
         text = " ".join(read("SKILL.md").split())

@@ -44,15 +44,16 @@ only the local Git marker, and `online status` reports the decision.
 
 ## Scope while enabled
 
-Enabled online mode covers the configured remotes of this clone for the ongoing
-task the user requested: fetching and pruning remote-tracking refs, pulling
-with an explicit strategy, pushing explicit branches, and local tracking
-updates such as `-u` on a first push. Every command still names its remote and
-branch explicitly. Online mode is not blanket permission for tags, mirror
-pushes, deleting branches or rewriting unrelated branches, and it does not
-authorize commits, merges or file edits outside the skill's remote workflow.
-If the user changes or ends the task, confirm whether online management should
-continue or be stopped.
+Enabled online mode authorizes all remote management for the ongoing task the
+user requested, not only local Git state: fetching and pruning remote-tracking
+refs, pulling with an explicit strategy, pushing explicit branches, and local
+tracking updates such as `-u` on a first push. Use the `online` commands for
+those steps instead of stopping at local work or asking again for each
+operation. Every command still names its remote and branch explicitly. Online
+mode is not blanket permission for tags, mirror pushes, deleting branches or
+rewriting unrelated branches, and it does not authorize commits, merges or
+file edits outside the skill's remote workflow. If the user changes or ends
+the task, confirm whether online management should continue or be stopped.
 
 ## Commands
 

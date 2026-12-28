@@ -8,7 +8,7 @@ Notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- `git-remote` online mode now stores its opt-in state only in the clone's local Git metadata; enabling or disabling it no longer edits `AGENTS.md` or another repository file, and `online status` reports the decision.
+- `git-remote` online mode now stores its opt-in state only in the clone's local Git metadata; enabling or disabling it no longer edits `AGENTS.md` or another repository file, and `online status` reports the decision. While enabled, all remote management for the task is authorized, not only local Git work.
 - Release guidance now evaluates requested SemVer versions against changes since the latest tag, challenges mismatches, and recommends the correct `X.Y.Z`.
 - Repository guidance now requires the highest standards of excellence for skills, helpers, references, tests and workflows.
 

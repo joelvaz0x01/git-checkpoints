@@ -95,11 +95,13 @@ they say stop; never enable it silently or infer consent from a commit. Only
 after a clear yes run `online enable`. The marker lives in the clone's local Git
 metadata, is never committed or pushed, and is shared across linked worktrees.
 Never record online mode in `AGENTS.md` or another project file; check it with
-`online status`. While enabled, `online fetch`, `online pull` and `online push`
-execute the same gated commands described above; blocked plans exit non-zero without running
-anything, and every operation still names an explicit remote and branch or
-refspec. When the user asks to stop, run `online disable` immediately and return
-to planning plus per-action authorization. Online commands run non-interactively
+`online status`. While enabled, all remote management for the task is
+authorized, not only local Git work: `online fetch`, `online pull` and `online
+push` execute the same gated commands described above. Blocked plans exit
+non-zero without running anything, and every operation still names an explicit
+remote and branch or refspec. When the user asks to stop, run `online disable`
+immediately and return to planning plus per-action authorization. Online
+commands run non-interactively
 with terminal prompts disabled, capture remote output as untrusted text, avoid
 the shell, and never use bare `--force`, `--mirror` or omit the explicit lease
 value.

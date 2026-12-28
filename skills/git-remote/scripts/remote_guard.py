@@ -1028,8 +1028,9 @@ def cmd_plan(args: argparse.Namespace) -> int:
 def online_required(rep: Report, gd: str) -> bool:
     if online_enabled(gd):
         return True
-    rep.fail("online", "disabled; ask the user whether to manage the local and online "
-             "remote, then run remote_guard.py online enable")
+    rep.fail("online", "disabled; ask the user whether to authorize all remote "
+             "management (fetch, pull, push and tracking), then run "
+             "remote_guard.py online enable")
     return False
 
 
@@ -1037,8 +1038,8 @@ def cmd_online_status(_args: argparse.Namespace) -> int:
     rep = Report()
     _top, gd = repo_info()
     if online_enabled(gd):
-        rep.ok("online", "enabled; local and online remote management is active "
-               "until online disable")
+        rep.ok("online", "enabled; all remote management (fetch, pull, push and "
+               "tracking) is authorized until online disable")
     else:
         rep.info("online", "disabled; planning only until the user opts in")
     return finish(rep)
@@ -1049,11 +1050,11 @@ def cmd_online_enable(_args: argparse.Namespace) -> int:
     _top, gd = repo_info()
     if not online_enabled(gd):
         write_online_marker(gd)
-        rep.ok("online", "enabled after explicit user request; local and online remote "
-               "management is active until online disable")
+        rep.ok("online", "enabled after explicit user request; all remote management "
+               "(fetch, pull, push and tracking) is authorized until online disable")
     else:
-        rep.ok("online", "already enabled; local and online remote management is active "
-               "until online disable")
+        rep.ok("online", "already enabled; all remote management (fetch, pull, push "
+               "and tracking) is authorized until online disable")
     rep.info("scope", "configured remotes of this repository, with an explicit remote and "
              "branch on every online command")
     rep.info("stop", "run remote_guard.py online disable when the user asks to stop")

@@ -680,11 +680,13 @@ class OnlineMode(Base):
 
         r = self.enable()
         self.assertIn("online: enabled", r.stdout)
+        self.assertIn("all remote management", r.stdout)
         self.assertIn("until online disable", r.stdout)
         self.assertNotIn("AGENTS", r.stdout)
         r = guard(self.tmp, "online", "status")
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertIn("online: enabled", r.stdout)
+        self.assertIn("all remote management", r.stdout)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "git-remote-online")))
         self.assertEqual(before_refs, git(self.tmp, "for-each-ref",
                                           "--format=%(refname) %(objectname)").stdout)
