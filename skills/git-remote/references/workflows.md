@@ -13,10 +13,11 @@ or project rules authorized; a local commit alone is not permission to push.
 
 If the user explicitly asks for ongoing online management, ask/confirm that
 scope once, run `online enable`, and then use `online fetch`, `online pull` and
-`online push` instead of the manual Git commands below while the marker is
-enabled. They run the same gates and execute only a passing plan. When the user
-asks to stop, run `online disable` immediately and return to planning plus
-per-action permission. See [`online.md`](online.md).
+`online push` instead of the manual Git commands below while the local marker
+is enabled. They run the same gates and execute only a passing plan; check
+state with `online status`. When the user asks to stop, run `online disable`
+immediately and return to planning plus per-action permission. See
+[`online.md`](online.md).
 
 ## Sync a branch from its upstream
 

@@ -316,9 +316,10 @@ user whether they want git-remote to manage local remote state and the online
 remote, then run `online enable` only after an explicit yes. While the local
 marker is enabled, `online fetch`, `online pull` and `online push` run the same
 gates and then execute until the user asks to stop, when `online disable` ends
-the standing permission. Enabling also inserts a marked local reminder block
-in an existing `AGENTS.md` (keep it uncommitted); disabling removes it. `plan pull` requires an explicit strategy and refuses a
-dirty tree, in-progress operation, missing or gone upstream, or unresolved
+the standing permission. Online state lives only in the clone's local Git
+metadata, never in project files; check it with `online status`. `plan pull`
+requires an explicit strategy and refuses a dirty tree, in-progress operation,
+missing or gone upstream, or unresolved
 divergence. `plan push` uses an explicit refspec and `-u` on a first push,
 blocks non-fast-forward pushes, and prints a pinned `--force-with-lease` command
 only after `--rewrite` checks pass.
