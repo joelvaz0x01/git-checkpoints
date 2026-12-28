@@ -11,6 +11,8 @@ concurrency:
 jobs:
   release:
     name: Publish ${{ github.ref_name }}
+    # Publishes the GitHub Release only. skills.sh indexes repositories through
+    # skills CLI installs and exposes no documented workflow publish endpoint.
     runs-on: ubuntu-24.04
     permissions:
       contents: write
