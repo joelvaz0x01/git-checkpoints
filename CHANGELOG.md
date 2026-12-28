@@ -4,30 +4,28 @@ Notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `git-remote` online mode now stores its opt-in state only in the clone's local Git metadata; enabling or disabling it no longer edits `AGENTS.md` or another repository file, and `online status` reports the decision.
+- Release guidance now evaluates requested SemVer versions against changes since the latest tag, challenges mismatches, and recommends the correct `X.Y.Z`.
+- Repository guidance now requires the highest standards of excellence for skills, helpers, references, tests and workflows.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
 
-- A standalone `git-remote` skill for inspecting remotes and upstream
-  tracking, fetching with prune safely, gating pulls and pushes, handling fork
-  remotes and tracking repair, and verifying rewritten branches before a pinned
-  `--force-with-lease` push. It owns the publish gate, and an optional
-  user-requested online mode runs gated fetch, pull and push until stopped,
-  adding a local reminder block to `AGENTS.md` while enabled.
+- A standalone `git-remote` skill for inspecting remotes and upstream tracking, fetching with prune safely, gating pulls and pushes, handling fork remotes and tracking repair, and verifying rewritten branches before a pinned `--force-with-lease` push. It owns the publish gate, and an optional user-requested online mode runs gated fetch, pull and push until stopped, adding a local reminder block to `AGENTS.md` while enabled.
 
 ### Changed
 
-- Repository and companion-skill guidance now requires using the matching local
-  `git-*` skill for each Git operation and delegates remote operations and
-  publishing decisions to `git-remote` instead of keeping every commit local.
-- The security badge workflow now runs on every push to `master` and daily on
-  `master` instead of after a Release workflow run.
+- Repository and companion-skill guidance now requires using the matching local `git-*` skill for each Git operation and delegates remote operations and publishing decisions to `git-remote` instead of keeping every commit local.
+- The security badge workflow now runs on every push to `master` and daily on `master` instead of after a Release workflow run.
 
 ### Fixed
 
-- Security badges now publish the latest audit result for each provider even
-  when it predates the latest commit touching the skill folder; missing or
-  unavailable results remain `pending`.
+- Security badges now publish the latest audit result for each provider even when it predates the latest commit touching the skill folder; missing or unavailable results remain `pending`.
 
 ## [1.0.0] - 2026-12-27
 
