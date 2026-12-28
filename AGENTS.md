@@ -17,6 +17,12 @@ that owns the task.
   the internal skill's repository references. It is the only helper in the
   repository that may reach the network.
 
+- **Aim for the highest standards of excellence.** Every skill, helper,
+  reference, test and workflow here is public, production-quality work: make
+  it clear, concise, correct, portable and evidence-based. Prefer root-cause
+  fixes to shortcuts, improve weak instructions instead of preserving them,
+  keep gates and tests strict, and verify every claim by running the relevant
+  check.
 - Read `skills/git-checkpoints/SKILL.md` before your first commit in a session.
 - **Use the matching local `git-*` skill for every Git operation.** Read its
   `skills/<name>/SKILL.md` and use the helper from this checkout's own folder:

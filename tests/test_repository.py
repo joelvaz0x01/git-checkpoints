@@ -291,6 +291,7 @@ class Repository(unittest.TestCase):
         self.assertIn("Online management is optional", flat)
         self.assertIn("until they say stop", flat)
         self.assertIn("Do not record online mode in this file or any repository file", flat)
+        self.assertIn("Aim for the highest standards of excellence", flat)
         self.assertIn("Never create a merge commit", text)
         self.assertIn("Every published skill works completely standalone", text)
         self.assertIn("The internal `.agents/skills/git-upstream/` skill is the only", text)
