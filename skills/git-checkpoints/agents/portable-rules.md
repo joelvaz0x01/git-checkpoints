@@ -36,7 +36,11 @@ Rules:
 4. A secret found by the scan is never committed: remove it, tell the user to
    rotate it, and do not bypass the scan. False positives are the user's call.
 5. Tag only when the user explicitly asks for release X.Y.Z, and follow
-   `{{SKILL}}/references/release.md`. Make the version's `CHANGELOG.md` section
+   `{{SKILL}}/references/release.md`. Evaluate the SemVer bump against changes
+   since the last tag (MAJOR `X`: incompatible/breaking; MINOR `Y`: compatible
+   new capability; PATCH `Z`: compatible fix, docs or internal change); if the
+   requested version conflicts, challenge it and recommend the correct `X.Y.Z`
+   instead of silently accepting or rewriting it. Make the version's `CHANGELOG.md` section
    complete and human-readable (Added/Changed/Fixed/Removed/Security; a first
    release uses Added/Security only), concise user-facing entries, never raw commit
    subjects, placeholders, duplicates, or long internal inventories. Use that

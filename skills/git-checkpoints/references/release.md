@@ -4,11 +4,35 @@ Read this before any release. Trigger: **the user explicitly asks** for a releas
 ("make a new 1.4.0 release", "cut v2.0.1"). Never release, bump or tag on your own
 initiative. `<skill>` is the folder that contains `SKILL.md`.
 
-The version comes from the user's request. If it is missing, ambiguous, or not
-valid SemVer (`X.Y.Z`, optionally `-pre`/`+build`), ask. **Tag name** is `v` +
-version (`1.4.0` → `v1.4.0`) unless the user names another form or the repo's
-existing tags clearly use a different one (`release-check` infers this; override
-with `--tag`).
+The version comes from the user's request, but evaluate it before accepting it.
+If it is missing, ambiguous, or not valid SemVer (`X.Y.Z`, optionally
+`-pre`/`+build`), ask and recommend one. **Tag name** is `v` + version
+(`1.4.0` → `v1.4.0`) unless the user names another form or the repo's existing
+tags clearly use a different one (`release-check` infers this; override with
+`--tag`).
+
+## Recommend and challenge the SemVer version
+
+Inspect the changes since the latest version tag (`git log --oneline
+<previous-tag>..HEAD` and `git diff --stat <previous-tag>..HEAD`) and classify
+the release against the distinct meanings of the three SemVer numbers:
+
+- **MAJOR `X`** — incompatible change to public behavior or contracts: removing
+  or renaming a public command, flag, helper, file format or skill, or changing
+  a default callers rely on. Use a breaking-change commit (`!` or
+  `BREAKING CHANGE:`) as a signal, but judge the actual public impact.
+- **MINOR `Y`** — backwards-compatible new capability: a new skill, command,
+  option, integration or other public feature that does not break existing use.
+- **PATCH `Z`** — backwards-compatible fix with no new public capability: bug
+  fixes, performance or internal refactors, tests and documentation.
+- Pre-release (`-rc.1`, `-beta.2`) and build (`+build`) suffixes follow SemVer
+  rules and never change the meaning of `X`, `Y` and `Z`.
+
+If the user's requested version does not match the changes (for example a patch
+for a breaking change, a major for a pure bug fix, or a minor for internal-only
+work), say what is wrong, recommend the correct `X.Y.Z` and explain the reason.
+Challenge the version instead of silently accepting it or silently rewriting
+it; proceed with the user's final choice once they confirm.
 
 `checkpoint.py release-check` is read-only. It never edits files, commits, tags or
 pushes — you do those steps. `checkpoint.py release-notes` is also read-only unless

@@ -199,29 +199,29 @@ rules off (`"ignore": ["LK03"]` for non-English projects). Audit history with
 ## 4. Releases (the only case for tags)
 
 Trigger: the user asks for a specific release, e.g. "make a new 1.4.0 release".
-The version comes from the request — never invent or auto-increment it; ask if
-missing or ambiguous. Tag is `v` + version unless the user or existing tags differ.
+Evaluate the requested SemVer bump against changes since the latest tag: MAJOR
+`X` for incompatible/removed contracts, MINOR `Y` for compatible new capability,
+PATCH `Z` for compatible fixes, docs, tests or internal refactors; if missing,
+invalid or mismatched, challenge it and recommend `X.Y.Z` (never invent it), then
+use their final choice; tag is `v` + version unless the user or tags differ.
 
 **Read `references/release.md` first.** In outline:
 
-1. `python3 <skill>/scripts/checkpoint.py release-check X.Y.Z` — preconditions
-   (version valid and newest, tag free, clean tree, right branch) and where the
-   version lives. Stop on any `FAIL`.
-2. Bump the version in every file it listed (CMake: `project(<name> VERSION X.Y.Z)`),
-   and move unreleased entries under `X.Y.Z` as concise human-readable notes
-   (Added/Changed/Fixed/Removed/Security; no raw commit subjects, placeholders, duplicates,
-   or internal inventories), audited against history and code. A first release uses
-   Added/Security only; `release-check` rejects empty and first-release Changed/Fixed/Removed sections.
-3. Run the gates on the bumped tree, release gates included, then
-   `release-check X.Y.Z --stage bump`. If gitleaks is installed, also
-   `checkpoint.py secrets --since-last-tag` (commits since the previous release).
-4. Stage only the release files; commit with
-   `checkpoint.py commit` as `chore(release): vX.Y.Z`.
+1. `python3 <skill>/scripts/checkpoint.py release-check X.Y.Z` — check
+   preconditions and version files; stop on any `FAIL`.
+2. Bump every listed version file and move unreleased entries under `X.Y.Z`:
+   concise release notes (Added/Changed/Fixed/Removed/Security; no raw commit
+   subjects, placeholders, duplicates or internal inventories), audited against
+   history and code. A first release uses Added/Security only; `release-check`
+   rejects empty and first-release Changed/Fixed/Removed sections.
+3. Run gates, then `release-check X.Y.Z --stage bump` (gitleaks: `checkpoint.py secrets --since-last-tag`).
+4. Stage release files and commit with `checkpoint.py commit` as
+   `chore(release): vX.Y.Z`.
 5. `git tag -a vX.Y.Z -m "Release vX.Y.Z: <summary> (see CHANGELOG.md)"`, then
    `release-check X.Y.Z --stage final`.
 6. When asked to publish a GitHub Release, extract the version section with
-   `checkpoint.py release-notes X.Y.Z --output <notes path>` as the description —
-   never the tag summary; use the optional same-author `git-remote` skill for the push.
+   `checkpoint.py release-notes X.Y.Z --output <notes path>` as the description
+   (never the tag summary) and use the optional same-author `git-remote` skill.
 
 Tag rules: published tags are immutable (fix forward with a patch version); an
 unpublished wrong tag may be recreated, but tell the user; never rewrite a tagged commit.

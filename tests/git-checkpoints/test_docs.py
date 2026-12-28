@@ -208,6 +208,19 @@ class Files(unittest.TestCase):
         for phrase in ("concise", "user-facing", "placeholders", "duplicates"):
             self.assertIn(phrase, portable)
 
+    def test_release_docs_classify_semver_and_challenge_mismatches(self):
+        release = " ".join(read(os.path.join(SKILL, "references", "release.md")).split())
+        for phrase in ("MAJOR `X`", "MINOR `Y`", "PATCH `Z`",
+                       "recommend the correct `X.Y.Z`", "Challenge the version"):
+            self.assertIn(phrase, release)
+        skill = " ".join(read(os.path.join(SKILL, "SKILL.md")).split())
+        for phrase in ("MAJOR", "MINOR", "PATCH",
+                       "challenge it and recommend `X.Y.Z`"):
+            self.assertIn(phrase, skill)
+        portable = " ".join(read(os.path.join(SKILL, "agents", "portable-rules.md")).split())
+        for phrase in ("SemVer", "MAJOR", "MINOR", "PATCH", "challenge it"):
+            self.assertIn(phrase, portable)
+
     def test_portable_rules_template_has_the_placeholder(self):
         self.assertIn("{{SKILL}}", read(os.path.join(SKILL, "agents", "portable-rules.md")))
         self.assertLess(len(read(os.path.join(SKILL, "agents", "portable-rules.md")).splitlines()), 60)
