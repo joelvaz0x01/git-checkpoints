@@ -112,8 +112,28 @@ class Repository(unittest.TestCase):
         self.assertIn("tools/security_audit.py", text)
         self.assertNotIn("--request", text)
         self.assertNotIn("--reports", text)
-        self.assertNotIn("setup-node", text)
-        self.assertNotIn("npx", text)
+        refresh_job = text.split("  refresh:", 1)[1].split("  audit:", 1)[0]
+        audit_and_publish = text.split("  audit:", 1)[1]
+        self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/master'",
+                      refresh_job)
+        self.assertIn("actions/setup-node@v7", refresh_job)
+        self.assertIn("skills@1.12.2", refresh_job)
+        self.assertIn("--skill '*'", refresh_job)
+        self.assertIn("--exclude git-upstream", refresh_job)
+        self.assertIn("-a claude-code -g -y --copy --bypass-audit --no-lockfile", refresh_job)
+        self.assertIn('HOME="$home"', refresh_job)
+        self.assertIn('project="$RUNNER_TEMP/skills-project"', refresh_job)
+        self.assertIn("env -u CI -u GITHUB_ACTIONS -u GITLAB_CI -u CIRCLECI -u TRAVIS", refresh_job)
+        self.assertIn("-u BUILDKITE -u JENKINS_URL -u TEAMCITY_VERSION", refresh_job)
+        self.assertIn("-u GITHUB_TOKEN -u GH_TOKEN", refresh_job)
+        self.assertIn("-u DISABLE_TELEMETRY -u DO_NOT_TRACK", refresh_job)
+        self.assertNotIn("--no-telemetry", text)
+        self.assertNotIn("github.token", refresh_job)
+        self.assertNotIn("persist-credentials", refresh_job)
+        # Only the push-triggered job runs the CLI; scheduled and audit jobs stay read-only.
+        self.assertNotIn("setup-node", audit_and_publish)
+        self.assertNotIn("npx", audit_and_publish)
+        self.assertNotIn("skills@", audit_and_publish)
         self.assertIn("security/badges", text)
         self.assertIn("contents: write", text)
         # Badge updates run on every master push and daily on master only.
@@ -185,6 +205,23 @@ class Repository(unittest.TestCase):
         script = self.read(os.path.join(".github", "scripts", "publish_release.py"))
         self.assertIn("HTTPRedirectHandler", script)
         self.assertNotIn("gh ", script)
+        index_job = text.split("  skills-sh:", 1)[1]
+        self.assertIn("needs: release", index_job)
+        self.assertIn("permissions:\n      contents: read", index_job)
+        self.assertIn("actions/setup-node@v7", index_job)
+        self.assertIn("skills@1.12.2", index_job)
+        self.assertIn("--skill '*'", index_job)
+        self.assertIn("--exclude git-upstream", index_job)
+        self.assertIn("-a claude-code -g -y --copy --bypass-audit --no-lockfile", index_job)
+        self.assertIn('HOME="$home"', index_job)
+        self.assertIn('project="$RUNNER_TEMP/skills-project"', index_job)
+        self.assertIn("env -u CI -u GITHUB_ACTIONS -u GITLAB_CI -u CIRCLECI -u TRAVIS", index_job)
+        self.assertIn("-u BUILDKITE -u JENKINS_URL -u TEAMCITY_VERSION", index_job)
+        self.assertIn("-u GITHUB_TOKEN -u GH_TOKEN", index_job)
+        self.assertIn("-u DISABLE_TELEMETRY -u DO_NOT_TRACK", index_job)
+        self.assertNotIn("--no-telemetry", text)
+        self.assertNotIn("github.token", index_job)
+        self.assertNotIn("persist-credentials", index_job)
 
     def test_ci_runs_on_any_branch_except_badges(self):
         text = self.read(os.path.join(".github", "workflows", "ci.yml"))
@@ -197,6 +234,7 @@ class Repository(unittest.TestCase):
     def test_workflows_use_current_actions_and_runners(self):
         expected = {
             "actions/checkout@v7",
+            "actions/setup-node@v7",
             "actions/setup-python@v7",
             "actions/upload-artifact@v7",
             "actions/download-artifact@v8",

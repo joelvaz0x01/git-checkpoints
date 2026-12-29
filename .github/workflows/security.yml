@@ -35,6 +35,35 @@ jobs:
         id: find
         run: echo "list=$(python3 tools/list_skills.py)" >> "$GITHUB_OUTPUT"
 
+  refresh:
+    name: Trigger skills.sh audit refresh
+    needs: skills
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install every published skill through the skills CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          home="$RUNNER_TEMP/skills-home"
+          project="$RUNNER_TEMP/skills-project"
+          cache="$RUNNER_TEMP/npm-cache"
+          mkdir -p "$home" "$project" "$cache"
+          cd "$project"
+          HOME="$home" npm_config_cache="$cache" \
+            env -u CI -u GITHUB_ACTIONS -u GITLAB_CI -u CIRCLECI -u TRAVIS \
+              -u BUILDKITE -u JENKINS_URL -u TEAMCITY_VERSION \
+              -u GITHUB_TOKEN -u GH_TOKEN \
+              -u DISABLE_TELEMETRY -u DO_NOT_TRACK \
+            npx --yes skills@1.12.2 add "$GITHUB_REPOSITORY" \
+              --skill '*' --exclude git-upstream \
+              -a claude-code -g -y --copy --bypass-audit --no-lockfile
+
   audit:
     name: Audit ${{ matrix.skill }}
     needs: skills

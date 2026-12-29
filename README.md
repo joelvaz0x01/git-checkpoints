@@ -93,7 +93,10 @@ to compare against. `release-notes` extracts the complete version section for a 
 Release description. Pushing a version tag that points to a commit on `master`
 runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 publishes that section through the GitHub REST API without `gh` or a
-third-party action.
+third-party action. It then runs the pinned `skills` CLI in an isolated job
+with a temporary home and project and no repository credentials to install
+every published skill except the internal `git-upstream`, so skills.sh indexes
+all of them, including newly added skills not yet named in a release.
 
 Write commit messages to the path printed by `draft-path`; `commit -F` warns
 about other files and leaves them in place. See
@@ -351,12 +354,18 @@ helper allowed to use the network.
 ## Security audits
 
 [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on
-every push to `master` and daily at 04:17 UTC on `master`. It reads the latest
-skills.sh audit results for every skill and never runs the skills CLI or
-third-party code. It keeps the newest provider result when the feeds disagree
-and writes one badge per provider to the `badges` branch under
-`security/badges/<skill>/`. Published provider results are used as-is; a
-missing or unavailable result stays a grey `pending` badge.
+every push to `master` and daily at 04:17 UTC on `master`. On a push, an
+isolated job runs the pinned, telemetry-enabled `skills` CLI with a temporary
+home and project and no repository credentials to install every published
+skill, so skills.sh refreshes its listings and security audits; CI environment
+markers are removed for that install. The job has no artifacts and does not
+wait for the rescan. Badge collection reads the latest skills.sh audit results
+for every skill and never runs the skills CLI or third-party code, and the
+daily schedule skips the refresh job entirely. Badge collection keeps the
+newest provider result when the feeds disagree and writes one badge per
+provider to the `badges` branch under `security/badges/<skill>/`. Published
+provider results are used as-is; a missing or unavailable result stays a grey
+`pending` badge.
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
@@ -377,9 +386,10 @@ missing or unavailable result stays a grey `pending` badge.
 The providers cannot run locally, so skills.sh is the scan engine. Results come
 from the detailed audit API and, as a best-effort fallback, an undocumented
 compact feed; if a feed changes or is unavailable, badges remain grey
-`pending`. The workflow does not request a rescan, so a skill edit keeps showing
-the last published provider result until skills.sh publishes a newer audit. A
-`fail` verdict turns the badge red without failing CI.
+`pending`. The badge jobs do not request or wait for a rescan, so a master-push
+refresh may publish the previous skills.sh verdicts; the next run, daily or on
+a later push, publishes the refreshed audits. A `fail` verdict turns the badge
+red without failing CI.
 
 ## Repository layout
 
