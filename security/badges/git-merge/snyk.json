@@ -1,6 +1,6 @@
 {
-  "color": "brightgreen",
+  "color": "yellow",
   "label": "Snyk",
-  "message": "pass",
+  "message": "warn",
   "schemaVersion": 1
 }
