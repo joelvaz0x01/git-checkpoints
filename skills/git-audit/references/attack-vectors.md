@@ -62,8 +62,9 @@ Fixed releases for V10: 2.50.2, 2.51.3, 2.52.1, 2.53.1, 2.54.1, 2.55.1,
 
 ## Secret scanning is not a preflight
 
-Secret scanning (`audit.py secrets --scanner betterleaks|gitleaks`) is a
-separate, optional step that always runs the preflight first. It never
-auto-detects a scanner, never falls back from one scanner to the other, and
-never runs in a repository whose preflight has a `FAIL`. See the secret scan
-section of `SKILL.md` for scanner-specific flags and config precedence.
+Secret scanning (`audit.py secrets --scanner betterleaks|gitleaks`, or a
+local `.git/git-audit/config.json` default) is a separate, optional step that
+always runs the preflight first. It never auto-detects a scanner, never falls
+back from one scanner to the other, and never runs in a repository whose
+preflight has a `FAIL`. See the secret scan section of `SKILL.md` for
+scanner-specific flags and config precedence.

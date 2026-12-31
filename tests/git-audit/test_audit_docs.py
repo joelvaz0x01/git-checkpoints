@@ -39,6 +39,8 @@ class Docs(unittest.TestCase):
                        "never auto-detects a scanner or silently falls back",
                        "secrets --scanner betterleaks",
                        "secrets --scanner gitleaks",
+                       ".git/git-audit/config.json",
+                       "explicit `--scanner` always overrides",
                        "failing repository is never scanned",
                        "bypass the scan",
                        "Betterleaks 2.x",
@@ -71,8 +73,8 @@ class Docs(unittest.TestCase):
     def test_portable_rules_are_present(self):
         text = read(os.path.join("agents", "portable-rules.md"))
         for phrase in ("AUDIT preflight", "AUDIT run", "AUDIT secrets",
-                       "--scanner betterleaks|gitleaks", "never runs git",
-                       "no auto-detection"):
+                       "--scanner betterleaks|gitleaks", ".git/git-audit/config.json",
+                       "never runs git", "no auto-detection"):
             self.assertIn(phrase, text, phrase)
 
 

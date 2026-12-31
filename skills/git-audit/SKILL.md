@@ -103,6 +103,19 @@ python3 <skill>/scripts/audit.py secrets --scanner gitleaks --range origin/main.
 python3 <skill>/scripts/audit.py secrets --scanner betterleaks --history
 ```
 
+To avoid repeating `--scanner` in one clone, set a **local** default in the
+clone's Git directory, which is never committed or pushed:
+
+```sh
+git rev-parse --git-path git-audit/config.json
+```
+
+Put `{"scanner": "gitleaks"}` (or `"betterleaks"`) in
+`.git/git-audit/config.json`. An explicit `--scanner` always overrides the
+local config. The config must be a small regular JSON file (no symlinks); it
+is read only after a clean preflight, and invalid values are usage errors. It
+does not auto-detect installed tools and never turns into a fallback.
+
 Every `secrets` run must start with the mandatory local repository preflight.
 A failing repository is never scanned: `secrets` returns a scan error before
 touching Git or the scanner. The chosen scanner must be installed (or passed

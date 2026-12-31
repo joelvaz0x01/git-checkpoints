@@ -7,11 +7,12 @@
 """Optional secret scans with an explicitly selected scanner.
 
 The scanner is never auto-detected and never falls back to another tool: callers
-must name `betterleaks` or `gitleaks`. Before any Git-based scan (including the
-preflight check for staged changes), the filesystem-only repository preflight
-runs and a failing repository is never scanned. Git invocations made here are
-hardened and read-only. Output is redacted, scoped to the smallest target by
-default and cached per scanner identity and configuration.
+name `betterleaks` or `gitleaks`, or store a local default in
+`.git/git-audit/config.json`. Before any Git-based scan (including the preflight
+check for staged changes), the filesystem-only repository preflight runs and a
+failing repository is never scanned. Git invocations made here are hardened and
+read-only. Output is redacted, scoped to the smallest target by default and
+cached per scanner identity and configuration.
 """
 from __future__ import annotations
 
@@ -32,6 +33,8 @@ from audit_preflight import PreflightResult
 
 LEAK_EXIT = 99
 CACHE_FILE = "git-audit-secrets-cache.json"
+CONFIG_REL = "git-audit/config.json"
+CONFIG_MAX_BYTES = 4096
 SCANNERS = ("betterleaks", "gitleaks")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
@@ -380,31 +383,74 @@ def run_preflight(root: str, git_version: Optional[str] = None) -> PreflightResu
         raise AuditError(str(exc)) from exc
 
 
-def run_secrets(root: str, scanner: str, mode: str = "staged", revs: Optional[str] = None,
+def local_scanner(git_dir: str) -> Optional[str]:
+    """Read the local default scanner from <git-dir>/git-audit/config.json."""
+    path = os.path.join(git_dir, *CONFIG_REL.split("/"))
+    if not os.path.lexists(path):
+        return None
+    parent = os.path.dirname(path)
+    if os.path.islink(parent) or os.path.islink(path) or not os.path.isfile(path):
+        raise AuditError("local config must be a regular file: .git/%s" % CONFIG_REL)
+    try:
+        if os.path.getsize(path) > CONFIG_MAX_BYTES:
+            raise AuditError("local config is too large: .git/%s" % CONFIG_REL)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(path, flags)
+        with os.fdopen(fd, "r", encoding="utf-8") as fh:
+            raw = fh.read(CONFIG_MAX_BYTES + 1)
+    except OSError as exc:
+        raise AuditError("cannot read local config .git/%s: %s" % (CONFIG_REL, exc)) from exc
+    if len(raw) > CONFIG_MAX_BYTES:
+        raise AuditError("local config is too large: .git/%s" % CONFIG_REL)
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise AuditError("invalid JSON in local config .git/%s: %s" % (CONFIG_REL, exc)) from exc
+    if not isinstance(data, dict):
+        raise AuditError("local config .git/%s must be a JSON object" % CONFIG_REL)
+    unknown = sorted(set(data) - {"scanner"})
+    if unknown:
+        raise AuditError("unknown key(s) in local config .git/%s: %s"
+                         % (CONFIG_REL, ", ".join(unknown)))
+    scanner = data.get("scanner")
+    if not isinstance(scanner, str) or scanner not in SCANNERS:
+        raise AuditError('local config "scanner" must be "betterleaks" or "gitleaks"')
+    return scanner
+
+
+def run_secrets(root: str, scanner: Optional[str], mode: str = "staged", revs: Optional[str] = None,
                 exe: Optional[str] = None, config: Optional[str] = None,
                 baseline: Optional[str] = None, ignore_file: Optional[str] = None,
                 timeout: int = 120, use_cache: bool = True,
                 git_version: Optional[str] = None) -> SecretsResult:
-    if scanner not in SCANNERS:
-        raise AuditError("--scanner is required and must be betterleaks or gitleaks")
+    if scanner is not None and scanner not in SCANNERS:
+        raise AuditError("--scanner must be betterleaks or gitleaks")
     if mode == "range" and not revs:
         raise AuditError("--range needs a revision range such as origin/main..HEAD")
     if revs:
         revs = validate_revs(revs)
-    if scanner == "gitleaks" and ignore_file:
-        raise AuditError("--ignore-file is a betterleaks option; gitleaks uses --config/.gitleaksignore")
-    if scanner == "betterleaks" and baseline:
-        raise AuditError("--baseline is a gitleaks option; betterleaks uses --ignore-file")
     config = _resolve_path(config)
     baseline = _resolve_path(baseline)
     ignore_file = _resolve_path(ignore_file)
 
-    # Mandatory local repository audit before any Git-based scan (and before
-    # the scanner is allowed to touch the repository).
+    # Mandatory local repository audit before any Git-based scan, config read
+    # or scanner execution.
     preflight = run_preflight(root, git_version)
     if preflight.failed:
-        return SecretsResult("error", _preflight_failure(preflight), mode, scanner=scanner)
+        return SecretsResult("error", _preflight_failure(preflight), mode, scanner=scanner or "")
     warnings = sum(1 for c in preflight.checks if c.level == "warn")
+
+    if scanner is None:
+        git_dir = preflight.common_dir or preflight.git_dir
+        assert git_dir
+        scanner = local_scanner(git_dir)
+        if scanner is None:
+            raise AuditError("--scanner is required (betterleaks or gitleaks), or set \"scanner\" in "
+                             ".git/%s" % CONFIG_REL)
+    if scanner == "gitleaks" and ignore_file:
+        raise AuditError("--ignore-file is a betterleaks option; gitleaks uses --config/.gitleaksignore")
+    if scanner == "betterleaks" and baseline:
+        raise AuditError("--baseline is a gitleaks option; betterleaks uses --ignore-file")
 
     path = find_scanner(scanner, exe)
     if not path:
@@ -565,11 +611,13 @@ def add_parser(sub) -> None:
         help="optional secret scan with an explicitly selected scanner (betterleaks or gitleaks)",
         description="Runs the local repository preflight first, then scans only what is needed: staged "
                     "changes by default, commits since the last tag for releases, never the whole history "
-                    "unless --history. The scanner must be selected explicitly; there is no auto-detection "
-                    "or fallback. Output is redacted and compact. Exit 0 clean/skipped, 1 leaks or scan "
-                    "error, 2 usage, missing scanner or blocked preflight.")
-    sc.add_argument("--scanner", required=True, choices=SCANNERS,
-                    help="scanner to use explicitly: betterleaks or gitleaks")
+                    "unless --history. Select the scanner with --scanner or configure a local default in "
+                    ".git/git-audit/config.json; there is no auto-detection or fallback. Output is redacted "
+                    "and compact. Exit 0 clean/skipped, 1 leaks or scan error, 2 usage, missing scanner or "
+                    "blocked preflight.")
+    sc.add_argument("--scanner", choices=SCANNERS,
+                    help="scanner to use explicitly: betterleaks or gitleaks (default: the local "
+                         ".git/git-audit/config.json scanner, if configured)")
     sc.add_argument("--root", help="repository directory (default: current directory)")
     g = sc.add_mutually_exclusive_group()
     g.add_argument("--staged", action="store_true", help="staged changes (default)")

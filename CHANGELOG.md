@@ -8,7 +8,7 @@ Notable changes to this project are documented here. The format follows
 
 ### Added
 
-- A standalone `git-audit` skill that runs a mandatory filesystem-only preflight of `.git` metadata, hooks, filters, drivers, config includes and known local-Git CVEs before any Git command or scan; `run` executes Git only after a clean preflight with hardened flags and disabled hooks, and optional secret scans require an explicit `--scanner betterleaks` or `--scanner gitleaks` with no auto-detection or fallback.
+- A standalone `git-audit` skill that runs a mandatory filesystem-only preflight of `.git` metadata, hooks, filters, drivers, config includes and known local-Git CVEs before any Git command or scan; `run` executes Git only after a clean preflight with hardened flags and disabled hooks, and optional secret scans select `betterleaks` or `gitleaks` explicitly with `--scanner` or a local `.git/git-audit/config.json` default, with no auto-detection or fallback.
 
 ### Changed
 

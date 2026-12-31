@@ -17,9 +17,11 @@ spaces).
 - `AUDIT run -- <git args...>` — runs the preflight, refuses on `FAIL`, then
   executes Git with hardened flags and hooks disabled (`core.hooksPath=/dev/null`).
 - `AUDIT secrets --scanner betterleaks|gitleaks [--staged|--since-last-tag|--range <revs>|--history]`
-  — optional secret scan. The scanner must be named explicitly; there is no
-  auto-detection, no auto-detection shortcut, silent fallback or auto-install. Preflight runs first and a
-  failing repository is never scanned. Output is redacted.
+  — optional secret scan. Name the scanner with `--scanner` or set a local
+  default in `.git/git-audit/config.json` (`{"scanner": "gitleaks"}`); an
+  explicit flag wins. There is no auto-detection, silent fallback or
+  auto-install. Preflight runs first and a failing repository is never scanned.
+  Output is redacted.
 
 Rules:
 
@@ -28,8 +30,9 @@ Rules:
    report every `FAIL` and never bypass it.
 2. Never run a suspicious hook, filter, fsmonitor program, diff/merge driver,
    pager, editor, credential helper or config include to "see what it does".
-3. Secret scanning is optional and disabled by default. Name the scanner
-   explicitly (`betterleaks` or `gitleaks`); if it is missing, say so and ask
+3. Secret scanning is optional and disabled by default. Select the scanner
+   explicitly (`--scanner betterleaks` or `--scanner gitleaks`, or a local
+   `.git/git-audit/config.json` default); if it is missing, say so and ask
    before installing anything. Never claim a scan ran when it did not.
 4. A finding is never committed or ignored silently: remove the secret, tell the
    user to rotate it, and leave false positives to the user's allowlist decision.

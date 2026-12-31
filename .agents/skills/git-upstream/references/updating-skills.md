@@ -325,6 +325,7 @@ it.
 - Do not leave an untracked CVE from release notes unclassified, and do not add
   a vector or version gate without a preflight check and inert test fixtures.
 - Do not auto-detect a secret scanner or silently fall back between Betterleaks
-  and Gitleaks; `git-audit` requires an explicit `--scanner` choice.
+  and Gitleaks; `git-audit` requires an explicit scanner choice via
+  `--scanner` or a local `.git/git-audit/config.json` default.
 - Do not fetch during a task that only asked for a checkpoint, merge, rebase or
   recovery. This skill is the one that reads upstream, and only when asked to.

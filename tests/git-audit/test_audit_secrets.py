@@ -116,6 +116,12 @@ class SecretsBase(Repo):
         r = self.run_git("add", "leak.txt")
         self.assertEqual(0, r.returncode, r.stderr)
 
+    def write_config(self, text):
+        path = os.path.join(self.tmp, ".git", "git-audit", "config.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+
     def run_git(self, *args):
         from support import git
         return git(self.tmp, *args)
@@ -145,6 +151,52 @@ class ScannerSelection(SecretsBase):
         r = self.audit("secrets", "--scanner", "betterleaks")
         self.assertEqual(2, r.returncode, r.stdout + r.stderr)
         self.assertIn("unavailable", r.stdout)
+
+    def test_local_config_selects_default_scanner(self):
+        self.write_config('{"scanner": "gitleaks"}\n')
+        self.stage_leak()
+        r = self.audit("secrets", "--binary", self.stub,
+                       env=self.stub_env("gitleaks"))
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertIn("no leaks in staged", r.stdout)
+        calls = self.calls()
+        self.assertEqual(1, len(calls))
+        self.assertEqual("git", calls[0][0])
+        self.assertIn("--staged", calls[0])
+
+    def test_explicit_scanner_overrides_local_config(self):
+        self.write_config('{"scanner": "gitleaks"}\n')
+        self.stage_leak()
+        env = self.stub_env("betterleaks", version="2.0.3")
+        r = self.audit("secrets", "--scanner", "betterleaks", "--binary", self.stub, env=env)
+        self.assertEqual(0, r.returncode, r.stdout + r.stderr)
+        self.assertEqual(["stdin", "--git-diff"], self.calls()[0][:2])
+
+    def test_invalid_local_config_is_a_usage_error(self):
+        cases = (("{", "invalid JSON"),
+                 ('{"scanner": "other"}', '"betterleaks" or "gitleaks"'),
+                 ('{"scanner": "gitleaks", "extra": 1}', "unknown key"))
+        for text, needle in cases:
+            with self.subTest(text=text):
+                self.write_config(text)
+                r = self.audit("secrets")
+                self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+                self.assertIn(needle, r.stderr)
+                self.assertEqual([], self.calls())
+
+    def test_symlinked_local_config_is_rejected(self):
+        outside = os.path.join(self.tmp, "config.json")
+        with open(outside, "w", encoding="utf-8") as fh:
+            fh.write('{"scanner": "gitleaks"}\n')
+        path = os.path.join(self.tmp, ".git", "git-audit", "config.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            os.symlink(outside, path)
+        except (AttributeError, OSError) as exc:
+            self.skipTest("symlinks unavailable: %s" % exc)
+        r = self.audit("secrets")
+        self.assertEqual(2, r.returncode, r.stdout + r.stderr)
+        self.assertIn("regular file", r.stderr)
 
     def test_scanner_specific_options_are_rejected(self):
         r = self.audit("secrets", "--scanner", "gitleaks", "--ignore-file", "x")

@@ -43,8 +43,9 @@ that owns the task.
   `audit.py run -- <git args...>` is the hardened way to execute Git after a
   clean preflight. Secret scanning is optional and disabled by default: never
   auto-detect or fall back between scanners; require an explicit
-  `--scanner betterleaks` or `--scanner gitleaks`, and never install a scanner
-  without asking.
+  `--scanner betterleaks` or `--scanner gitleaks` (or a local
+  `.git/git-audit/config.json` default), and never install a scanner without
+  asking.
 - **Any code agent must work only on `dev`, not on `master`.** Future changes
   to this repository are made on `dev`; releases merge to `master`. Do not make
   repository changes directly on `master`. If the checkout is not on `dev`,

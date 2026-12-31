@@ -103,7 +103,8 @@ all of them, including newly added skills not yet named in a release.
 Write commit messages to the path printed by `draft-path`; `commit -F` warns
 about other files and leaves them in place. For secret scanning or an
 untrusted repository, the optional same-author `git-audit` skill runs a
-mandatory filesystem-only preflight and requires an explicit scanner choice.
+mandatory filesystem-only preflight and requires an explicit scanner choice
+(`--scanner` or a local `.git/git-audit/config.json` default).
 See [git-checkpoints](skills/git-checkpoints/SKILL.md) and
 [using the skill without a loader](skills/git-checkpoints/references/other-agents.md).
 
@@ -127,7 +128,8 @@ hooks, filter and diff/merge drivers, tool command settings, metadata escapes,
 attributes filters, config includes, and known local-Git CVEs checked against
 the Git version. `run` refuses a failing repository before executing Git, then
 uses hardened flags and disables hooks. `secrets` is disabled by default and
-must be given `--scanner`; it always preflights first, redacts output, scopes
+selects its scanner only from `--scanner` or a local
+`.git/git-audit/config.json`; it always preflights first, redacts output, scopes
 scans to staged changes or the requested range, and caches clean results per
 scanner identity and configuration.
 
