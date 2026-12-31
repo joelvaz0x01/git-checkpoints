@@ -4,20 +4,22 @@ Notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-31
 
 ### Added
 
-- A standalone `git-audit` skill that runs a mandatory filesystem-only preflight of `.git` metadata, hooks, filters, drivers, config includes and known local-Git CVEs before any Git command or scan; `run` executes Git only after a clean preflight with hardened flags and disabled hooks, and optional secret scans select `betterleaks` or `gitleaks` explicitly with `--scanner` or a local `.git/git-audit/config.json` default, with no auto-detection or fallback.
+- A standalone `git-audit` skill that runs a mandatory filesystem-only preflight of `.git` metadata, hooks, filters, drivers, config includes and known local-Git CVEs before any Git command or scan; `run` executes Git only after a clean preflight with hardened flags and disabled hooks. Optional secret scans select `betterleaks` or `gitleaks` explicitly with `--scanner` or a local `.git/git-audit/config.json` default, with no auto-detection or fallback.
 
 ### Changed
 
-- Secret scanning moved out of `git-checkpoints` into the optional standalone `git-audit` skill; `git-checkpoints` keeps a name-only optional handoff and no longer bundles a scanner.
-- Release tags and `master` pushes now install every published skill from the public repository through the latest skills CLI in an isolated job, so skills.sh indexes all published skills, including newly added skills not named in a release, and refreshes its listings and security audits; the daily schedule remains read-only and never runs the skills CLI.
-- The internal `git-upstream` maintenance skill now also scans dead code, tracks Betterleaks docs and schemas, validates the `git-audit` local-Git attack-vector catalog, and scans Git release notes for untracked CVEs.
 - `git-remote` online mode now stores its opt-in state only in the clone's local Git metadata; enabling or disabling it no longer edits `AGENTS.md` or another repository file, and `online status` reports the decision. While enabled, all remote management for the task is authorized, not only local Git work.
+- The internal `git-upstream` maintenance skill now also scans dead code, tracks Betterleaks docs and schemas, validates the `git-audit` local-Git attack-vector catalog, and scans Git release notes for untracked CVEs.
 - Release guidance now evaluates requested SemVer versions against changes since the latest tag, challenges mismatches, and recommends the correct `X.Y.Z`.
-- Repository guidance now requires the highest standards of excellence for skills, helpers, references, tests and workflows.
+- Release tags and `master` pushes now install every published skill from the public repository through the latest skills CLI in an isolated job, so skills.sh indexes all published skills, including newly added skills not named in a release, and refreshes its listings and security audits. The daily schedule continues refreshing badges without running the skills CLI.
+
+### Removed
+
+- The bundled `secrets` subcommand, scanner modules and local cache were removed from `git-checkpoints`; secret scanning is now provided by the standalone `git-audit` skill.
 
 ## [1.1.0] - 2026-12-27
 
