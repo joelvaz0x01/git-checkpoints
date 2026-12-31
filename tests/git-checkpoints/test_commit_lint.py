@@ -179,6 +179,12 @@ class BodyAndFooterRules(unittest.TestCase):
         msg = 'fix: stop leak\n\nWhy.\n\nFixes: %s\n  ("subject")\n' % SHA
         self.assertIn("LK06", rules(msg))
 
+    def test_lk06_accepts_multiple_kernel_style_fixes_trailers(self):
+        msg = ('fix: stop leak\n\nWhy.\n\n'
+               'Fixes: %s ("first subject")\n'
+               'Fixes: 0123456789ab ("second subject")\n' % SHA)
+        self.assertNotIn("LK06", rules(msg))
+
     def test_lk07_fix_provenance(self):
         self.assertIn("LK07", rules("fix: stop leak\n\nWhy.\n"))
         self.assertNotIn("LK07", rules("feat: add x\n\nWhy.\n"))

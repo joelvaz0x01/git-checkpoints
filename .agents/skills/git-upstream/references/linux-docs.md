@@ -18,7 +18,7 @@ against the new text.
 
 | File | Skill | What was taken from it |
 |---|---|---|
-| `Documentation/process/submitting-patches.rst` | `git-checkpoints` | Imperative subject, 70–75 column limit, `Fixes:` tag format, no attribution trailers |
+| `Documentation/process/submitting-patches.rst` | `git-checkpoints` | Imperative subject, 70–75 column limit, `Fixes:` tag format and bug-introducing commit guidance, no attribution trailers |
 | `Documentation/process/handling-regressions.rst` | `git-checkpoints` | Revert to green first, then fix forward with a reproducer test |
 | `Documentation/maintainer/rebasing-and-merging.rst` | `git-rebase` | Rebase only private history, do not rebase other people's published branches, keep a stable base point |
 

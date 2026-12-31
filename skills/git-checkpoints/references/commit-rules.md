@@ -7,7 +7,8 @@ Sources:
 - **Conventional Commits 1.0.0** — https://www.conventionalcommits.org/en/v1.0.0/
   (the latest stable version)
 - **Linux kernel** `Documentation/process/submitting-patches.rst` — imperative
-  mood, ~75 column wrapping, the exact `Fixes:` tag format.
+  mood, ~75 column wrapping, the exact `Fixes:` tag format and bug-introducing
+  commit guidance.
 - **House rules** of the git-checkpoints skill (attribution trailers,
   bug-fix provenance).
 
@@ -51,6 +52,13 @@ blank line before any footers.
 | CC06 | Footers are `Token: value` or `Token #value` lines in the last paragraph, after a blank line; tokens use `-` instead of spaces; the separator is `: ` or ` #`; values are non-empty and may continue over newlines until the next valid footer token/separator | 8, 9, 10 |
 | CC07 | `BREAKING CHANGE` (or `BREAKING-CHANGE`) is uppercase and has a description; `!` before the colon is the alternative marker | 11, 12, 13, 15, 16 |
 
+For kernel-style `Fixes:` tags, name the commit that introduced the bug. If
+`git blame` lands on a commit that only moved the code, trace the bug to the
+older commit; if a later commit exposed an older bug, tag both; if several
+commits introduced the same bug separately, add one `Fixes:` trailer for each.
+Do not tag commits that are only suspected. The linter accepts multiple
+well-formed `Fixes:` footers and `--check-fixes` verifies each one.
+
 Item 2 and 3 (`feat` for features, `fix` for bug fixes) are about meaning and
 cannot be checked mechanically. Item 14 allows types beyond `feat`/`fix`, which
 is why the type list is configurable.
@@ -65,7 +73,7 @@ is why the type list is configurable.
 | LK04 | warning | Description starts lowercase (acronyms and `CMake`-style names are fine) | kernel subject style |
 | LK05 | error | Body lines ≤ 75 display columns (`--max-body`). Exempt: indented (4 spaces / tab) text, `>` quotes, fenced code, single long ASCII tokens such as URLs, `Link: <url>` lines, lines that are only long because of a URL, all footers | kernel: wrap at 75 |
 | LK06 | error | A `Fixes:` commit reference is exactly `Fixes: <12–64 lowercase hex> ("<subject>")`, on one line. Issue references (`Fixes #12`, `Fixes: #12`, `Fixes: org/repo#12`, a URL, `JIRA-12`) close an issue instead and are accepted | kernel: Fixes tag |
-| LK07 | warning | `fix` commits carry a `Fixes: <sha> ("…")` trailer (an issue reference does not count), or say "introducing commit unknown" in the body. Dependency bumps (scope `deps`, `deps-dev`, `dev-deps`, `dependencies`) are exempt | skill: bug-fix provenance |
+| LK07 | warning | `fix` commits carry a `Fixes: <sha> ("…")` trailer for each introducing commit (an issue reference does not count), or say "introducing commit unknown" in the body. Dependency bumps (scope `deps`, `deps-dev`, `dev-deps`, `dependencies`) are exempt | skill: bug-fix provenance |
 | LK08 | warning | `feat fix perf security revert` commits have a body (a `BREAKING CHANGE:` footer counts; dependency bumps are exempt); `--body-types` changes the list | skill: body states why |
 | LK09 | error | No `Co-authored-by:` / `Signed-off-by:` trailers (`--ignore LK09` or `--allow-attribution` lifts this for humans who sign off). **Off by default for `--range` audits**, because existing history legitimately has co-authors (`--audit-attribution` turns it on) | skill: assistance is not co-authorship |
 | LK10 | error | No trailing whitespace | git hygiene |

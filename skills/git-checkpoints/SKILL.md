@@ -181,12 +181,12 @@ a series that is still local.
 6. Never skip hooks or signing to get a commit through; fix the cause. If a
    `commit-msg` hook rejects the message, fix the message.
 7. **Bug-fix provenance.** Fix commits carry a
-   `Fixes: <sha> ("<introducing subject>")` trailer naming the commit that
-   introduced the bug when that commit is known (kernel format: at least 12 hex
-   characters, subject in quotes, one line; `--check-fixes` verifies it exists and
-   the subject matches); when it is not known, say so in the body
-   ("introducing commit unknown") — a wrong pointer misleads bisection more than
-   no pointer.
+   `Fixes: <sha> ("<introducing subject>")` trailer for each commit that
+   introduced the bug (kernel format: 12+ hex chars, quoted subject, one line;
+   `--check-fixes` verifies each). Follow `git blame` past code moves, tag both
+   an older bug and the later commit that exposed it, add one per introducing
+   commit, never tag a suspected one; if unknown, say "introducing commit
+   unknown" in the body — a wrong pointer misleads bisection more than none.
 
 **Optional extras.** `python3 <skill>/scripts/checkpoint.py install-hook` adds a
 `commit-msg` hook so humans get the same message check (install only if the user

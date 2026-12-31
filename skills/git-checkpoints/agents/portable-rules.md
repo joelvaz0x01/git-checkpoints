@@ -25,7 +25,7 @@ Rules:
    description>`, at most 72 columns, no trailing period; body is human-readable
    prose wrapped at 75 columns with blank-line paragraphs like README/CHANGELOG
    (house style opens with `Why: `, plain bodies are valid); footers last.
-   `Fixes: <12+ hex sha> ("<subject>")` for bug fixes.
+   `Fixes: <12+ hex sha> ("<subject>")` for each bug-introducing commit.
 2. Stage files by path, one logical change per commit. If the work is large,
    split it into a reviewable series (`{{SKILL}}/references/commit-series.md`);
    stage selected hunks or lines with `git apply --cached`, never `git add -A`
