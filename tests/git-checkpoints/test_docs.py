@@ -191,6 +191,20 @@ class Files(unittest.TestCase):
             self.assertIn("plain body", text)
         self.assertIn("plain bodies are valid", portable)
 
+    def test_commit_docs_require_human_readable_paragraphs(self):
+        for rel in ("SKILL.md", os.path.join("references", "commit-rules.md"),
+                    os.path.join("agents", "portable-rules.md")):
+            text = " ".join(read(os.path.join(SKILL, rel)).split())
+            self.assertIn("human-readable", text.lower(), rel)
+            self.assertIn("paragraphs", text.lower(), rel)
+            self.assertRegex(text.lower(), r"blank[ -]line", rel)
+            self.assertIn("README", text, rel)
+            self.assertIn("CHANGELOG", text, rel)
+            self.assertIn("Conventional Commits 1.0.0", text, rel)
+        release = " ".join(read(os.path.join(SKILL, "references", "release.md")).split())
+        self.assertIn("human-readable paragraphs separated by blank lines", release)
+        self.assertIn("Conventional Commits 1.0.0", release)
+
     def test_no_stale_names(self):
         for path in DOC_FILES:
             text = read(path)

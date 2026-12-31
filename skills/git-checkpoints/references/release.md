@@ -163,14 +163,18 @@ failure and leave the bump uncommitted unless the user asks you to discard it.
 ### 4. Commit the release
 
 Stage only the release files (version files, lockfiles, changelog) and write the
-message to the draft path printed by `python3 <skill>/scripts/checkpoint.py draft-path`:
+message to the draft path printed by `python3 <skill>/scripts/checkpoint.py draft-path`.
+Write the body as human-readable paragraphs separated by blank lines, like README
+and CHANGELOG prose, while staying Conventional Commits 1.0.0 compliant:
 
 ```
 chore(release): v1.4.0
 
-Bump project version to 1.4.0 and update CHANGELOG.
-Gates: build (gcc, clang), ctest + asan, clang-tidy, fuzz 10 min,
-all green.
+Bump the project version to 1.4.0 and move the unreleased entries into a
+dated CHANGELOG section.
+
+Gates: build (gcc, clang), ctest with ASan, clang-tidy and a 10-minute
+fuzz run all pass.
 ```
 
 ```sh

@@ -20,14 +20,24 @@ Severity: **error** fails the lint; **warning** fails only with `--strict`
 ```
 <type>[(<scope>)][!]: <description>      <- header, line 1
                                           <- blank line
-<body: why, how it was verified>          <- wrapped at 75 columns; house
-                                             style opens with `Why: `
-                                             (a plain body is also valid)
+<body paragraph 1>                        <- human-readable prose wrapped at
+                                             75 columns; house style opens
+                                             with `Why: ` (a plain body is
+                                             also valid)
+                                          <- blank line
+<body paragraph 2>                        <- separate why, what changed and
+                                             verification with blank lines
                                           <- blank line
 <token>: <value>                          <- footers (last paragraph)
 BREAKING CHANGE: <what breaks>
 Fixes: <12+ hex sha> ("<subject of the introducing commit>")
 ```
+
+Write the body for a human reader, like README and CHANGELOG prose: clear
+sentences in short paragraphs separated by blank lines (real line breaks), not
+one dense block. Keep the Conventional Commits 1.0.0 structure intact: one
+blank line after the header, body paragraphs separated by blank lines, and a
+blank line before any footers.
 
 ## Conventional Commits 1.0.0 rules (all errors)
 

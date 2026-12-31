@@ -66,8 +66,11 @@ that owns the task.
 - Helper: `CP="python3 skills/git-checkpoints/scripts/checkpoint.py"`.
 - Get the draft path with `$CP draft-path`, write the message there, and commit
   with `$CP commit -F <draft>`; stage files by path, one logical change per
-  commit. Run the gates first: `python3 -m unittest discover -s tests -p
-  "test_*.py"` (set `GITLEAKS_TEST_BIN` to the gitleaks binary when installed).
+  commit. Write commit bodies as human-readable prose in short paragraphs
+  separated by blank lines, like README and CHANGELOG, while staying
+  Conventional Commits 1.0.0 compliant. Run the gates first:
+  `python3 -m unittest discover -s tests -p "test_*.py"` (set
+  `GITLEAKS_TEST_BIN` to the gitleaks binary when installed).
 - Install the message hook from this copy: `$CP install-hook`.
 - **`git-remote` controls remote operations.** Use
   `skills/git-remote/SKILL.md` for fetch, pull, push, prune, upstream tracking
@@ -124,6 +127,8 @@ that owns the task.
   publishing it is controlled separately by `skills/git-remote/SKILL.md`.
 - Never claim a test or scan result you did not run. If a gate fails, do not
   commit; report the failure.
+- **README skill order.** Keep skills in the README `Usage` and
+  `Security audits` sections ordered alphabetically.
 - **Every published skill works completely standalone.** Every published skill
   folder must work when copied alone. No published skill may require, invoke,
   import or link to another skill's files or scripts; a sibling handoff is

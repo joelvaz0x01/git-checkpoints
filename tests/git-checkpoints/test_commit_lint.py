@@ -38,6 +38,14 @@ class ValidMessages(unittest.TestCase):
                "Adds fixture with nested quotes; full suite green.\n")
         self.assertEqual(rules(msg), [])
 
+    def test_human_readable_multi_paragraph_body(self):
+        msg = ("feat(parser): handle nested quoted fields in CSV import\n\n"
+               "Why: quoted newlines silently truncated rows (see #142).\n\n"
+               "The parser now tracks quote state across line breaks, so every\n"
+               "column survives, and a fixture with nested quotes covers the\n"
+               "regression. The full test suite passes.\n")
+        self.assertEqual(rules(msg), [])
+
     def test_header_only_types_need_no_body(self):
         for m in ("docs: update install instructions", "chore: bump ci image",
                   "test(io): cover empty input", "style: reformat headers",

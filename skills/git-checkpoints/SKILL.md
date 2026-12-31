@@ -130,28 +130,28 @@ and lines without a TTY (`git apply --cached`), stash/worktree use, and fixing
 a series that is still local.
 
 1. Stage **explicitly** by path (`git add <paths>`), never `git add -A`
-   blindly — review `git status` first. Keep the commit atomic: one logical
-   change; split unrelated changes into separate checkpoints. To include only
-   some hunks or lines of a file, use the patch recipes in
-   `references/commit-series.md`. The helper warns above the reviewable
-   defaults (20 files / 800 changed lines, tunable in `.commit-lint.json`):
-   split the change unless it is genuinely one unit.
+   blindly — review `git status` first. Keep each commit one logical change;
+   split unrelated changes. For some hunks or lines, use the patch recipes in
+   `references/commit-series.md`. The helper warns above reviewable defaults
+   (20 files / 800 changed lines, tunable in `.commit-lint.json`): split it.
 2. Compose the message (the linter enforces this):
    - Header `<type>[(<scope>)][!]: <description>` — imperative mood, lowercase,
      no trailing period, at most 72 columns.
-   - Blank line, then a body stating why, test evidence, wrapped at 75 columns;
-     plain body or optional `Why: ` house style; cite `#142`, `JIRA-381`.
+   - Blank line, then a human-readable body wrapped at 75 columns: short
+     paragraphs separated by blank lines, like README and CHANGELOG, explaining
+     why, what changed and verification (plain body or optional `Why: `; cite `#142`).
    - Blank line, then footers (`Fixes:`, `Closes:`, `BREAKING CHANGE:` …) last.
    ```
    feat(parser): handle nested quoted fields in CSV import
 
    Why: quoted newlines silently truncated rows (see #142).
-   Adds fixture with nested quotes; full suite green.
+
+   The parser now tracks quote state across line breaks, so records keep
+   every column; a nested-quote fixture covers it and the suite passes.
    ```
-3. Save it as a draft with your file-writing tool. Get the path from
-   `python3 <skill>/scripts/checkpoint.py draft-path`: **absolute**, per worktree and
-   inside the git dir (many file tools resolve relative paths wrongly), so it never
-   shows in `git status`. Write there; `commit -F` warns on any other file and keeps it.
+3. Save it as a draft with your file-writing tool at the absolute path from
+   `python3 <skill>/scripts/checkpoint.py draft-path` (per worktree, inside the
+   git dir, so it never shows in `git status`). `commit -F` warns on any other file and keeps it.
 4. Commit through the helper:
    ```sh
    python3 <skill>/scripts/checkpoint.py commit -F <draft path>

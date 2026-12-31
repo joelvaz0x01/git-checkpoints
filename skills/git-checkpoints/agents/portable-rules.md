@@ -21,10 +21,11 @@ prompt and print plain text. `CP` below is `python3 "{{SKILL}}/scripts/checkpoin
 
 Rules:
 
-1. Commit message: `<type>(<scope>): <imperative description>`, at most 72
-   columns, no trailing period; body wrapped at 75 explaining why and how it was
-   verified (house style opens with `Why: `, plain bodies are valid too);
-   footers last. `Fixes: <12+ hex sha> ("<subject>")` for bug fixes.
+1. Write Conventional Commits 1.0.0 messages: `<type>(<scope>): <imperative
+   description>`, at most 72 columns, no trailing period; body is human-readable
+   prose wrapped at 75 columns with blank-line paragraphs like README/CHANGELOG
+   (house style opens with `Why: `, plain bodies are valid); footers last.
+   `Fixes: <12+ hex sha> ("<subject>")` for bug fixes.
 2. Stage files by path, one logical change per commit. If the work is large,
    split it into a reviewable series (`{{SKILL}}/references/commit-series.md`);
    stage selected hunks or lines with `git apply --cached`, never `git add -A`

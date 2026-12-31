@@ -68,6 +68,62 @@ description. To run a helper directly:
 python3 skills/<skill>/scripts/<helper>.py doctor
 ```
 
+### git-audit
+
+Helper: `skills/git-audit/scripts/audit.py`.
+
+```sh
+python3 skills/git-audit/scripts/audit.py preflight
+python3 skills/git-audit/scripts/audit.py preflight --json
+python3 skills/git-audit/scripts/audit.py run -- status --short
+python3 skills/git-audit/scripts/audit.py secrets --scanner betterleaks --since-last-tag
+python3 skills/git-audit/scripts/audit.py secrets --scanner gitleaks --staged
+```
+
+`preflight` reads `.git` metadata and the working tree using only Python and
+never starts Git, hooks, filters, external diff/merge drivers, fsmonitor
+programs or config-driven commands. It covers the local-Git attack vectors in
+`skills/git-audit/references/attack-vectors.md`: config command execution,
+hooks, filter and diff/merge drivers, tool command settings, metadata escapes,
+attributes filters, config includes, and known local-Git CVEs checked against
+the Git version. `run` refuses a failing repository before executing Git, then
+uses hardened flags and disables hooks. `secrets` is disabled by default and
+selects its scanner only from `--scanner` or a local
+`.git/git-audit/config.json`; it always preflights first, redacts output, scopes
+scans to staged changes or the requested range, and caches clean results per
+scanner identity and configuration.
+
+### git-bisect
+
+Helper: `skills/git-bisect/scripts/bisect_guard.py`.
+
+```sh
+python3 skills/git-bisect/scripts/bisect_guard.py doctor
+python3 skills/git-bisect/scripts/bisect_guard.py plan <bad> [<good>...]
+python3 skills/git-bisect/scripts/bisect_guard.py plan --first-parent <bad> <good>
+python3 skills/git-bisect/scripts/bisect_guard.py check
+python3 skills/git-bisect/scripts/bisect_guard.py verify
+python3 skills/git-bisect/scripts/bisect_guard.py verify <expected-bad>
+```
+
+The helper does not start or reset a bisect and does not run test commands; use
+`git bisect run <argv...>` directly and isolate untrusted history.
+
+### git-bundle
+
+Helper: `skills/git-bundle/scripts/bundle_guard.py`.
+
+```sh
+python3 skills/git-bundle/scripts/bundle_guard.py doctor
+python3 skills/git-bundle/scripts/bundle_guard.py plan --all
+python3 skills/git-bundle/scripts/bundle_guard.py plan main v1.0
+python3 skills/git-bundle/scripts/bundle_guard.py plan old..new
+python3 skills/git-bundle/scripts/bundle_guard.py verify repo.bundle
+```
+
+`plan` lists exported refs and prerequisites. `verify` checks prerequisites in
+the current repository and rejects symlinked or non-regular bundle paths.
+
 ### git-checkpoints
 
 Use for commits, checkpoints, savepoints, and releases. To make a repository
@@ -108,65 +164,6 @@ mandatory filesystem-only preflight and requires an explicit scanner choice
 See [git-checkpoints](skills/git-checkpoints/SKILL.md) and
 [using the skill without a loader](skills/git-checkpoints/references/other-agents.md).
 
-### git-audit
-
-Helper: `skills/git-audit/scripts/audit.py`.
-
-```sh
-python3 skills/git-audit/scripts/audit.py preflight
-python3 skills/git-audit/scripts/audit.py preflight --json
-python3 skills/git-audit/scripts/audit.py run -- status --short
-python3 skills/git-audit/scripts/audit.py secrets --scanner betterleaks --since-last-tag
-python3 skills/git-audit/scripts/audit.py secrets --scanner gitleaks --staged
-```
-
-`preflight` reads `.git` metadata and the working tree using only Python and
-never starts Git, hooks, filters, external diff/merge drivers, fsmonitor
-programs or config-driven commands. It covers the local-Git attack vectors in
-`skills/git-audit/references/attack-vectors.md`: config command execution,
-hooks, filter and diff/merge drivers, tool command settings, metadata escapes,
-attributes filters, config includes, and known local-Git CVEs checked against
-the Git version. `run` refuses a failing repository before executing Git, then
-uses hardened flags and disables hooks. `secrets` is disabled by default and
-selects its scanner only from `--scanner` or a local
-`.git/git-audit/config.json`; it always preflights first, redacts output, scopes
-scans to staged changes or the requested range, and caches clean results per
-scanner identity and configuration.
-
-### git-merge
-
-Helper: `skills/git-merge/scripts/merge_guard.py`.
-
-```sh
-python3 skills/git-merge/scripts/merge_guard.py doctor
-python3 skills/git-merge/scripts/merge_guard.py preflight <ref>
-python3 skills/git-merge/scripts/merge_guard.py conflicts
-python3 skills/git-merge/scripts/merge_guard.py check
-python3 skills/git-merge/scripts/merge_guard.py continue
-python3 skills/git-merge/scripts/merge_guard.py verify <ref>
-python3 skills/git-merge/scripts/merge_guard.py abort
-```
-
-`preflight` reports the merge base, divergence, and conflicting paths without
-touching the worktree or index.
-
-### git-rebase
-
-Helper: `skills/git-rebase/scripts/rebase_guard.py`.
-
-```sh
-python3 skills/git-rebase/scripts/rebase_guard.py doctor
-python3 skills/git-rebase/scripts/rebase_guard.py plan
-python3 skills/git-rebase/scripts/rebase_guard.py status
-python3 skills/git-rebase/scripts/rebase_guard.py check
-python3 skills/git-rebase/scripts/rebase_guard.py continue
-python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
-```
-
-`plan` lists commits to replay, flags commits already upstream, and notes paths
-changed on both sides. `verify` checks containment, commit count, duplicate
-patches, and leftover rebase state.
-
 ### git-cherry-pick
 
 Helper: `skills/git-cherry-pick/scripts/pick_guard.py`.
@@ -184,54 +181,37 @@ python3 skills/git-cherry-pick/scripts/pick_guard.py verify --revert <rev>...
 overlapping uncommitted paths. `check` gates `--continue`, and `verify` proves
 each commit is in `HEAD` by patch-id.
 
-### git-worktree
+### git-history
 
-Helper: `skills/git-worktree/scripts/worktree_guard.py`.
-
-```sh
-python3 skills/git-worktree/scripts/worktree_guard.py doctor
-python3 skills/git-worktree/scripts/worktree_guard.py plan <path>
-python3 skills/git-worktree/scripts/worktree_guard.py plan -b <branch> <path> <commit-ish>
-python3 skills/git-worktree/scripts/worktree_guard.py verify
-python3 skills/git-worktree/scripts/worktree_guard.py remove <path>
-python3 skills/git-worktree/scripts/worktree_guard.py prune
-python3 skills/git-worktree/scripts/worktree_guard.py prune --apply
-```
-
-`plan` previews `git worktree add`. `verify` checks the registry and detached
-commit reachability; `remove` and `prune` gate locks, dirty trees, in-progress
-operations, and stale entries.
-
-### git-bisect
-
-Helper: `skills/git-bisect/scripts/bisect_guard.py`.
+Helper: `skills/git-history/scripts/history_guard.py`.
 
 ```sh
-python3 skills/git-bisect/scripts/bisect_guard.py doctor
-python3 skills/git-bisect/scripts/bisect_guard.py plan <bad> [<good>...]
-python3 skills/git-bisect/scripts/bisect_guard.py plan --first-parent <bad> <good>
-python3 skills/git-bisect/scripts/bisect_guard.py check
-python3 skills/git-bisect/scripts/bisect_guard.py verify
-python3 skills/git-bisect/scripts/bisect_guard.py verify <expected-bad>
+python3 skills/git-history/scripts/history_guard.py doctor
+python3 skills/git-history/scripts/history_guard.py find 'retry limit' --path src/client.py
+python3 skills/git-history/scripts/history_guard.py find 'retry_.*limit' --regex --all
+python3 skills/git-history/scripts/history_guard.py blame src/client.py --rev HEAD --lines 10,20
+python3 skills/git-history/scripts/history_guard.py range main topic --limit 50
 ```
 
-The helper does not start or reset a bisect and does not run test commands; use
-`git bisect run <argv...>` directly and isolate untrusted history.
+The helper is read-only: it does not check out, rewrite, write files, or access
+the network.
 
-### git-bundle
+### git-merge
 
-Helper: `skills/git-bundle/scripts/bundle_guard.py`.
+Helper: `skills/git-merge/scripts/merge_guard.py`.
 
 ```sh
-python3 skills/git-bundle/scripts/bundle_guard.py doctor
-python3 skills/git-bundle/scripts/bundle_guard.py plan --all
-python3 skills/git-bundle/scripts/bundle_guard.py plan main v1.0
-python3 skills/git-bundle/scripts/bundle_guard.py plan old..new
-python3 skills/git-bundle/scripts/bundle_guard.py verify repo.bundle
+python3 skills/git-merge/scripts/merge_guard.py doctor
+python3 skills/git-merge/scripts/merge_guard.py preflight <ref>
+python3 skills/git-merge/scripts/merge_guard.py conflicts
+python3 skills/git-merge/scripts/merge_guard.py check
+python3 skills/git-merge/scripts/merge_guard.py continue
+python3 skills/git-merge/scripts/merge_guard.py verify <ref>
+python3 skills/git-merge/scripts/merge_guard.py abort
 ```
 
-`plan` lists exported refs and prerequisites. `verify` checks prerequisites in
-the current repository and rejects symlinked or non-regular bundle paths.
+`preflight` reports the merge base, divergence, and conflicting paths without
+touching the worktree or index.
 
 ### git-patch
 
@@ -251,20 +231,22 @@ python3 skills/git-patch/scripts/patch_guard.py check
 patches and raw diffs in apply order; `check` gates `git am --continue` while
 unmerged paths or conflict markers remain.
 
-### git-history
+### git-rebase
 
-Helper: `skills/git-history/scripts/history_guard.py`.
+Helper: `skills/git-rebase/scripts/rebase_guard.py`.
 
 ```sh
-python3 skills/git-history/scripts/history_guard.py doctor
-python3 skills/git-history/scripts/history_guard.py find 'retry limit' --path src/client.py
-python3 skills/git-history/scripts/history_guard.py find 'retry_.*limit' --regex --all
-python3 skills/git-history/scripts/history_guard.py blame src/client.py --rev HEAD --lines 10,20
-python3 skills/git-history/scripts/history_guard.py range main topic --limit 50
+python3 skills/git-rebase/scripts/rebase_guard.py doctor
+python3 skills/git-rebase/scripts/rebase_guard.py plan
+python3 skills/git-rebase/scripts/rebase_guard.py status
+python3 skills/git-rebase/scripts/rebase_guard.py check
+python3 skills/git-rebase/scripts/rebase_guard.py continue
+python3 skills/git-rebase/scripts/rebase_guard.py verify --expect 4
 ```
 
-The helper is read-only: it does not check out, rewrite, write files, or access
-the network.
+`plan` lists commits to replay, flags commits already upstream, and notes paths
+changed on both sides. `verify` checks containment, commit count, duplicate
+patches, and leftover rebase state.
 
 ### git-recover
 
@@ -282,42 +264,6 @@ python3 skills/git-recover/scripts/recover.py verify recover/<sha> --matches <sh
 
 `lost` checks both the reflog and `fsck`, because a reset-away commit can
 remain named by the reflog. No helper command moves `HEAD` or overwrites files.
-
-### git-undo
-
-Helper: `skills/git-undo/scripts/undo_guard.py`.
-
-```sh
-python3 skills/git-undo/scripts/undo_guard.py doctor
-python3 skills/git-undo/scripts/undo_guard.py snapshot --name before-reset
-python3 skills/git-undo/scripts/undo_guard.py snapshots
-python3 skills/git-undo/scripts/undo_guard.py check --discard
-python3 skills/git-undo/scripts/undo_guard.py check --rewrite HEAD~1
-python3 skills/git-undo/scripts/undo_guard.py verify --head <sha> --clean --contains <sha>
-```
-
-`snapshot` records tracked worktree and index state under `refs/undo/`.
-`check --discard` refuses while uncommitted work exists; `check --rewrite`
-refuses commits contained in a remote-tracking ref or tag. The helper does not
-run `reset`, `restore`, `revert`, `clean`, `switch`, or `checkout`.
-
-### git-stash
-
-Helper: `skills/git-stash/scripts/stash_guard.py`.
-
-```sh
-python3 skills/git-stash/scripts/stash_guard.py doctor
-python3 skills/git-stash/scripts/stash_guard.py plan --include-untracked
-python3 skills/git-stash/scripts/stash_guard.py list
-python3 skills/git-stash/scripts/stash_guard.py show 'stash@{0}'
-python3 skills/git-stash/scripts/stash_guard.py verify 'stash@{0}'
-python3 skills/git-stash/scripts/stash_guard.py check --drop 'stash@{0}'
-python3 skills/git-stash/scripts/stash_guard.py check --clear
-```
-
-`verify` compares the worktree with all paths touched by the entry, including
-its untracked-files commit. `check --drop` passes only when the entry is in
-`HEAD` or currently applied.
 
 ### git-remote
 
@@ -356,6 +302,60 @@ missing or gone upstream, or unresolved
 divergence. `plan push` uses an explicit refspec and `-u` on a first push,
 blocks non-fast-forward pushes, and prints a pinned `--force-with-lease` command
 only after `--rewrite` checks pass.
+### git-stash
+
+Helper: `skills/git-stash/scripts/stash_guard.py`.
+
+```sh
+python3 skills/git-stash/scripts/stash_guard.py doctor
+python3 skills/git-stash/scripts/stash_guard.py plan --include-untracked
+python3 skills/git-stash/scripts/stash_guard.py list
+python3 skills/git-stash/scripts/stash_guard.py show 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py verify 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py check --drop 'stash@{0}'
+python3 skills/git-stash/scripts/stash_guard.py check --clear
+```
+
+`verify` compares the worktree with all paths touched by the entry, including
+its untracked-files commit. `check --drop` passes only when the entry is in
+`HEAD` or currently applied.
+
+### git-undo
+
+Helper: `skills/git-undo/scripts/undo_guard.py`.
+
+```sh
+python3 skills/git-undo/scripts/undo_guard.py doctor
+python3 skills/git-undo/scripts/undo_guard.py snapshot --name before-reset
+python3 skills/git-undo/scripts/undo_guard.py snapshots
+python3 skills/git-undo/scripts/undo_guard.py check --discard
+python3 skills/git-undo/scripts/undo_guard.py check --rewrite HEAD~1
+python3 skills/git-undo/scripts/undo_guard.py verify --head <sha> --clean --contains <sha>
+```
+
+`snapshot` records tracked worktree and index state under `refs/undo/`.
+`check --discard` refuses while uncommitted work exists; `check --rewrite`
+refuses commits contained in a remote-tracking ref or tag. The helper does not
+run `reset`, `restore`, `revert`, `clean`, `switch`, or `checkout`.
+
+### git-worktree
+
+Helper: `skills/git-worktree/scripts/worktree_guard.py`.
+
+```sh
+python3 skills/git-worktree/scripts/worktree_guard.py doctor
+python3 skills/git-worktree/scripts/worktree_guard.py plan <path>
+python3 skills/git-worktree/scripts/worktree_guard.py plan -b <branch> <path> <commit-ish>
+python3 skills/git-worktree/scripts/worktree_guard.py verify
+python3 skills/git-worktree/scripts/worktree_guard.py remove <path>
+python3 skills/git-worktree/scripts/worktree_guard.py prune
+python3 skills/git-worktree/scripts/worktree_guard.py prune --apply
+```
+
+`plan` previews `git worktree add`. `verify` checks the registry and detached
+commit reachability; `remove` and `prune` gate locks, dirty trees, in-progress
+operations, and stale entries.
+
 
 ## Platform support
 
@@ -401,19 +401,19 @@ provider results are used as-is; a missing or unavailable result stays a grey
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
 | git-audit | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/snyk) |
-| git-checkpoints | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/snyk) |
-| git-merge | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/snyk) |
-| git-rebase | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/snyk) |
-| git-cherry-pick | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/snyk) |
-| git-worktree | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/snyk) |
 | git-bisect | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bisect/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bisect/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bisect/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bisect/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bisect/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bisect/security/snyk) |
 | git-bundle | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bundle/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bundle/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bundle/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bundle/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-bundle/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-bundle/security/snyk) |
-| git-patch | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/snyk) |
+| git-checkpoints | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/snyk) |
+| git-cherry-pick | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-cherry-pick/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-cherry-pick/security/snyk) |
 | git-history | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-history/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-history/security/snyk) |
+| git-merge | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/snyk) |
+| git-patch | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-patch/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-patch/security/snyk) |
+| git-rebase | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/snyk) |
 | git-recover | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-recover/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-recover/security/snyk) |
-| git-undo | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/snyk) |
 | git-remote | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-remote/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-remote/security/snyk) |
 | git-stash | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-stash/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-stash/security/snyk) |
+| git-undo | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-undo/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-undo/security/snyk) |
+| git-worktree | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-worktree/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-worktree/security/snyk) |
 
 The providers cannot run locally, so skills.sh is the scan engine. Results come
 from the detailed audit API and, as a best-effort fallback, an undocumented

@@ -465,6 +465,14 @@ class Repository(unittest.TestCase):
                               % (skill, page), readme)
             self.assertNotIn("blob/badges/security/audits/%s/" % skill, readme)
 
+    def test_readme_usage_and_security_sections_list_skills_alphabetically(self):
+        readme = self.read("README.md")
+        skills = sorted(list_skills.find_skills(ROOT))
+        usage = re.findall(r"(?m)^### (git-[a-z0-9-]+)$", readme)
+        self.assertEqual(skills, usage)
+        audit_rows = re.findall(r"(?m)^\| (git-[a-z0-9-]+) \| \[!\[", readme)
+        self.assertEqual(skills, audit_rows)
+
     def test_published_skills_carry_their_own_instructions(self):
         # Only the skill folder ships, so it must explain how to find its
         # helpers and must not depend on the repository's AGENTS.md, README or
