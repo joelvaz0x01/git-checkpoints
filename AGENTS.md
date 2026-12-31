@@ -128,8 +128,8 @@ that owns the task.
   publishing it is controlled separately by `skills/git-remote/SKILL.md`.
 - Never claim a test or scan result you did not run. If a gate fails, do not
   commit; report the failure.
-- **README skill order.** Keep skills in the README `Usage` and
-  `Security audits` sections ordered alphabetically.
+- **README skill order.** Keep skills in every README skill list (`Skills`,
+  `Usage` and `Security audits`) ordered alphabetically.
 - **Every published skill works completely standalone.** Every published skill
   folder must work when copied alone. No published skill may require, invoke,
   import or link to another skill's files or scripts; a sibling handoff is

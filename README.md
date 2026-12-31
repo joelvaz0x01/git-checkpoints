@@ -13,20 +13,20 @@ no forge account or token, and do not use the network. They exit `0` on success,
 
 | Skill | Purpose |
 |---|---|
-| [git-checkpoints](skills/git-checkpoints/SKILL.md) | Plan commits, write and lint Conventional Commits 1.0.0 messages, run gates, and prepare releases. |
 | [git-audit](skills/git-audit/SKILL.md) | Audit a local repository's `.git` metadata and config before Git runs, run Git only after a filesystem-only preflight, and optionally scan for secrets with an explicitly selected Betterleaks or Gitleaks scanner. |
-| [git-merge](skills/git-merge/SKILL.md) | Preview merge conflicts, choose a merge shape, resolve conflicts, and verify the branch is integrated. |
-| [git-rebase](skills/git-rebase/SKILL.md) | Plan and verify a rebase, including `--onto`, `--keep-base`, merges, and `--update-refs`. |
-| [git-cherry-pick](skills/git-cherry-pick/SKILL.md) | Cherry-pick commits and ranges or revert published commits, including merge commits. |
-| [git-worktree](skills/git-worktree/SKILL.md) | Add, inspect, lock, repair, remove, and prune linked worktrees without losing detached work. |
 | [git-bisect](skills/git-bisect/SKILL.md) | Find the first bad commit with `git bisect`, custom terms, `skip`, logs, replay, and `git bisect run`. |
 | [git-bundle](skills/git-bundle/SKILL.md) | Create, verify, inspect, clone, fetch, and unbundle Git bundles for offline transfer or backup. |
-| [git-patch](skills/git-patch/SKILL.md) | Export patches, verify them before applying, apply series with `git am`, and gate conflict recovery. |
+| [git-checkpoints](skills/git-checkpoints/SKILL.md) | Plan commits, write and lint Conventional Commits 1.0.0 messages, run gates, and prepare releases. |
+| [git-cherry-pick](skills/git-cherry-pick/SKILL.md) | Cherry-pick commits and ranges or revert published commits, including merge commits. |
 | [git-history](skills/git-history/SKILL.md) | Search history with pickaxe queries, follow renames, blame a line range, and compare revisions. |
+| [git-merge](skills/git-merge/SKILL.md) | Preview merge conflicts, choose a merge shape, resolve conflicts, and verify the branch is integrated. |
+| [git-patch](skills/git-patch/SKILL.md) | Export patches, verify them before applying, apply series with `git am`, and gate conflict recovery. |
+| [git-rebase](skills/git-rebase/SKILL.md) | Plan and verify a rebase, including `--onto`, `--keep-base`, merges, and `--update-refs`. |
 | [git-recover](skills/git-recover/SKILL.md) | Find unreachable commits, blobs, and files, then rescue them without moving `HEAD`. |
-| [git-undo](skills/git-undo/SKILL.md) | Snapshot work and choose safely between restore, reset, revert, clean, and branch-pointer changes. |
-| [git-stash](skills/git-stash/SKILL.md) | Plan and inspect stashes, verify an apply, and refuse to drop work that is not retained. |
 | [git-remote](skills/git-remote/SKILL.md) | Inspect remotes, fetch with prune, control publish authorization and pull/push strategies, optionally manage the remote online until stopped, repair tracking, and verify rewrites before `--force-with-lease`. |
+| [git-stash](skills/git-stash/SKILL.md) | Plan and inspect stashes, verify an apply, and refuse to drop work that is not retained. |
+| [git-undo](skills/git-undo/SKILL.md) | Snapshot work and choose safely between restore, reset, revert, clean, and branch-pointer changes. |
+| [git-worktree](skills/git-worktree/SKILL.md) | Add, inspect, lock, repair, remove, and prune linked worktrees without losing detached work. |
 
 ## Install
 

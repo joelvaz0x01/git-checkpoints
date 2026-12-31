@@ -9,7 +9,7 @@ Notable changes to this project are documented here. The format follows
 ### Changed
 
 - Commit guidance now asks for human-readable prose with paragraphs separated by blank lines, like README and CHANGELOG, while staying Conventional Commits 1.0.0 compliant.
-- The README `Usage` and `Security audits` sections list skills in alphabetical order.
+- The README `Skills`, `Usage` and `Security audits` sections list skills in alphabetical order.
 
 ### Fixed
 

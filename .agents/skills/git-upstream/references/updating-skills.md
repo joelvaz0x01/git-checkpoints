@@ -150,9 +150,10 @@ A published skill must satisfy all of these:
 
 Creating a new published skill also needs its `.agents/skills/<name>` symlink,
 a README entry and its tests; the standalone check covers the folder itself.
-Keep the skills in the README `Usage` and `Security audits` sections ordered
-alphabetically, and write commit bodies as readable paragraphs separated by
-blank lines while remaining Conventional Commits 1.0.0 compliant.
+Keep the skills in every README skill list (`Skills`, `Usage` and
+`Security audits`) ordered alphabetically, and write commit bodies as readable
+paragraphs separated by blank lines while remaining Conventional Commits 1.0.0
+compliant.
 
 ## 3. Change the claim and the code together
 

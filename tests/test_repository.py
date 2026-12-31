@@ -474,9 +474,11 @@ class Repository(unittest.TestCase):
                               % (skill, page), readme)
             self.assertNotIn("blob/badges/security/audits/%s/" % skill, readme)
 
-    def test_readme_usage_and_security_sections_list_skills_alphabetically(self):
+    def test_readme_skill_sections_list_skills_alphabetically(self):
         readme = self.read("README.md")
         skills = sorted(list_skills.find_skills(ROOT))
+        skill_rows = re.findall(r"(?m)^\| \[(git-[a-z0-9-]+)\]\(skills/\1/SKILL\.md\) \|", readme)
+        self.assertEqual(skills, skill_rows)
         usage = re.findall(r"(?m)^### (git-[a-z0-9-]+)$", readme)
         self.assertEqual(skills, usage)
         audit_rows = re.findall(r"(?m)^\| (git-[a-z0-9-]+) \| \[!\[", readme)
