@@ -235,7 +235,6 @@ class Refs:
 
 class BisectState:
     def __init__(self, gd: str) -> None:
-        self.gd = gd
         self.active = any(os.path.isfile(os.path.join(gd, name))
                           for name in ("BISECT_START", "BISECT_LOG"))
         # Refuse state files that are symlinks even when no bisect is active.

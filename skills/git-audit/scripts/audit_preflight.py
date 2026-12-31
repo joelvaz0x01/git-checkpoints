@@ -361,10 +361,10 @@ def _config_command_problem(key: str, value: str, implicit: bool = False
 
 def _collect_config_entries(res: PreflightResult, files: Sequence[str]) -> List[ConfigEntry]:
     entries: List[ConfigEntry] = []
-    queue: List[Tuple[str, str, int]] = [(path, path, 0) for path in files]
+    queue: List[Tuple[str, int]] = [(path, 0) for path in files]
     seen = set()
     while queue:
-        path, origin, depth = queue.pop(0)
+        path, depth = queue.pop(0)
         if not path or path in seen:
             continue
         seen.add(path)
@@ -408,7 +408,7 @@ def _collect_config_entries(res: PreflightResult, files: Sequence[str]) -> List[
                 continue
             res.warn("V8", "config include", "%s includes %s (parsed and audited)" % (os.path.basename(path), value))
             if os.path.isfile(target):
-                queue.append((target, target, depth + 1))
+                queue.append((target, depth + 1))
             else:
                 res.warn("V8", "config include", "included file does not exist: %s" % value)
     return entries

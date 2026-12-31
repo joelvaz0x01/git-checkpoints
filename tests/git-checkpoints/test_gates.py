@@ -5,9 +5,6 @@
 
 """`checkpoint.py gates`: candidate build/test/lint commands from manifests, CI and docs."""
 import json
-import os
-import shutil
-import sys
 import tempfile
 
 from support import Repo, cp

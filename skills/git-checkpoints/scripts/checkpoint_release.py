@@ -687,10 +687,10 @@ def cmd_release_check(a: argparse.Namespace) -> int:
     if a.stage == "pre":
         _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, sources, changelog, a.tag_only)
     elif a.stage == "bump":
-        _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only,
+        _stage_bump(rep, root, version, tag, tag_exists, tracked, sources, changelog, a.tag_only,
                     first_release)
     else:
-        _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, a.tag_only,
+        _stage_final(rep, root, version, tag, tag_exists, tracked, sources, changelog, a.tag_only,
                      first_release)
     return finish(rep, a.json)
 
@@ -808,7 +808,7 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
     rep.info("next", "edit the version files, then: release-check %s --stage bump" % version)
 
 
-def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only,
+def _stage_bump(rep, root, version, tag, tag_exists, tracked, sources, changelog, tag_only,
                 first_release):
     rep.fail("tag is new", "tag %s already exists" % tag) if tag_exists else rep.ok("tag is new", tag)
     if not tag_only:
@@ -850,7 +850,7 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
              "`checkpoint.py commit` with a chore(release): %s message, then tag" % tag)
 
 
-def _stage_final(rep, root, version, tag, tag_exists, tracked, untracked, sources, changelog, tag_only,
+def _stage_final(rep, root, version, tag, tag_exists, tracked, sources, changelog, tag_only,
                  first_release):
     if not tag_exists:
         rep.fail("tag exists", "tag %s not found" % tag)

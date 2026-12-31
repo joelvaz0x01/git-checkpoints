@@ -9,7 +9,6 @@ import os
 import shutil
 import stat
 import sys
-import tempfile
 import unittest
 
 from support import Repo, make_token, run

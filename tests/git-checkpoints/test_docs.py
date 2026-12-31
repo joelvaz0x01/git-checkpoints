@@ -17,11 +17,10 @@ import io
 import os
 import re
 import shlex
-import sys
 import textwrap
 import unittest
 
-from support import SKILL, SCRIPTS  # adds the skill's scripts directory to sys.path
+from support import SKILL  # adds the skill's scripts directory to sys.path
 
 import checkpoint  # noqa: E402
 import commit_lint  # noqa: E402

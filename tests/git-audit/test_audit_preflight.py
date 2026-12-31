@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-from support import ENV, ROOT, git, run
+from support import ROOT, git, run
 
 SKILL = os.path.join(ROOT, "skills", "git-audit")
 AUDIT = os.path.join(SKILL, "scripts", "audit.py")

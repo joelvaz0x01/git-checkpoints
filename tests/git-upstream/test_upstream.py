@@ -10,20 +10,18 @@ bare clone of it used as the remote. `latest` and `notes` go through the same
 fetch paths a real kernel.org fetch takes, against `file://` URLs, so the tests
 need no network.
 """
-import argparse
 import contextlib
 import http.server
 import io
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import threading
 import unittest
 import urllib.parse
 
-from support import ROOT, git, run, skill  # noqa: F401  (sets the shared environment)
+from support import ROOT, git, run  # sets the shared environment
 
 SCRIPT = os.path.join(ROOT, ".agents", "skills", "git-upstream", "scripts", "upstream.py")
 SCRIPTS = os.path.dirname(SCRIPT)

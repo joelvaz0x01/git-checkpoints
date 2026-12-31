@@ -38,12 +38,6 @@ SCRIPTS = os.path.join(SKILL, "scripts")
 CP = os.path.join(SCRIPTS, "checkpoint.py")
 sys.dont_write_bytecode = True
 sys.path.insert(0, SCRIPTS)
-import checkpoint  # noqa: E402,F401  (the entry point, for build_parser and public names)
-import checkpoint_agents  # noqa: E402,F401
-import checkpoint_commit  # noqa: E402,F401
-import checkpoint_common  # noqa: E402,F401
-import checkpoint_gates  # noqa: E402,F401
-import checkpoint_release  # noqa: E402,F401
 
 ENV = dict(os.environ,
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,

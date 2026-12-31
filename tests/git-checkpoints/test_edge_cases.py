@@ -5,9 +5,7 @@
 
 """Awkward paths and failure messages that must stay actionable."""
 import os
-import shutil
 import sys
-import tempfile
 
 from support import OK_MSG, Repo, SCRIPTS, cp, git, run  # first: adds the scripts directory
 

@@ -236,7 +236,7 @@ def _cache_key(root: str, mode: str, revs: Optional[str], tool: str, identity: s
     return h.hexdigest()
 
 
-def _cache_file(root: str, git_dir: str) -> Optional[str]:
+def _cache_file(git_dir: str) -> Optional[str]:
     directory = os.path.join(git_dir)
     if not os.path.isdir(directory):
         return None
@@ -500,7 +500,7 @@ def run_secrets(root: str, scanner: Optional[str], mode: str = "staged", revs: O
 
     key = (_cache_key(root, mode, revs, tool, identity, scanner, config, baseline, ignore_file)
            if use_cache else None)
-    cache_path = _cache_file(root, preflight.git_dir or os.path.join(root, ".git")) if key else None
+    cache_path = _cache_file(preflight.git_dir or os.path.join(root, ".git")) if key else None
     if key and key in _cache_load(cache_path):
         return SecretsResult("clean", "identical content was already scanned clean", mode, tool, scanner,
                              cached=True, preflight_warnings=warnings)
@@ -570,7 +570,7 @@ def run_secrets(root: str, scanner: Optional[str], mode: str = "staged", revs: O
 # ---------------------------------------------------------------------------
 
 
-def render_secrets(res: SecretsResult, brief: bool = False) -> str:
+def render_secrets(res: SecretsResult) -> str:
     if res.status == "unavailable":
         return "secrets scan unavailable: %s" % res.detail
     if res.status == "skipped":
