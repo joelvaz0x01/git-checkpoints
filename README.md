@@ -452,8 +452,9 @@ Test packages are named after the skills under `tests/`, with shared fixtures
 in `tests/support.py` and repository contracts in `tests/test_repository.py`,
 `tests/test_publish_release.py`, and `tests/test_security_audit.py`. The suite
 writes only to temporary directories, disables the user's Git configuration,
-and runs real-gitleaks tests only when `GITLEAKS_TEST_BIN` is set or `gitleaks`
-is on `PATH`.
+and runs real-scanner tests for `betterleaks` or `gitleaks` when
+`SCANNER_TEST_BIN` names a directory containing them (or one matching binary),
+or when a scanner is on `PATH`.
 
 See [CHANGELOG.md](CHANGELOG.md) for release history and [LICENSE](LICENSE) for
 the MIT license.

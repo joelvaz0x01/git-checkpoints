@@ -279,10 +279,12 @@ record why no new vector is needed when that is the conclusion.
 
 ## 4. Verify
 
-Run the unit suite with gitleaks available, as the repository rules require:
+Run the unit suite with the real scanners available, as the repository rules
+require (`SCANNER_TEST_BIN` can name the directory holding `betterleaks` and/or
+`gitleaks`, or one executable whose filename matches the scanner):
 
 ```sh
-GITLEAKS_TEST_BIN=/usr/bin/gitleaks python3 -m unittest discover -s tests -p "test_*.py"
+SCANNER_TEST_BIN=/usr/bin python3 -m unittest discover -s tests -p "test_*.py"
 ```
 
 Then run `check --notes <tag>` again; a flag that moved between commands should

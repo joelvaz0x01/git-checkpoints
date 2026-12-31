@@ -70,7 +70,8 @@ that owns the task.
   separated by blank lines, like README and CHANGELOG, while staying
   Conventional Commits 1.0.0 compliant. Run the gates first:
   `python3 -m unittest discover -s tests -p "test_*.py"` (set
-  `GITLEAKS_TEST_BIN` to the gitleaks binary when installed).
+  `SCANNER_TEST_BIN` to a directory containing the `betterleaks` and/or
+  `gitleaks` binaries when installed).
 - Install the message hook from this copy: `$CP install-hook`.
 - **`git-remote` controls remote operations.** Use
   `skills/git-remote/SKILL.md` for fetch, pull, push, prune, upstream tracking

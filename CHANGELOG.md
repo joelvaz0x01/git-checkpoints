@@ -11,6 +11,10 @@ Notable changes to this project are documented here. The format follows
 - Commit guidance now asks for human-readable prose with paragraphs separated by blank lines, like README and CHANGELOG, while staying Conventional Commits 1.0.0 compliant.
 - The README `Usage` and `Security audits` sections list skills in alphabetical order.
 
+### Fixed
+
+- Real-scanner tests now use the generalized `SCANNER_TEST_BIN` override for both `betterleaks` and `gitleaks`, instead of the gitleaks-only environment variable that the tests no longer read.
+
 ## [2.0.0] - 2026-12-31
 
 ### Added

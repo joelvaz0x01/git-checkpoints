@@ -223,6 +223,15 @@ class Repository(unittest.TestCase):
         self.assertNotIn("github.token", index_job)
         self.assertNotIn("persist-credentials", index_job)
 
+    def test_real_scanner_test_env_is_generalised(self):
+        for rel in (".github/workflows/ci.yml", "README.md", "AGENTS.md",
+                    os.path.join("tests", "git-audit", "test_audit_secrets.py"),
+                    os.path.join(".agents", "skills", "git-upstream", "references",
+                                 "updating-skills.md")):
+            text = self.read(rel)
+            self.assertNotIn("GITLEAKS_TEST_BIN", text, rel)
+            self.assertIn("SCANNER_TEST_BIN", text, rel)
+
     def test_ci_runs_on_any_branch_except_badges(self):
         text = self.read(os.path.join(".github", "workflows", "ci.yml"))
         self.assertIn('"on":\n  push:\n    branches-ignore: [badges]\n'

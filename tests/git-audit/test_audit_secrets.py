@@ -9,6 +9,7 @@ import os
 import shutil
 import stat
 import sys
+import tempfile
 import unittest
 
 from support import Repo, make_token, run
@@ -353,10 +354,58 @@ class PreflightBlocksScan(SecretsBase):
         self.assertIn("skipped: nothing staged", r.stdout)
 
 
+SCANNER_TEST_BIN = "SCANNER_TEST_BIN"
+
+
+def real_scanner_path(name, env=None):
+    """Resolve a real scanner from the general test override, PATH or /usr/bin."""
+    env = os.environ if env is None else env
+    override = env.get(SCANNER_TEST_BIN)
+    if override:
+        base = os.path.expanduser(override)
+        if os.path.isdir(base):
+            candidates = [os.path.join(base, name)]
+        elif os.path.basename(base) == name:
+            candidates = [base]
+        else:
+            candidates = []
+        for candidate in candidates:
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                return candidate
+    exe = shutil.which(name, path=env.get("PATH"))
+    if exe:
+        return exe
+    fallback = os.path.join(os.sep, "usr", "bin", name)
+    if os.path.isfile(fallback) and os.access(fallback, os.X_OK):
+        return fallback
+    return None
+
+
+class ScannerDiscovery(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_scanner_test_bin_accepts_a_directory_or_matching_binary(self):
+        for name in ("betterleaks", "gitleaks"):
+            path = os.path.join(self.tmp, name)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\n")
+            os.chmod(path, stat.S_IRWXU)
+        for name in ("betterleaks", "gitleaks"):
+            expected = os.path.join(self.tmp, name)
+            self.assertEqual(expected, real_scanner_path(
+                name, {SCANNER_TEST_BIN: self.tmp, "PATH": ""}))
+            self.assertEqual(expected, real_scanner_path(
+                name, {SCANNER_TEST_BIN: expected, "PATH": ""}))
+
+
 @unittest.skipUnless(os.environ.get("REAL_SCANNER_TEST", "1") == "1", "real scanner tests disabled")
 class RealScannerIntegration(SecretsBase):
     def _real(self, name):
-        exe = shutil.which(name) or ("/usr/bin/" + name if os.path.isfile("/usr/bin/" + name) else None)
+        exe = real_scanner_path(name)
         if not exe:
             self.skipTest("%s is not installed" % name)
         return exe
