@@ -375,9 +375,10 @@ loaded. Published skills remain standalone: their links, helpers, and
 instructions stay inside their own folder, and cross-skill handoffs are
 optional prose. The internal `.agents/skills/git-upstream/` skill is
 repository-only, is never published, and may depend on the published skills. It
-tracks upstream Git releases, Conventional Commits versions, and Linux kernel
-documentation, checks the skills for deprecated Git usage, and is the only
-helper allowed to use the network.
+tracks upstream Git releases, Conventional Commits versions, Linux kernel
+documentation and Betterleaks documentation and schemas, checks the skills for
+deprecated Git usage, dead code and the local-Git attack-vector catalog, and is
+the only helper allowed to use the network.
 
 ## Security audits
 

@@ -11,11 +11,13 @@ that owns the task.
   skill so an agent working in this checkout loads the same files without
   installing anything; a new published skill needs both. `.agents/skills/git-upstream/`
   is an internal maintenance skill (not published): it reads Git's release notes,
-  the Conventional Commits specification and the Linux kernel Documentation the
-  skills paraphrase, and checks the flags, `Git X.Y` gates, deprecated Git
-  usage and standalone-skill integrity of the published skill folders, plus
-  the internal skill's repository references. It is the only helper in the
-  repository that may reach the network.
+  the Conventional Commits specification, the Linux kernel Documentation the
+  skills paraphrase and Betterleaks docs and schemas, checks the flags,
+  `Git X.Y` gates, deprecated Git usage, dead Python definitions, the
+  `git-audit` local-Git attack-vector catalog and standalone-skill integrity of
+  the published skill folders, scans Git release notes for untracked CVEs, and
+  checks the internal skill's repository references. It is the only helper in
+  the repository that may reach the network.
 
 - **Aim for the highest standards of excellence.** Every skill, helper,
   reference, test and workflow here is public, production-quality work: make

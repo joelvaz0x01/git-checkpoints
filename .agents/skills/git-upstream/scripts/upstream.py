@@ -26,10 +26,15 @@ Commands
     latest [--remote URL]     recent Git release tags, newest first
     notes <tag>               the release notes for one tag, cached under .git
     check [--root PATH]       documented git flags, version gates, deprecated usage,
-                              spec version and standalone published skill folders
+                              dead code, attack-vector catalog, spec version and
+                              standalone published skill folders
     linux [--repo PATH]       kernel Documentation files the skills paraphrase
     conventional [--repo PATH]
                               the latest stable Conventional Commits specification
+    betterleaks [--repo PATH] track Betterleaks docs, schemas and installed version
+    dead-code [--root PATH]   unused top-level Python definitions in this repository
+    vectors [--notes TAG]     validate the git-audit attack-vector catalog and scan
+                              Git release notes for untracked security fixes
 
 Exit status: 0 ok, 1 check failed, 2 usage or environment error.
 """
@@ -37,12 +42,15 @@ Exit status: 0 ok, 1 check failed, 2 usage or environment error.
 from __future__ import annotations
 
 import argparse
+import ast
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -53,6 +61,22 @@ DEFAULT_REMOTE = "https://git.kernel.org/pub/scm/git/git.git"
 DEFAULT_LINUX_REMOTE = "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
 DEFAULT_LINUX_PLAIN = ("https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain")
 DEFAULT_CONVENTIONAL_REMOTE = "https://github.com/conventional-commits/conventionalcommits.org.git"
+DEFAULT_BETTERLEAKS_REMOTE = "https://github.com/betterleaks/betterleaks.git"
+# Betterleaks documentation, contracts and version source that the audit skills rely on.
+BETTERLEAKS_DOCS = (
+    "README.md",
+    "docs/config.md",
+    "docs/scanning.md",
+    "docs/v2_migration.md",
+    "docs/schemas/credential.schema.json",
+    "docs/schemas/finding.schema.json",
+    "docs/schemas/findings.schema.json",
+    "version/version.go",
+)
+BETTERLEAKS_CITED_BY = "git-audit"
+AUDIT_PREFLIGHT_REL = "skills/git-audit/scripts/audit_preflight.py"
+ATTACK_VECTORS_REL = "skills/git-audit/references/attack-vectors.md"
+DEAD_CODE_SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules", "graphify-out"}
 # Kernel Documentation files the skills paraphrase, and the skill that cites each.
 LINUX_DOCS = {
     "Documentation/process/submitting-patches.rst": "git-checkpoints",
@@ -236,7 +260,7 @@ def ensure_dev_branch(create: bool = False) -> None:
 
 
 def command_changes_repository(args: argparse.Namespace) -> bool:
-    return (args.command in ("linux", "conventional")
+    return (args.command in ("linux", "conventional", "betterleaks")
             and bool(getattr(args, "accept", False)))
 
 
@@ -694,6 +718,301 @@ def section_titles(lines: Sequence[str]) -> List[str]:
 
 
 # ---------------------------------------------------------------------------
+# Betterleaks tracking
+# ---------------------------------------------------------------------------
+
+
+def betterleaks_snapshot_path(rel: str) -> str:
+    return os.path.join(git_dir(), "git-upstream", "betterleaks", *rel.split("/"))
+
+
+def read_betterleaks_snapshot(rel: str) -> Optional[str]:
+    path = betterleaks_snapshot_path(rel)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
+def write_betterleaks_snapshot(rel: str, content: str) -> str:
+    path = betterleaks_snapshot_path(rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp-%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8", errors="replace") as fh:
+        fh.write(content)
+    os.replace(tmp, path)
+    return path
+
+
+def installed_betterleaks() -> Tuple[Optional[str], Optional[str]]:
+    """(path, version) for the locally installed Betterleaks binary, without network use."""
+    candidate = os.path.expanduser(os.environ.get("BETTERLEAKS_BIN") or "betterleaks")
+    if os.sep in candidate or (os.altsep and os.altsep in candidate):
+        exe = os.path.abspath(candidate) if os.path.isfile(candidate) and os.access(candidate, os.X_OK) else None
+    else:
+        exe = shutil.which(candidate)
+    if not exe:
+        return None, None
+    try:
+        proc = subprocess.run([exe, "version"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return exe, None
+    text = (proc.stdout + proc.stderr).decode("utf-8", "replace")
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return exe, match.group(0) if match else None
+
+
+def read_betterleaks_from_repo(repo: str, ref: str) -> Tuple[str, Dict[str, str]]:
+    if not os.path.isdir(repo):
+        raise UpstreamError("%s is not a directory" % repo)
+    rc, out, _err = git_text(["-C", repo, "rev-parse", ref])
+    if rc != 0 or not out.strip():
+        raise UpstreamError("cannot resolve %s in Betterleaks repository %s" % (ref, repo))
+    sha = out.strip()
+    files: Dict[str, str] = {}
+    for rel in BETTERLEAKS_DOCS:
+        rc, content, err = git_text(["-C", repo, "show", "%s:%s" % (ref, rel)])
+        if rc != 0 or not content.strip():
+            raise UpstreamError("Betterleaks repository %s has no %s at %s: %s"
+                                % (repo, rel, ref, clean(err.strip() or "empty file")))
+        if len(content.encode("utf-8", "replace")) > MAX_SPEC_BYTES:
+            raise UpstreamError("Betterleaks %s at %s is over %d bytes; not reading it"
+                                % (rel, ref, MAX_SPEC_BYTES))
+        files[rel] = content
+    return sha, files
+
+
+def fetch_betterleaks(remote: str) -> Tuple[str, Dict[str, str]]:
+    remote = check_remote(remote)
+    scratch = os.path.join(git_dir(), "git-upstream", "fetch-betterleaks-%d" % os.getpid())
+    try:
+        rc, _out, err = git_text(["init", "-q", "--bare", scratch])
+        if rc != 0:
+            raise UpstreamError("cannot create a scratch repository: " + err.strip())
+        rc, _out, err = git_text(["-C", scratch, "fetch", "-q", "--depth", "1", "--no-tags",
+                                  remote, "HEAD"], timeout=NETWORK_TIMEOUT)
+        if rc != 0:
+            raise UpstreamError("cannot fetch Betterleaks from %s: %s"
+                                % (remote, clean(err.strip().splitlines()[-1]
+                                                 if err.strip() else "exit %d" % rc)))
+        return read_betterleaks_from_repo(scratch, "FETCH_HEAD")
+    finally:
+        _remove_tree(scratch)
+
+
+def collect_betterleaks(args: argparse.Namespace) -> Tuple[str, Dict[str, str]]:
+    if args.repo:
+        return read_betterleaks_from_repo(args.repo, "HEAD")
+    remote = (args.remote or config_get("git-upstream.betterleaks-remote")
+              or DEFAULT_BETTERLEAKS_REMOTE)
+    return fetch_betterleaks(remote)
+
+
+# ---------------------------------------------------------------------------
+# dead-code scan
+# ---------------------------------------------------------------------------
+
+
+def python_scan_files(root: str) -> List[str]:
+    files: List[str] = []
+    root_abs = os.path.abspath(root)
+    for base, dirs, names in os.walk(root_abs):
+        dirs[:] = sorted(d for d in dirs
+                         if d not in DEAD_CODE_SKIP_DIRS
+                         and not os.path.islink(os.path.join(base, d)))
+        for filename in sorted(names):
+            if not filename.endswith(".py"):
+                continue
+            full = os.path.join(base, filename)
+            if os.path.isfile(full) and not os.path.islink(full):
+                files.append(full)
+    return files
+
+
+def _module_definitions(tree: ast.AST) -> List[Tuple[int, str, str]]:
+    """(line, kind, name) for top-level functions, classes and assigned names."""
+    found: List[Tuple[int, str, str]] = []
+    if not isinstance(tree, ast.Module):
+        return found
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            found.append((node.lineno, "function", node.name))
+        elif isinstance(node, ast.ClassDef):
+            found.append((node.lineno, "class", node.name))
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    found.append((node.lineno, "constant", target.id))
+    return found
+
+
+def dead_code_issues(root: str) -> List[str]:
+    """Unused module-level Python definitions, reported with file and line.
+
+    Only top-level functions, classes and assigned names are considered; test
+    modules and nested helpers are excluded from the report because discovery,
+    overrides and closures invoke them implicitly, but references in tests count
+    as used. An identifier must occur somewhere else in the repository's Python
+    sources to count as used.
+    """
+    texts: Dict[str, str] = {}
+    definitions: List[Tuple[str, int, str, str]] = []
+    for path in python_scan_files(root):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        texts[path] = text
+        try:
+            tree = ast.parse(text, filename=path)
+        except SyntaxError:
+            continue
+        rel = os.path.relpath(path, os.path.abspath(root))
+        parts = rel.split(os.sep)
+        if "tests" in parts or parts[-1].startswith("test_"):
+            continue
+        for line, kind, name in _module_definitions(tree):
+            if name.startswith("__") or name in ("main", "__all__"):
+                continue
+            definitions.append((rel, line, kind, name))
+    counts: Counter = Counter()
+    for text in texts.values():
+        counts.update(re.findall(r"[A-Za-z_]\w*", text))
+    issues: List[str] = []
+    for rel, line, kind, name in sorted(definitions):
+        if counts[name] <= 1:
+            issues.append("%s:%d: unused %s %s" % (rel, line, kind, name))
+    return issues
+
+
+# ---------------------------------------------------------------------------
+# local-Git attack-vector catalog validation and research
+# ---------------------------------------------------------------------------
+
+
+def _literal_assignment(tree: ast.AST, name: str) -> Optional[object]:
+    if not isinstance(tree, ast.Module):
+        return None
+    for node in tree.body:
+        value: Optional[ast.expr] = None
+        target_name: Optional[str] = None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            target_name, value = node.targets[0].id, node.value
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            target_name, value = node.target.id, node.value
+        if target_name == name and value is not None:
+            try:
+                return ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                return None
+    return None
+
+
+def parse_attack_vector_catalog(root: str) -> Tuple[Dict[str, str], Dict[int, Tuple[int, int, int]],
+                                                      Dict[int, Tuple[int, int, int]],
+                                                      Dict[str, str], Dict[str, List[Tuple[int, int, int]]],
+                                                      List[str]]:
+    """Parse VECTORS/fixed tables from the helper and ids/names/fixes from the Markdown map."""
+    issues: List[str] = []
+    preflight_path = os.path.join(root, *AUDIT_PREFLIGHT_REL.split("/"))
+    doc_path = os.path.join(root, *ATTACK_VECTORS_REL.split("/"))
+    vectors: Dict[str, str] = {}
+    fixed_2025: Dict[int, Tuple[int, int, int]] = {}
+    fixed_2026: Dict[int, Tuple[int, int, int]] = {}
+    if os.path.isfile(preflight_path):
+        try:
+            with open(preflight_path, encoding="utf-8", errors="replace") as fh:
+                tree = ast.parse(fh.read(), filename=preflight_path)
+            raw_vectors = _literal_assignment(tree, "VECTORS")
+            if isinstance(raw_vectors, dict):
+                vectors = {str(k): str(v) for k, v in raw_vectors.items()}
+            else:
+                issues.append("%s: VECTORS table missing or not a literal dict" % AUDIT_PREFLIGHT_REL)
+            raw_2025 = _literal_assignment(tree, "_FIXED_2025")
+            raw_2026 = _literal_assignment(tree, "_FIXED_2026")
+            fixed_2025 = raw_2025 if isinstance(raw_2025, dict) else {}
+            fixed_2026 = raw_2026 if isinstance(raw_2026, dict) else {}
+        except (OSError, SyntaxError) as exc:
+            issues.append("%s: cannot parse: %s" % (AUDIT_PREFLIGHT_REL, exc))
+    else:
+        issues.append("%s: missing" % AUDIT_PREFLIGHT_REL)
+    doc_vectors: Dict[str, str] = {}
+    doc_fixed: Dict[str, List[Tuple[int, int, int]]] = {"V9": [], "V10": []}
+    if os.path.isfile(doc_path):
+        with open(doc_path, encoding="utf-8", errors="replace") as fh:
+            doc = fh.read()
+        for match in re.finditer(r"^\|\s*(V\d+)\s*\|\s*`([^`]+)`\s*\|", doc, re.MULTILINE):
+            vid, name = match.group(1), match.group(2)
+            if vid in doc_vectors:
+                issues.append("%s: duplicate row for %s" % (ATTACK_VECTORS_REL, vid))
+            doc_vectors[vid] = name
+        for match in re.finditer(r"Fixed releases for (V\d+):\s*(.*?)(?=\n\s*\n|\n##|\Z)",
+                                 doc, re.DOTALL):
+            vid = match.group(1)
+            parsed = [tuple(int(part) for part in version.split("."))
+                      for version in re.findall(r"\b(\d+\.\d+\.\d+)\b", match.group(2))]
+            if vid in doc_fixed:
+                doc_fixed[vid] = parsed
+    else:
+        issues.append("%s: missing" % ATTACK_VECTORS_REL)
+    if vectors and doc_vectors:
+        for vid, name in vectors.items():
+            if vid not in doc_vectors:
+                issues.append("%s: missing row for %s `%s`" % (ATTACK_VECTORS_REL, vid, name))
+            elif doc_vectors[vid] != name:
+                issues.append("%s: %s is `%s` in the helper but `%s` in the reference"
+                              % (ATTACK_VECTORS_REL, vid, name, doc_vectors[vid]))
+        for vid, name in doc_vectors.items():
+            if vid not in vectors:
+                issues.append("%s: row %s `%s` is not in VECTORS" % (ATTACK_VECTORS_REL, vid, name))
+    for label, expected, cve in (("V9", fixed_2025, "_FIXED_2025"),
+                                 ("V10", fixed_2026, "_FIXED_2026")):
+        documented = sorted(doc_fixed.get(label, []))
+        helper = sorted(expected.values()) if expected else []
+        if documented != helper:
+            issues.append("%s: Fixed releases for %s (%s) does not match %s in %s"
+                          % (ATTACK_VECTORS_REL, label,
+                             ", ".join(".".join(str(x) for x in v) for v in documented) or "none",
+                             cve, AUDIT_PREFLIGHT_REL))
+    return vectors, fixed_2025, fixed_2026, doc_vectors, doc_fixed, issues
+
+
+CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
+SECURITY_LINE_RE = re.compile(
+    r"\b(?:CVE-\d{4}-\d{4,}|security|vulnerab\w*|arbitrary code|remote code|"
+    r"code execution|path traversal|symlink|credential|privilege|overflow|injection)\b",
+    re.IGNORECASE)
+
+
+def tracked_cve_ids(root: str) -> set:
+    found = set()
+    for rel in (AUDIT_PREFLIGHT_REL, ATTACK_VECTORS_REL):
+        path = os.path.join(root, *rel.split("/"))
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                found.update(match.upper() for match in CVE_RE.findall(fh.read()))
+    return found
+
+
+def vector_research_lines(text: str) -> List[Tuple[int, str, str]]:
+    """(line number, CVE id or security, line) for security-relevant release-note lines."""
+    rows: List[Tuple[int, str, str]] = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if not SECURITY_LINE_RE.search(line):
+            continue
+        cves = CVE_RE.findall(line)
+        if cves:
+            for cve in cves:
+                rows.append((lineno, cve.upper(), line.strip()))
+        else:
+            rows.append((lineno, "security", line.strip()))
+    return rows
+
+
+# ---------------------------------------------------------------------------
 # reports
 # ---------------------------------------------------------------------------
 
@@ -771,8 +1090,26 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
                % (latest_spec, os.path.join(git_dir(), "git-upstream", "conventional")))
     else:
         rep.info("conventional cache", "empty; `upstream.py conventional` checks the latest stable spec")
-    rep.info("network", "only `latest`, an uncached `notes`, `linux` and `conventional` without "
-             "`--repo` reach out; `check` and `doctor` do not")
+    betterleaks_remote = config_get("git-upstream.betterleaks-remote")
+    rep.info("betterleaks remote",
+             (betterleaks_remote or DEFAULT_BETTERLEAKS_REMOTE)
+             + ("" if betterleaks_remote
+                else " (default; set git-upstream.betterleaks-remote to change it)"))
+    exe, installed = installed_betterleaks()
+    if exe:
+        rep.ok("betterleaks", "%s at %s" % ("version " + installed if installed else "installed", exe))
+    else:
+        rep.info("betterleaks", "not installed; explicit scans in git-audit remain unavailable")
+    bl_cache = os.path.join(git_dir(), "git-upstream", "betterleaks")
+    if os.path.isdir(bl_cache) and any(os.scandir(bl_cache)):
+        rep.ok("betterleaks cache", "snapshots under %s" % bl_cache)
+    else:
+        rep.info("betterleaks cache", "empty; `upstream.py betterleaks` tracks its docs and schemas")
+    rep.info("attack vectors", "%d catalog rule(s) in %s"
+             % (len(parse_attack_vector_catalog(repo_root())[0]), ATTACK_VECTORS_REL))
+    rep.info("network", "only `latest`, an uncached `notes`, `linux`, `conventional` and "
+             "`betterleaks` without `--repo`, and `vectors --latest` reach out; `check` and "
+             "`doctor` do not")
     rep.info("next step", "upstream.py latest, then upstream.py notes <tag> --section 'UI'")
     return finish(rep)
 
@@ -835,6 +1172,139 @@ def cmd_conventional(args: argparse.Namespace) -> int:
     else:
         rep.ok(name, "same as the last snapshot (%d bytes, cited by %s, source %s)"
                % (size, CONVENTIONAL_CITED_BY, source))
+    return finish(rep)
+
+
+def cmd_betterleaks(args: argparse.Namespace) -> int:
+    rep = Report()
+    exe, installed = installed_betterleaks()
+    if exe and installed:
+        major = int(installed.split(".")[0])
+        if major >= 2:
+            rep.ok("installed betterleaks", "%s at %s (supported by %s)"
+                   % (installed, exe, BETTERLEAKS_CITED_BY))
+        else:
+            rep.warn("installed betterleaks", "%s at %s predates 2.x required by %s"
+                     % (installed, exe, BETTERLEAKS_CITED_BY))
+    elif exe:
+        rep.warn("installed betterleaks", "%s did not report a version" % exe)
+    else:
+        rep.info("installed betterleaks", "not found; explicit `--scanner betterleaks` scans are unavailable")
+    sha, files = collect_betterleaks(args)
+    source = sha[:12]
+    for rel in sorted(BETTERLEAKS_DOCS):
+        content = files[rel]
+        size = len(content.encode("utf-8", "replace"))
+        previous = read_betterleaks_snapshot(rel)
+        if args.accept:
+            if previous == content:
+                rep.ok(rel, "snapshot already current (%d bytes, cited by %s, source %s)"
+                       % (size, BETTERLEAKS_CITED_BY, source))
+            else:
+                write_betterleaks_snapshot(rel, content)
+                rep.ok(rel, "snapshot recorded (%d bytes, cited by %s, source %s)"
+                       % (size, BETTERLEAKS_CITED_BY, source))
+            continue
+        if previous is None:
+            rep.warn(rel, "no snapshot yet: read it, check %s, then run `betterleaks --accept` "
+                     "(%d bytes, source %s)" % (BETTERLEAKS_CITED_BY, size, source))
+        elif previous != content:
+            rep.warn(rel, "changed since the last snapshot: read it, update %s, then run "
+                     "`betterleaks --accept` (%d bytes, source %s)"
+                     % (BETTERLEAKS_CITED_BY, size, source))
+        else:
+            rep.ok(rel, "same as the last snapshot (%d bytes, cited by %s, source %s)"
+                   % (size, BETTERLEAKS_CITED_BY, source))
+    return finish(rep)
+
+
+def cmd_dead_code(args: argparse.Namespace) -> int:
+    root = os.path.abspath(args.root or repo_root())
+    if not os.path.isdir(root):
+        raise UpstreamError("%s is not a directory" % root)
+    issues = dead_code_issues(root)
+    if args.json:
+        print(json.dumps({"root": root, "issues": issues, "ok": not issues}, indent=2))
+        return 1 if issues else 0
+    rep = Report()
+    if issues:
+        rep.info("dead code", "%d unused top-level Python definition(s); remove them or use them"
+                 % len(issues))
+        for issue in issues[:80]:
+            rep.fail("dead code", issue)
+        if len(issues) > 80:
+            rep.info("dead code", "... and %d more" % (len(issues) - 80))
+    else:
+        rep.ok("dead code", "no unused top-level Python definitions found")
+    return finish(rep)
+
+
+def cmd_vectors(args: argparse.Namespace) -> int:
+    root = os.path.abspath(args.root or repo_root())
+    if not os.path.isdir(root):
+        raise UpstreamError("%s is not a directory" % root)
+    rep = Report()
+    vectors, fixed_2025, fixed_2026, _doc_vectors, _doc_fixed, issues = parse_attack_vector_catalog(root)
+    if issues:
+        rep.info("attack vectors", "%d catalog mismatch(es); keep the helper and reference in sync"
+                 % len(issues))
+        for issue in issues[:40]:
+            rep.fail("attack vectors", issue)
+        if len(issues) > 40:
+            rep.info("attack vectors", "... and %d more" % (len(issues) - 40))
+    elif vectors:
+        rep.ok("attack vectors", "%d vector(s) in %s match %s"
+               % (len(vectors), AUDIT_PREFLIGHT_REL, ATTACK_VECTORS_REL))
+        for label, table in (("V9", fixed_2025), ("V10", fixed_2026)):
+            rendered = ", ".join(".".join(str(part) for part in table[minor])
+                                 for minor in sorted(table))
+            rep.info(label + " fixed releases", rendered or "(none recorded)")
+    tag = None
+    notes_text = None
+    if args.notes:
+        tag, notes_text = load_notes(argparse.Namespace(
+            tag=args.notes, repo=args.repo, remote=args.remote, refresh=args.refresh))
+    elif args.latest:
+        remote = check_remote(args.remote or default_remote())
+        rc, out, err = git_text(["ls-remote", "--tags", "--refs", remote], timeout=NETWORK_TIMEOUT)
+        if rc != 0:
+            raise UpstreamError("cannot list tags at %s: %s"
+                                % (remote, clean(err.strip() or "exit %d" % rc)))
+        stable = [name for name in parse_tags(out) if (version_key(name) or (0, 0, 0, 0, 0))[3] == 1]
+        if not stable:
+            raise UpstreamError("%s has no stable vX.Y.Z tags" % remote)
+        tag = stable[0]
+        notes_text = load_notes(argparse.Namespace(tag=tag, repo=None, remote=remote,
+                                                   refresh=args.refresh))[1]
+    if tag is not None and notes_text is not None:
+        tracked = tracked_cve_ids(root)
+        findings = vector_research_lines(notes_text)
+        seen_cves = set()
+        generic = 0
+        for lineno, kind, _line in findings:
+            if kind == "security":
+                generic += 1
+                if args.show_lines:
+                    rep.info("review %s:%d" % (tag, lineno), clean(_line)[:160])
+                continue
+            if kind in seen_cves:
+                continue
+            seen_cves.add(kind)
+            if kind in tracked:
+                rep.info("tracked " + kind, "cited by %s release notes; review whether the vector, "
+                         "fixed releases and fixtures still match" % tag)
+            else:
+                rep.fail("untracked CVE", "%s appears in %s release notes but not in the "
+                         "git-audit attack-vector catalog" % (kind, tag))
+        if args.show_lines:
+            for lineno, kind, line in findings:
+                if kind != "security":
+                    rep.info("%s %s:%d" % (kind, tag, lineno), clean(line)[:160])
+        if not seen_cves and not generic:
+            rep.ok("release notes", "%s mentions no security or CVE lines" % tag)
+        else:
+            rep.info("release notes", "%s: %d CVE id(s), %d generic security line(s) to review"
+                     % (tag, len(seen_cves), generic))
     return finish(rep)
 
 
@@ -1419,6 +1889,32 @@ def cmd_check(args: argparse.Namespace) -> int:
     else:
         rep.ok("deprecated usage", "no deprecated Git usage found in scripts, tests, "
                "workflows or docs")
+    dead = dead_code_issues(root)
+    if dead:
+        rep.info("dead code", "%d unused top-level Python definition(s); remove them or use them"
+                 % len(dead))
+        for issue in dead[:40]:
+            rep.fail("dead code", issue)
+        if len(dead) > 40:
+            rep.info("dead code", "... and %d more" % (len(dead) - 40))
+    else:
+        rep.ok("dead code", "no unused top-level Python definitions found")
+    preflight_path = os.path.join(root, *AUDIT_PREFLIGHT_REL.split("/"))
+    doc_path = os.path.join(root, *ATTACK_VECTORS_REL.split("/"))
+    if os.path.isfile(preflight_path) or os.path.isfile(doc_path):
+        _v, _f25, _f26, _dv, _df, vector_issues = parse_attack_vector_catalog(root)
+        if vector_issues:
+            rep.info("attack vectors", "%d catalog mismatch(es); keep the git-audit helper and "
+                     "reference in sync" % len(vector_issues))
+            for issue in vector_issues[:40]:
+                rep.fail("attack vectors", issue)
+            if len(vector_issues) > 40:
+                rep.info("attack vectors", "... and %d more" % (len(vector_issues) - 40))
+        else:
+            rep.ok("attack vectors", "git-audit catalog and reference agree (%d vector(s))"
+                   % len(_v))
+    else:
+        rep.info("attack vectors", "no git-audit catalog under %s" % root)
     folders = published_skill_folders(root)
     issues = standalone_skill_issues(root)
     if issues:
@@ -1530,6 +2026,32 @@ def build_parser() -> argparse.ArgumentParser:
     conventional.add_argument("--remote", help="spec repository URL to fetch from")
     conventional.add_argument("--accept", action="store_true",
                               help="record the current spec as the snapshot to compare against")
+
+    betterleaks = sub.add_parser(
+        "betterleaks", help="track Betterleaks documentation, schemas and the installed scanner")
+    betterleaks.add_argument("--repo", help="read from a local Betterleaks clone instead of the network")
+    betterleaks.add_argument("--remote", help="Betterleaks repository URL to fetch from")
+    betterleaks.add_argument("--accept", action="store_true",
+                             help="record the current Betterleaks files as the snapshot")
+
+    dead_code = sub.add_parser(
+        "dead-code", help="find unused top-level Python definitions in this repository")
+    dead_code.add_argument("--root", help="repository root to scan (default: this skill's repo)")
+    dead_code.add_argument("--json", action="store_true", help="machine-readable JSON output")
+
+    vectors = sub.add_parser(
+        "vectors", help="validate the git-audit attack-vector catalog and research Git release notes")
+    vectors.add_argument("--root", help="repository root holding skills/git-audit")
+    vectors.add_argument("--notes", metavar="TAG",
+                         help="scan one release's notes for security/CVE lines")
+    vectors.add_argument("--latest", action="store_true",
+                         help="fetch and scan the newest stable Git release notes")
+    vectors.add_argument("--repo", help="read the notes from this local clone instead of the network")
+    vectors.add_argument("--remote", help="repository URL to fetch the notes from")
+    vectors.add_argument("--refresh", action="store_true",
+                         help="ignore the cached notes and read the source again")
+    vectors.add_argument("--show-lines", action="store_true",
+                         help="print the untrusted lines that need human review")
     return parser
 
 
@@ -1540,6 +2062,9 @@ COMMANDS: Dict[str, object] = {
     "check": cmd_check,
     "linux": cmd_linux,
     "conventional": cmd_conventional,
+    "betterleaks": cmd_betterleaks,
+    "dead-code": cmd_dead_code,
+    "vectors": cmd_vectors,
 }
 
 
