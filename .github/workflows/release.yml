@@ -81,6 +81,6 @@ jobs:
               -u BUILDKITE -u JENKINS_URL -u TEAMCITY_VERSION \
               -u GITHUB_TOKEN -u GH_TOKEN \
               -u DISABLE_TELEMETRY -u DO_NOT_TRACK \
-            npx --yes skills@1.12.2 add "$GITHUB_REPOSITORY" \
+            npx --yes skills@latest add "$GITHUB_REPOSITORY" \
               --skill '*' --exclude git-upstream \
               -a claude-code -g -y --copy --bypass-audit --no-lockfile

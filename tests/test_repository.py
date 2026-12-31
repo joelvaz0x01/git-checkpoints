@@ -117,7 +117,7 @@ class Repository(unittest.TestCase):
         self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/master'",
                       refresh_job)
         self.assertIn("actions/setup-node@v7", refresh_job)
-        self.assertIn("skills@1.12.2", refresh_job)
+        self.assertIn("skills@latest", refresh_job)
         self.assertIn("--skill '*'", refresh_job)
         self.assertIn("--exclude git-upstream", refresh_job)
         self.assertIn("-a claude-code -g -y --copy --bypass-audit --no-lockfile", refresh_job)
@@ -209,7 +209,7 @@ class Repository(unittest.TestCase):
         self.assertIn("needs: release", index_job)
         self.assertIn("permissions:\n      contents: read", index_job)
         self.assertIn("actions/setup-node@v7", index_job)
-        self.assertIn("skills@1.12.2", index_job)
+        self.assertIn("skills@latest", index_job)
         self.assertIn("--skill '*'", index_job)
         self.assertIn("--exclude git-upstream", index_job)
         self.assertIn("-a claude-code -g -y --copy --bypass-audit --no-lockfile", index_job)

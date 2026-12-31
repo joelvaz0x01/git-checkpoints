@@ -95,7 +95,7 @@ to compare against. `release-notes` extracts the complete version section for a 
 Release description. Pushing a version tag that points to a commit on `master`
 runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 publishes that section through the GitHub REST API without `gh` or a
-third-party action. It then runs the pinned `skills` CLI in an isolated job
+third-party action. It then runs the latest `skills` CLI in an isolated job
 with a temporary home and project and no repository credentials to install
 every published skill except the internal `git-upstream`, so skills.sh indexes
 all of them, including newly added skills not yet named in a release.
@@ -384,7 +384,7 @@ the only helper allowed to use the network.
 
 [`.github/workflows/security.yml`](.github/workflows/security.yml) runs on
 every push to `master` and daily at 04:17 UTC on `master`. On a push, an
-isolated job runs the pinned, telemetry-enabled `skills` CLI with a temporary
+isolated job runs the latest, telemetry-enabled `skills` CLI with a temporary
 home and project and no repository credentials to install every published
 skill, so skills.sh refreshes its listings and security audits; CI environment
 markers are removed for that install. The job has no artifacts and does not
