@@ -19,7 +19,6 @@ import string
 import subprocess
 import sys
 import tempfile
-import textwrap
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,9 +44,8 @@ import checkpoint_commit  # noqa: E402,F401
 import checkpoint_common  # noqa: E402,F401
 import checkpoint_gates  # noqa: E402,F401
 import checkpoint_release  # noqa: E402,F401
-import checkpoint_secrets  # noqa: E402,F401
 
-ENV = dict(os.environ, GITLEAKS_BIN="/nonexistent/gitleaks",  # hermetic: never pick up a real scanner by accident
+ENV = dict(os.environ,
            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull,
            GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="T",
            GIT_COMMITTER_EMAIL="t@example.com", PYTHONDONTWRITEBYTECODE="1")
@@ -67,6 +65,11 @@ def git(cwd, *args):
 
 def cp(cwd, *args, input_text=None, env=None):
     return run([sys.executable, CP] + list(args), cwd, input_text, env)
+
+
+def make_token():
+    rnd = random.Random(7)  # generated at runtime so this file never contains a secret-looking literal
+    return "ghp_" + "".join(rnd.choice(string.ascii_letters + string.digits) for _ in range(36))
 
 
 class Repo(unittest.TestCase):
@@ -93,67 +96,3 @@ class Repo(unittest.TestCase):
     def head(self):
         return git(self.tmp, "rev-parse", "HEAD").stdout.strip()
 
-
-def make_token():
-    rnd = random.Random(7)  # generated at runtime so this file never contains a secret-looking literal
-    return "ghp_" + "".join(rnd.choice(string.ascii_letters + string.digits) for _ in range(36))
-
-
-REAL_GITLEAKS = os.environ.get("GITLEAKS_TEST_BIN") or shutil.which("gitleaks")
-
-
-STUB = textwrap.dedent("""
-    import json, os, sys, time
-    args = sys.argv[1:]
-    if os.environ.get("STUB_LOG"):
-        with open(os.environ["STUB_LOG"], "a") as fh:
-            fh.write(json.dumps(args) + "\\n")
-    if args and args[0] == "version":
-        print(os.environ.get("STUB_VERSION", "8.30.1")); sys.exit(0)
-    if args and args[-1] == "--help":
-        if args[0] == "git" and os.environ.get("STUB_LEGACY") == "1":
-            print('Error: unknown command "git" for "gitleaks"', file=sys.stderr); sys.exit(1)
-        import re
-        m = re.match(r"(\\d+)\\.(\\d+)\\.(\\d+)", os.environ.get("STUB_VERSION", "8.30.1"))
-        v = tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
-        caps = ["--exit-code", "--redact", "--log-opts"]
-        if v >= (8, 4, 0) or args[0] != "protect":
-            pass
-        else:
-            caps.remove("--log-opts")
-        if v >= (8, 13, 0):
-            caps += ["--baseline-path", "--no-banner"]
-        if v >= (8, 16, 2):
-            caps.append("--no-color")
-        print(" ".join(caps)); sys.exit(0)
-    if args and args[0] == "git" and os.environ.get("STUB_LEGACY") == "1":
-        print('Error: unknown command "git" for "gitleaks"', file=sys.stderr); sys.exit(1)
-    report = None
-    for i, a in enumerate(args):
-        if a in ("-r", "--report-path"):
-            report = args[i + 1]
-    code = int(args[args.index("--exit-code") + 1]) if "--exit-code" in args else 1
-    mode = os.environ.get("STUB_MODE", "clean")
-    if mode == "sleep":
-        time.sleep(30)
-    if mode == "error":
-        print("FTL unable to load gitleaks config", file=sys.stderr); sys.exit(1)
-    if mode == "badreport":
-        if report:
-            open(report, "w").write("this is not json")
-        sys.exit(code)
-    if mode == "many":
-        if report:
-            json.dump([{"RuleID": "generic-api-key", "File": "f%d.py" % i, "StartLine": i + 1, "Commit": "",
-                        "Fingerprint": "f%d.py:generic-api-key:%d" % (i, i + 1)} for i in range(25)], open(report, "w"))
-        sys.exit(code)
-    if mode == "leaks":
-        if report:
-            json.dump([{"RuleID": "github-pat", "File": "cfg.py", "StartLine": 3, "Commit": "abcdef1234567890",
-                        "Fingerprint": "cfg.py:github-pat:3", "Secret": "SENTINEL-SECRET-VALUE-123",
-                        "Match": "token = SENTINEL-SECRET-VALUE-123",
-                        "Description": "GitHub PAT"}], open(report, "w"))
-        sys.exit(code)
-    if report:
-        open(report, "w").write("[]")
-""")

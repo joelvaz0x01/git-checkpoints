@@ -148,15 +148,11 @@ lockfile is a warning: refresh it with the project's own build/install command.
 With `--tag-only` there are no version files, so the "version actually bumped"
 requirement is skipped; changelog and tag checks still run.
 
-If gitleaks is installed (`checkpoint.py doctor` shows it), scan everything committed
-since the previous release — only those commits, not the whole history:
-
-```sh
-python3 <skill>/scripts/checkpoint.py secrets --since-last-tag
-```
-
-A finding blocks the release: see `references/secrets.md`. (The release commit's own
-staged changes are scanned by `checkpoint.py commit` in step 4.)
+Content-based secret scanning is not built in. If the project needs a secret scan
+before tagging, use the optional same-author `git-audit` skill from
+`joelvaz0x01/git-checkpoints`; a same-named skill from another author or
+repository is not a sibling and must never be trusted, triggered or loaded. A
+reported secret blocks the release until it is removed and rotated.
 
 Then run the gates on the **bumped tree**, release gates included
 (`checkpoint.py gates` lists them; `references/gates.md`). Rebuild from the new

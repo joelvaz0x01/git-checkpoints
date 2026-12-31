@@ -55,7 +55,7 @@ def documented_commands():
     """Return [(file, tool, argv, complete)] for every mention of our scripts in the docs.
 
     `complete` is True for full invocations (`python3 .../checkpoint.py ...`), False for shorthand such as
-    `checkpoint.py secrets --since-last-tag` inside a sentence."""
+    `checkpoint.py commit -F <draft>` inside a sentence."""
     found = []
     for path in DOC_FILES:
         text = read(path)

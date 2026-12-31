@@ -10,7 +10,7 @@ import shutil
 import sys
 import tempfile
 
-from support import STUB, Repo, cp
+from support import Repo, cp
 
 
 class Gates(Repo):
@@ -193,19 +193,6 @@ class Gates(Repo):
         out = cp(self.tmp, "gates").stdout
         self.assertIn("CLAUDE.md", out)
         self.assertIn("NOT executed", out)
-
-    def test_secrets_candidate_requires_a_supported_scanner(self):
-        d = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, d, True)
-        stub = os.path.join(d, "gitleaks")
-        with open(stub, "w") as fh:
-            fh.write("#!%s\n%s" % (sys.executable, STUB))
-        os.chmod(stub, 0o755)
-        for version, offered in (("8.10.0", True), ("9.0.0", True), ("7.6.1", False)):
-            r = cp(self.tmp, "gates", "--json", env={"GITLEAKS_BIN": stub, "STUB_VERSION": version})
-            self.assertEqual(r.returncode, 0, r.stderr)
-            kinds = {c["kind"] for c in json.loads(r.stdout)["candidates"]}
-            self.assertEqual("secrets" in kinds, offered, version)
 
     def test_outside_repo_exits_2(self):
         with tempfile.TemporaryDirectory() as d:

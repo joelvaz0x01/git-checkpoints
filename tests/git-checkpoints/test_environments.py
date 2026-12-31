@@ -48,7 +48,7 @@ class Environments(Repo):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(git(self.tmp, "show", "--name-only", "--format=", "HEAD").stdout.split(),
                          ["CMakeLists.txt", "a/b/f.py"])
-        for cmd in (["gates"], ["doctor"], ["secrets"], ["release-check", "1.1.0", "--tag-only"]):
+        for cmd in (["gates"], ["doctor"], ["release-check", "1.1.0", "--tag-only"]):
             r = cp(sub, *cmd)
             self.assertEqual(r.returncode, 0, "%s: %s%s" % (cmd, r.stdout, r.stderr))
 

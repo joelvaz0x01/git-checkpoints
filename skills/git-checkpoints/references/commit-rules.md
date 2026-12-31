@@ -141,15 +141,16 @@ any rule the project does not want, rather than relaxing the whole run.
 
 ### Hygiene guard (`checkpoint.py commit`)
 
-Before the secrets scan, `commit` refuses staged files that should never be checkpointed
+Before committing, `commit` refuses staged files that should never be checkpointed
 whatever their content: dependency and cache directories (`node_modules/`, `__pycache__/`,
 `.venv/`, `venv/`, `.tox/`, `.mypy_cache/`, `.pytest_cache/`, `.gradle/`, `.terraform/`),
 credential-bearing files (`.env`, `.env.*` except `.example/.sample/.template/.dist`,
 `id_rsa`/`id_ed25519` and friends, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `.netrc`, `.pgpass`,
 `terraform.tfstate*`), bytecode and OS metadata (`*.pyc`, `.DS_Store`, `Thumbs.db`), and anything
-over `max_file_mb`. Deletions are always allowed. gitleaks catches secrets by content; this guard
-catches the files gitleaks does not flag (a `.env` with a plain database password, a dependency
-tree, a 60 MB dump). Public certificates (`*.pem`) and `id_rsa.pub` are not refused.
+over `max_file_mb`. Deletions are always allowed. This guard is filename- and
+size-based: it catches common credential-bearing files (a `.env` with a plain
+database password, a dependency tree, a 60 MB dump) but does not scan file
+content for secrets. Public certificates (`*.pem`) and `id_rsa.pub` are not refused.
 
 ## Using the linter
 

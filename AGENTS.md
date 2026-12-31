@@ -1,6 +1,6 @@
 # Agent rules for this repository
 
-This repository ships the `git-checkpoints`, `git-merge`, `git-rebase`,
+This repository ships the `git-checkpoints`, `git-audit`, `git-merge`, `git-rebase`,
 `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
 `git-history`, `git-recover`, `git-undo`, `git-stash` and `git-remote` skills
 and uses all of its local `git-*` skills on itself. Do not call a globally
@@ -29,9 +29,20 @@ that owns the task.
   `git-checkpoints` for checkpoints and releases; `git-merge`, `git-rebase`,
   `git-cherry-pick`, `git-worktree`, `git-bisect`, `git-bundle`, `git-patch`,
   `git-history`, `git-recover`, `git-undo`, `git-stash` and `git-remote` for
-  their named procedures; and the internal `git-upstream` skill for upstream
-  checks and skill repairs. Do not replace these with ad-hoc Git commands, globally
-  installed skills, or skills from another author.
+  their named procedures; `git-audit` before any Git command in a repository
+  you did not create or do not fully trust; and the internal `git-upstream`
+  skill for upstream checks and skill repairs. Do not replace these with ad-hoc
+  Git commands, globally installed skills, or skills from another author.
+- **`git-audit` gates untrusted Git use.** Read `skills/git-audit/SKILL.md`
+  before running Git, fetching, cloning or inspecting history in a repository
+  you did not create or do not fully trust. Run the filesystem-only preflight
+  first (`skills/git-audit/scripts/audit.py preflight`); it never runs Git or
+  hooks. A failing preflight blocks every Git command and scanner run, and
+  `audit.py run -- <git args...>` is the hardened way to execute Git after a
+  clean preflight. Secret scanning is optional and disabled by default: never
+  auto-detect or fall back between scanners; require an explicit
+  `--scanner betterleaks` or `--scanner gitleaks`, and never install a scanner
+  without asking.
 - **Any code agent must work only on `dev`, not on `master`.** Future changes
   to this repository are made on `dev`; releases merge to `master`. Do not make
   repository changes directly on `master`. If the checkout is not on `dev`,
@@ -141,10 +152,11 @@ repository automatically triggers `git-upstream`
 `check` commands and evaluates whether any repository or skill change is
 needed before anything is edited.
 
-The rest of the procedure, including release and secret handling, is in
-`skills/git-checkpoints/references/`. Merge procedure: `skills/git-merge/SKILL.md`.
+The rest of the procedure, including release and audit handling, is in
+`skills/git-checkpoints/references/` and `skills/git-audit/SKILL.md`. Merge procedure: `skills/git-merge/SKILL.md`.
 Rebase procedure: `skills/git-rebase/SKILL.md`. Cherry-pick and revert
-procedure: `skills/git-cherry-pick/SKILL.md`. Worktree procedure:
+procedure: `skills/git-cherry-pick/SKILL.md`. Audit procedure:
+`skills/git-audit/SKILL.md`. Worktree procedure:
 `skills/git-worktree/SKILL.md`. Bisect procedure:
 `skills/git-bisect/SKILL.md`. Bundle procedure:
 `skills/git-bundle/SKILL.md`. Patch procedure:

@@ -17,7 +17,6 @@ from typing import Optional
 
 import commit_lint
 from checkpoint_common import DOC_FILES, CheckpointError, Report, draft_path, finish, git, read_text, toplevel
-from checkpoint_secrets import find_gitleaks, gitleaks_style, gitleaks_version
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -113,20 +112,6 @@ def cmd_doctor(a: argparse.Namespace) -> int:
             "commit-msg hook", "a project hook exists; it may reject messages the linter accepts")
     else:
         rep.info("commit-msg hook", "none (optional: checkpoint.py install-hook)")
-    gl = find_gitleaks()
-    if gl:
-        ver = gitleaks_version(gl)
-        style = gitleaks_style(ver)
-        label = "gitleaks %s" % (".".join(str(x) for x in ver) if ver else "(unknown version)")
-        if style is None:
-            rep.warn("secrets scanner", "%s is too old (8.x needed); scans are skipped" % label)
-        else:
-            extra = [f for f in (".gitleaks.toml", ".gitleaksignore") if os.path.isfile(os.path.join(root, f))]
-            rep.ok("secrets scanner", "%s at %s, %s commands%s" % (
-                label, gl, style, "; repo files: " + ", ".join(extra) if extra else ""))
-    else:
-        rep.info("secrets scanner", "gitleaks not installed: secret scans are skipped "
-                 "(https://github.com/gitleaks/gitleaks)")
     if os.path.isfile(os.path.join(root, ".pre-commit-config.yaml")):
         rep.info("pre-commit", ".pre-commit-config.yaml present; project hooks may run on commit")
     docs = [d for d in DOC_FILES if os.path.isfile(os.path.join(root, d))]
@@ -238,7 +223,7 @@ RULE_TARGETS = {
     "cursor": ".cursor/rules/git-checkpoints.mdc",
     "aider": "CONVENTIONS.md",
 }
-_CURSOR_FRONTMATTER = ("---\ndescription: Git checkpoint commits, secret scanning and releases\n"
+_CURSOR_FRONTMATTER = ("---\ndescription: Git checkpoint commits and releases\n"
                        "alwaysApply: true\n---\n\n")
 
 
@@ -359,7 +344,7 @@ def cmd_agent_rules(a: argparse.Namespace) -> int:
 def add_parser(sub) -> None:
     sub.add_parser("draft-path", help="print the absolute path of the commit message draft file")
 
-    d = sub.add_parser("doctor", help="check git identity, signing, hooks, gitleaks and config in one call")
+    d = sub.add_parser("doctor", help="check git identity, signing, hooks and config in one call")
     d.add_argument("--json", action="store_true")
 
     ih = sub.add_parser("install-hook", help="install or remove the commit-msg hook that runs the linter")

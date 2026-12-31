@@ -6,8 +6,13 @@ Notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A standalone `git-audit` skill that runs a mandatory filesystem-only preflight of `.git` metadata, hooks, filters, drivers, config includes and known local-Git CVEs before any Git command or scan; `run` executes Git only after a clean preflight with hardened flags and disabled hooks, and optional secret scans require an explicit `--scanner betterleaks` or `--scanner gitleaks` with no auto-detection or fallback.
+
 ### Changed
 
+- Secret scanning moved out of `git-checkpoints` into the optional standalone `git-audit` skill; `git-checkpoints` keeps a name-only optional handoff and no longer bundles a scanner.
 - Release tags now install every published skill from the public repository through the pinned skills CLI in an isolated job, so skills.sh indexes all published skills, including newly added skills not named in a release.
 - Pushes to `master` now trigger a telemetry-enabled skills.sh CLI install in an isolated job so skills.sh refreshes its listings and security audits; the daily schedule remains read-only and never runs the skills CLI.
 - `git-remote` online mode now stores its opt-in state only in the clone's local Git metadata; enabling or disabling it no longer edits `AGENTS.md` or another repository file, and `online status` reports the decision. While enabled, all remote management for the task is authorized, not only local Git work.
@@ -35,11 +40,7 @@ First public release.
 
 ### Added
 
-- A set of standalone Git skills for checkpoints, merges, rebases,
-  cherry-picks and reverts, worktrees, bisect, bundles, patches, history,
-  recovery, undo, and stash. Each ships instructions, references, and a
-  standard-library Python helper that works with core Git and needs no network,
-  forge account, or API token.
+- A set of standalone Git skills for checkpoints, merges, rebases, cherry-picks and reverts, worktrees, bisect, bundles, patches, history, recovery, undo, and stash. Each ships instructions, references, and a standard-library Python helper that works with core Git and needs no network, forge account, or API token.
 - A checkpoint workflow for Conventional Commits 1.0.0 with Linux-kernel-style
   message rules: `commit` validates messages, staged hygiene, and secrets before
   committing; `draft-path` keeps the message draft out of `git status`; `gates`
@@ -60,10 +61,7 @@ First public release.
 - Publication through skills.sh and plain skill folders, with annotated tags as
   releases. `.agents/skills/<name>` symlinks expose every published skill in a
   checkout.
-- A release workflow that publishes the matching `CHANGELOG.md` section as the
-  GitHub Release description when a version tag pointing to a commit on
-  `master` is pushed, using the REST API and `GITHUB_TOKEN` without `gh` or
-  third-party actions.
+- A release workflow that publishes the matching `CHANGELOG.md` section as the GitHub Release description when a version tag pointing to a commit on `master` is pushed, using the REST API and `GITHUB_TOKEN` without `gh` or third-party actions.
 - Security badge workflow and badges for Gen Agent Trust Hub, Socket, and Snyk,
   one per published skill, read from the published skills.sh audit results.
 - An internal `.agents/skills/git-upstream/` maintenance skill for Git release

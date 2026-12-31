@@ -105,7 +105,7 @@ For each group:
    unrelated change.
 2. If the project's gates can run on the staged state, run them now. Do not
    claim a commit is green if you only tested the final tree.
-3. `checkpoint.py commit -F <draft>` - the lint and secret scan cover exactly
+3. `checkpoint.py commit -F <draft>` - the lint and hygiene checks cover exactly
    the staged tree.
 4. Continue with the next group. Remaining tracked changes are still in the
    working tree; untracked files for later commits can stay untracked.

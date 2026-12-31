@@ -9,7 +9,7 @@ import shutil
 import sys
 import tempfile
 
-from support import STUB, OK_MSG, Repo, SCRIPTS, cp, git, run  # first: adds the scripts directory
+from support import OK_MSG, Repo, SCRIPTS, cp, git, run  # first: adds the scripts directory
 
 import checkpoint_release  # noqa: E402
 
@@ -121,19 +121,11 @@ class VisibleMessages(Repo):
         self.assertIn("commit message lint", r.stdout)
         self.assertIn("CC01", r.stdout)
 
-    def test_doctor_notes_project_hooks_docs_and_an_ancient_scanner(self):
+    def test_doctor_notes_project_hooks_and_docs(self):
         self.write(".pre-commit-config.yaml", "repos: []")
         self.write("CONTRIBUTING.md", "rules")
-        d = tempfile.mkdtemp()
-        try:
-            stub = os.path.join(d, "gitleaks")
-            with open(stub, "w") as fh:
-                fh.write("#!%s\n%s" % (sys.executable, STUB))
-            os.chmod(stub, 0o755)
-            r = cp(self.tmp, "doctor", env={"GITLEAKS_BIN": stub, "STUB_VERSION": "7.6.1"})
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
-        self.assertIn("too old", r.stdout)
+        r = cp(self.tmp, "doctor")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(".pre-commit-config.yaml present", r.stdout)
         self.assertIn("CONTRIBUTING.md", r.stdout)
 

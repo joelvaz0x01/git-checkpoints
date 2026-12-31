@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 # -*- coding: utf-8 -*-
-"""`checkpoint.py commit`: guarded message, hygiene and secrets checks, then git commit.
+"""`checkpoint.py commit`: guarded message and hygiene checks, then git commit.
 
 The allowlist in this module is deliberate: git accepts unambiguous long-option
 abbreviations, so a denylist would be bypassable.
@@ -20,7 +20,6 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import commit_lint
 from checkpoint_common import CheckpointError, draft_path, git, toplevel
-from checkpoint_secrets import _render_secrets, run_secrets
 
 
 # ---------------------------------------------------------------------------
@@ -28,7 +27,7 @@ from checkpoint_secrets import _render_secrets, run_secrets
 # ---------------------------------------------------------------------------
 
 _STAGE_MSG = ("stage explicitly first - whole files with `git add`, selected hunks with `git apply --cached` "
-              "or `git add -p` - because the lint and secrets checks cover exactly the staged changes")
+              "or `git add -p` - because the lint and hygiene checks cover exactly the staged changes")
 # `commit` accepts only git options that cannot change what is committed or bypass the checks. This is an
 # allowlist on purpose: git accepts unambiguous abbreviations (`--no-verif`), so a denylist is bypassable.
 _ALLOWED_FLAGS = frozenset((
@@ -310,7 +309,7 @@ def add_parser(sub) -> None:
     c = sub.add_parser("commit", help="lint the message, then git commit -F it",
                        description="Checks, in order: staged changes exist, message lint (--strict --check-fixes, "
                                    ".commit-lint.json), hygiene (dependency dirs, credential files, oversized "
-                                   "files), gitleaks if installed; then runs `git commit -F -`. Extra git options "
+                                   "files); then runs `git commit -F -`. Extra git options "
                                    "go after `--`, e.g. `-- -S`. Refuses --no-verify, -s/--signoff, --trailer and "
                                    "amending a tagged commit.")
     g = c.add_mutually_exclusive_group(required=True)
@@ -381,19 +380,12 @@ def cmd_commit(a: argparse.Namespace, extra: List[str]) -> int:
         return 1
     print("ok: no dependency/build directories, credential files or oversized files staged")
 
-    # Remember exactly what was scanned. After `git commit`, the new tree must still be that tree; a pre-commit
-    # hook that stages extra content would otherwise slip unscanned bytes into the commit.
+    # Remember exactly what was checked. After `git commit`, the new tree must still be that tree; a pre-commit
+    # hook that stages extra content would otherwise slip unchecked bytes into the commit.
     rc, old_head, _ = git(["rev-parse", "--verify", "HEAD"], root)
     old_head = old_head.strip() if rc == 0 else ""
-    rc, scanned_tree, _ = git(["write-tree"], root)
-    scanned_tree = scanned_tree.strip() if rc == 0 else ""
-
-    print("== secrets ==")
-    sres = run_secrets(root, "staged")
-    print(_render_secrets(sres, brief=True))
-    if sres.status in ("leaks", "error"):
-        print("checkpoint: nothing was committed (secrets scan: %s)." % sres.status)
-        return 1
+    rc, staged_tree, _ = git(["write-tree"], root)
+    staged_tree = staged_tree.strip() if rc == 0 else ""
 
     print("== git commit ==")
     sys.stdout.flush()
@@ -412,22 +404,16 @@ def cmd_commit(a: argparse.Namespace, extra: List[str]) -> int:
               "no checkpoint was created.")
         return 1
 
-    if scanned_tree:
+    if staged_tree:
         rc, committed_tree, _ = git(["rev-parse", "HEAD^{tree}"], root)
-        if rc == 0 and committed_tree.strip() != scanned_tree:
+        if rc == 0 and committed_tree.strip() != staged_tree:
             print("checkpoint: the commit was created, but a hook changed the staged content during the commit. "
-                  "Re-scanning the new commit before trusting it...")
+                  "Re-checking the new commit before trusting it...")
             hproblems = committed_hygiene_problems(root, "HEAD", old_head, conf)
             if hproblems:
                 print(_render_hygiene(hproblems, noun="committed"))
                 print("checkpoint: the commit EXISTS but a hook added content the hygiene rules refuse; "
                       "do not push it. Fix the content and amend or revert it as the user decides.")
-                return 1
-            rescan = run_secrets(root, "range", (old_head + "..HEAD") if old_head else "HEAD", use_cache=False)
-            print(_render_secrets(rescan))
-            if rescan.status in ("leaks", "error"):
-                print("checkpoint: the commit EXISTS but was NOT verified clean; do not push it. Fix the content "
-                      "and amend or revert it as the user decides.")
                 return 1
 
     print("== verify HEAD ==")

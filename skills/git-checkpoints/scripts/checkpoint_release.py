@@ -24,7 +24,6 @@ from typing import List, Optional, Sequence, Tuple
 
 import commit_lint
 from checkpoint_common import CheckpointError, Report, finish, git, read_text, toplevel
-from checkpoint_secrets import _secrets_hint
 
 
 # ---------------------------------------------------------------------------
@@ -806,7 +805,6 @@ def _stage_pre(rep, root, version, tag, tags, tag_exists, tracked, untracked, so
             _check_first_release_sections(rep, label, body)
             if label == "Unreleased" and _section_has_content(body):
                 _check_changelog_style(rep, label, body)
-    _secrets_hint(rep)
     rep.info("next", "edit the version files, then: release-check %s --stage bump" % version)
 
 
@@ -848,7 +846,6 @@ def _stage_bump(rep, root, version, tag, tag_exists, tracked, untracked, sources
             rep.warn("only release files changed", "also modified: " + ", ".join(unexpected[:10]))
         else:
             rep.ok("only release files changed", ", ".join(tracked))
-    _secrets_hint(rep)
     rep.info("next", "rebuild + run the gates on this tree, stage ONLY these files, then "
              "`checkpoint.py commit` with a chore(release): %s message, then tag" % tag)
 

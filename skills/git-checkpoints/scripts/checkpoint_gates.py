@@ -14,14 +14,13 @@ import re
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from checkpoint_common import read_text, toplevel
-from checkpoint_secrets import find_gitleaks, gitleaks_style, gitleaks_version
 
 
 # ---------------------------------------------------------------------------
 # gates: discover candidate commands (read-only)
 # ---------------------------------------------------------------------------
 
-KIND_ORDER = ["build", "test", "lint", "format", "types", "check", "secrets", "setup"]
+KIND_ORDER = ["build", "test", "lint", "format", "types", "check", "setup"]
 _TARGET_KINDS = {
     "build": "build", "all": "build", "compile": "build", "test": "test", "tests": "test",
     "check": "check", "verify": "check", "ci": "ci", "lint": "lint", "vet": "lint", "tidy": "lint",
@@ -300,11 +299,6 @@ def discover_gates(root: str, omitted: Optional[Dict[str, int]] = None) -> Tuple
         add("test", "dotnet test", "*.sln/*.csproj")
     if _exists(root, ".pre-commit-config.yaml"):
         add("check", "pre-commit run --all-files", ".pre-commit-config.yaml")
-
-    gl = find_gitleaks()
-    if gl and gitleaks_style(gitleaks_version(gl)) is not None:
-        add("secrets", "checkpoint.py secrets   (gitleaks: staged changes; --since-last-tag for releases)",
-            "gitleaks installed" + (", .gitleaks.toml" if _exists(root, ".gitleaks.toml") else ""))
 
     docs = [d for d in DOC_FILES if os.path.isfile(os.path.join(root, d))]
     return found, docs

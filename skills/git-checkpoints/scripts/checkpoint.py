@@ -17,11 +17,8 @@ macOS and Windows). Subcommands:
                  (--stage final). Read-only.
   release-notes  print one version's complete changelog section, for a release
                  description; --output writes it to a file. Read-only by default.
-  secrets        scan for secrets with gitleaks - only if gitleaks is installed;
-                 scoped to the smallest target (staged changes by default),
-                 cached, output redacted
   draft-path     print the ABSOLUTE path of the commit-message draft (safe for any file-writing tool)
-  doctor         one-call environment check (git identity, signing, hooks, gitleaks)
+  doctor         one-call environment check (git identity, signing, hooks)
   install-hook   install/remove the commit-msg hook that runs the linter
   agent-rules    write the skill's rules into AGENTS.md, CLAUDE.md, GEMINI.md, ...
 
@@ -42,7 +39,6 @@ import checkpoint_agents
 import checkpoint_commit
 import checkpoint_gates
 import checkpoint_release
-import checkpoint_secrets
 from checkpoint_common import CheckpointError
 
 __version__ = "1.0.0"
@@ -52,7 +48,7 @@ __version__ = "1.0.0"
 # CLI
 # ---------------------------------------------------------------------------
 
-MODULES = (checkpoint_commit, checkpoint_gates, checkpoint_release, checkpoint_secrets, checkpoint_agents)
+MODULES = (checkpoint_commit, checkpoint_gates, checkpoint_release, checkpoint_agents)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -61,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Cross-platform helpers for the git-checkpoints skill (no shell, standard library only).",
     )
     ap.add_argument("--version", action="version", version="checkpoint %s" % __version__)
-    sub = ap.add_subparsers(dest="cmd", metavar="{commit,gates,release-check,release-notes,secrets,doctor,"
+    sub = ap.add_subparsers(dest="cmd", metavar="{commit,gates,release-check,release-notes,doctor,"
                                                    "draft-path,install-hook,agent-rules}")
     sub.required = True
     for module in MODULES:
@@ -85,7 +81,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         handlers = {"gates": checkpoint_gates.cmd_gates,
                     "release-check": checkpoint_release.cmd_release_check,
                     "release-notes": checkpoint_release.cmd_release_notes,
-                    "secrets": checkpoint_secrets.cmd_secrets,
                     "doctor": checkpoint_agents.cmd_doctor,
                     "draft-path": checkpoint_agents.cmd_draft_path,
                     "install-hook": checkpoint_agents.cmd_install_hook,

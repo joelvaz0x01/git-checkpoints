@@ -13,7 +13,8 @@ no forge account or token, and do not use the network. They exit `0` on success,
 
 | Skill | Purpose |
 |---|---|
-| [git-checkpoints](skills/git-checkpoints/SKILL.md) | Plan commits, write and lint Conventional Commits 1.0.0 messages, run gates, scan staged changes for secrets, and prepare releases. |
+| [git-checkpoints](skills/git-checkpoints/SKILL.md) | Plan commits, write and lint Conventional Commits 1.0.0 messages, run gates, and prepare releases. |
+| [git-audit](skills/git-audit/SKILL.md) | Audit a local repository's `.git` metadata and config before Git runs, run Git only after a filesystem-only preflight, and optionally scan for secrets with an explicitly selected Betterleaks or Gitleaks scanner. |
 | [git-merge](skills/git-merge/SKILL.md) | Preview merge conflicts, choose a merge shape, resolve conflicts, and verify the branch is integrated. |
 | [git-rebase](skills/git-rebase/SKILL.md) | Plan and verify a rebase, including `--onto`, `--keep-base`, merges, and `--update-refs`. |
 | [git-cherry-pick](skills/git-cherry-pick/SKILL.md) | Cherry-pick commits and ranges or revert published commits, including merge commits. |
@@ -53,8 +54,10 @@ without installation.
   and `git switch` (2.23+), `git stash show --include-untracked` (2.32+) or
   `push --staged` (2.35+), and `git log --follow=merges` plus automatic
   `.git-blame-ignore-revs` handling (2.98+). Helpers report missing features.
-- Optional: [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for secret
-  scans.
+- Optional: [Betterleaks](https://github.com/betterleaks/betterleaks) 2.x or
+  [gitleaks](https://github.com/gitleaks/gitleaks) 8.x for `git-audit` secret
+  scans. The scanner must be named with `--scanner betterleaks` or
+  `--scanner gitleaks`; nothing is auto-detected and there is no fallback.
 
 ## Usage
 
@@ -81,7 +84,6 @@ python3 skills/git-checkpoints/scripts/checkpoint.py doctor
 python3 skills/git-checkpoints/scripts/checkpoint.py gates
 python3 skills/git-checkpoints/scripts/checkpoint.py draft-path
 python3 skills/git-checkpoints/scripts/checkpoint.py commit -F <draft>
-python3 skills/git-checkpoints/scripts/checkpoint.py secrets --since-last-tag
 python3 skills/git-checkpoints/scripts/checkpoint.py release-check 1.4.0 --stage pre
 python3 skills/git-checkpoints/scripts/checkpoint.py release-notes 1.4.0 --output <notes file>
 ```
@@ -99,9 +101,35 @@ every published skill except the internal `git-upstream`, so skills.sh indexes
 all of them, including newly added skills not yet named in a release.
 
 Write commit messages to the path printed by `draft-path`; `commit -F` warns
-about other files and leaves them in place. See
-[git-checkpoints](skills/git-checkpoints/SKILL.md) and
+about other files and leaves them in place. For secret scanning or an
+untrusted repository, the optional same-author `git-audit` skill runs a
+mandatory filesystem-only preflight and requires an explicit scanner choice.
+See [git-checkpoints](skills/git-checkpoints/SKILL.md) and
 [using the skill without a loader](skills/git-checkpoints/references/other-agents.md).
+
+### git-audit
+
+Helper: `skills/git-audit/scripts/audit.py`.
+
+```sh
+python3 skills/git-audit/scripts/audit.py preflight
+python3 skills/git-audit/scripts/audit.py preflight --json
+python3 skills/git-audit/scripts/audit.py run -- status --short
+python3 skills/git-audit/scripts/audit.py secrets --scanner betterleaks --since-last-tag
+python3 skills/git-audit/scripts/audit.py secrets --scanner gitleaks --staged
+```
+
+`preflight` reads `.git` metadata and the working tree using only Python and
+never starts Git, hooks, filters, external diff/merge drivers, fsmonitor
+programs or config-driven commands. It covers the local-Git attack vectors in
+`skills/git-audit/references/attack-vectors.md`: config command execution,
+hooks, filter and diff/merge drivers, tool command settings, metadata escapes,
+attributes filters, config includes, and known local-Git CVEs checked against
+the Git version. `run` refuses a failing repository before executing Git, then
+uses hardened flags and disables hooks. `secrets` is disabled by default and
+must be given `--scanner`; it always preflights first, redacts output, scopes
+scans to staged changes or the requested range, and caches clean results per
+scanner identity and configuration.
 
 ### git-merge
 
@@ -331,7 +359,7 @@ only after `--rewrite` checks pass.
 
 The helpers use standard-library Python and `git` without a POSIX shell
 dependency; documented commands are single invocations that work in bash, zsh,
-PowerShell, and `cmd`. Linux is verified with the full suite and gitleaks 8.x.
+PowerShell, and `cmd`. Linux is verified with the full suite and Gitleaks 8.x or Betterleaks 2.x.
 macOS is expected to work through the same portable tools but is not run in
 this repository. Windows support is implemented in the Python helpers (UTF-8
 and UTF-16 drafts, CRLF, quoted paths, `python` and `py -3`) but native Windows
@@ -369,6 +397,7 @@ provider results are used as-is; a missing or unavailable result stays a grey
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
+| git-audit | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-audit/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-audit/security/snyk) |
 | git-checkpoints | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-checkpoints/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-checkpoints/security/snyk) |
 | git-merge | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-merge/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-merge/security/snyk) |
 | git-rebase | [![Gen Agent Trust Hub](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/gen.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/agent-trust-hub) | [![Socket](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/socket.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/socket) | [![Snyk](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/joelvaz0x01/git-checkpoints/badges/security/badges/git-rebase/snyk.json)](https://www.skills.sh/joelvaz0x01/git-checkpoints/git-rebase/security/snyk) |

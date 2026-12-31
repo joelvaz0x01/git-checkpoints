@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 
-from support import STUB, Repo, SKILL, cp, git, run
+from support import Repo, SKILL, cp, git, run
 
 
 def read(path):
@@ -48,31 +48,14 @@ class Doctor(Repo):
         self.assertEqual(checks["signing"]["level"], "warn")
         self.assertIn("non-interactive", checks["signing"]["detail"])
 
-    def test_reports_scanner_config_and_hook(self):
+    def test_reports_config_and_hook(self):
         self.write(".commit-lint.json", "{}")
         _, checks = self.doctor()
-        self.assertIn("not installed", checks["secrets scanner"]["detail"])
         self.assertEqual(checks["commit-lint config"]["level"], "ok")
         self.assertIn("none", checks["commit-msg hook"]["detail"])
         self.assertEqual(cp(self.tmp, "install-hook").returncode, 0)
         _, checks = self.doctor()
         self.assertIn("installed by git-checkpoints", checks["commit-msg hook"]["detail"])
-
-    @unittest.skipUnless(os.name == "posix", "stub scanner is a POSIX script")
-    def test_reports_installed_scanner(self):
-        d = tempfile.mkdtemp()
-        try:
-            stub = os.path.join(d, "gitleaks")
-            with open(stub, "w") as fh:
-                fh.write("#!%s\n%s" % (sys.executable, STUB))
-            os.chmod(stub, 0o755)
-            _, checks = self.doctor(GITLEAKS_BIN=stub, STUB_VERSION="8.30.1")
-            self.assertEqual(checks["secrets scanner"]["level"], "ok")
-            self.assertIn("gitleaks 8.30.1", checks["secrets scanner"]["detail"])
-            _, checks = self.doctor(GITLEAKS_BIN=stub, STUB_VERSION="8.18.4")
-            self.assertIn("legacy", checks["secrets scanner"]["detail"])
-        finally:
-            shutil.rmtree(d, ignore_errors=True)
 
     def test_outside_a_repository(self):
         with tempfile.TemporaryDirectory() as d:

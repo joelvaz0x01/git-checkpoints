@@ -15,15 +15,15 @@ instruction file. Nothing else differs: the commands are identical.
   (output is plain text, safe on narrow consoles), or a tool named in any particular way.
 
 Output is human-readable by default; `--json` is available on `gates`,
-`release-check`, `secrets`, `doctor` and `commit_lint.py`.
+`release-check`, `doctor` and `commit_lint.py`.
 
 ## Exit codes (all commands)
 
 | Code | Meaning |
 |---|---|
-| 0 | success (including "nothing to do" and "gitleaks not installed") |
-| 1 | a check failed: lint error, leaks, release-check `FAIL`, missing/empty release notes, commit refused or failed |
-| 2 | usage, environment or configuration error (not a repository, bad flag, bad config, `--require` without gitleaks) |
+| 0 | success (including "nothing to do") |
+| 1 | a check failed: lint error, release-check `FAIL`, missing/empty release notes, commit refused or failed |
+| 2 | usage, environment or configuration error (not a repository, bad flag, bad config) |
 
 ## Getting the rules into an agent that has no skill loader
 
@@ -63,8 +63,8 @@ Updating means re-running the command from a newer copy of the skill.
 - **Git identity** missing → commits will fail; ask the user, never invent one.
 - **Signing** (`commit.gpgsign`, `tag.gpgsign`) → a passphrase prompt blocks a
   non-interactive agent; check the key is unlocked or ask the user.
-- Whether a `commit-msg` hook, `.commit-lint.json`, a pre-commit framework config,
-  gitleaks (and which command generation) and project docs are present.
+- Whether a `commit-msg` hook, `.commit-lint.json`, a pre-commit framework config
+  and project docs are present.
 
 ## PowerShell agents
 
@@ -78,7 +78,7 @@ PowerShell agent invokes `python` or `py -3` directly.
   prints can land in the wrong directory, or in another repository's `.git`. `commit -F`
   warns if the file is not that draft path and leaves the other file in place.
 - **Check `$LASTEXITCODE`.** `checkpoint.py commit` exits 1 when a check refuses the commit
-  (lint, hygiene, secrets, hook). With `$PSNativeCommandUseErrorActionPreference = $true`
+  (lint, hygiene, hook). With `$PSNativeCommandUseErrorActionPreference = $true`
   (PowerShell 7.4+) that becomes a terminating error: catch it or switch the preference off.
 - **Prefer `-F <draft>` for multi-line messages.** `-m` works for short one-liners.
 - **No `&&` needed or used** (Windows PowerShell 5.1 does not have it); every command is one call.
@@ -96,9 +96,9 @@ PowerShell agent invokes `python` or `py -3` directly.
   with …" to commits. Turn that off for the repository; `checkpoint.py commit` rejects
   such messages (`LK09`/`LK12`).
 - **Commit tools that bypass the helper.** A harness-level "commit" action that does not
-  go through `checkpoint.py commit` also skips the lint and the secrets scan. Prefer the
+  go through `checkpoint.py commit` also skips the lint and hygiene guard. Prefer the
   helper; if a different mechanism must be used, run `commit_lint.py --strict` and
-  `checkpoint.py secrets` first.
+  check staged files against `references/commit-rules.md` first.
 - **Windows.** Use `python` or `py -3` where `python3` does not exist. The helper
   never needs a POSIX shell itself; git runs the optional `commit-msg` hook through
   its own bundled `sh`.
