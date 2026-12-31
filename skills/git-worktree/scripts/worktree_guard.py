@@ -122,10 +122,6 @@ def short(sha: str) -> str:
     return sha[:12] if sha else "?"
 
 
-def is_zero(sha: Optional[str]) -> bool:
-    return bool(sha) and set(sha) <= {"0"}
-
-
 def subject(sha: str) -> str:
     rc, out, _ = git_text(["log", "-1", "--no-show-signature", "--format=%s", sha])
     return out.strip() if rc == 0 and out.strip() else "?"

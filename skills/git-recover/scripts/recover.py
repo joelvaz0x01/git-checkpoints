@@ -150,16 +150,6 @@ def short(sha: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def parse_unreachable(text: str) -> List[str]:
-    """Commit ids from `git fsck --unreachable --no-reflogs`, in output order."""
-    found: List[str] = []
-    for line in text.splitlines():
-        match = UNREACHABLE_RE.match(line.strip())
-        if match and match.group(1) == "commit" and match.group(2) not in found:
-            found.append(match.group(2))
-    return found
-
-
 def unreachable_objects(kind: str) -> List[str]:
     """Ids of one object type that no ref and no reflog entry reaches."""
     rc, out, err = git_text(["fsck", "--unreachable", "--no-reflogs", "--no-progress"])
