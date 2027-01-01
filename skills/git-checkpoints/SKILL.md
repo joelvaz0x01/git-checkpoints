@@ -3,7 +3,7 @@ name: git-checkpoints
 description: Use whenever creating Git checkpoint commits in any repository, including automatic checkpoints an agent makes by itself after finishing a task or milestone - milestones, phase completions, significant bug fixes, security fixes, doc landings, test additions, or savepoints before a risky refactor or rebase - and whenever the user asks for a release (e.g. "make a new 1.4.0 release", "cut v2.0.1", "release X.Y.Z"), which means bumping the project version, running the gates, committing and adding a version tag. Make sure to use this skill when the user says "checkpoint", "commit the current state", "save progress", "commit this", "wrap up this phase", "make a release" or otherwise asks to record work in version control, even if they don't mention tags or conventional commits.
 ---
 
-# Git checkpoints
+# Checkpoint verified work and release only on request
 
 > **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
 > Standalone folder: a `git-*` sibling here means only the optional

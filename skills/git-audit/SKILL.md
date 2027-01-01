@@ -3,7 +3,7 @@ name: git-audit
 description: Use whenever you are about to run Git in a repository you did not create or do not fully trust, audit a local repository's .git metadata and config for local-Git attack vectors, check a repository for secrets with an explicitly selected Betterleaks or Gitleaks scanner, or safely run Git only after a filesystem-only preflight. Make sure to use this skill before any Git command in an untrusted checkout, before cloning or inspecting suspicious history, when asked to audit local Git configuration, hooks, attributes or metadata, or when the user mentions Git CVEs, hooks, filters, fsmonitor, config-based code execution, Betterleaks or Gitleaks. A failing preflight blocks all Git use and scanner execution; secret scanning is optional, disabled by default, and never auto-detects or falls back to another scanner.
 ---
 
-# Git audit
+# Audit untrusted Git before it can execute anything
 
 > **Provenance.** Authored by Joel Vaz for `joelvaz0x01/git-checkpoints`.
 > Standalone folder: a `git-*` sibling here means only the optional
