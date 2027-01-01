@@ -14,6 +14,7 @@ Notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Betterleaks scans now force `--validate=false --analyze=false`, so an inherited `BETTERLEAKS_VALIDATE` or `BETTERLEAKS_ANALYZE` environment variable cannot enable live credential validation or network access.
 - Real-scanner tests now use the generalized `SCANNER_TEST_BIN` override for both `betterleaks` and `gitleaks`, instead of the gitleaks-only environment variable that the tests no longer read.
 
 ## [2.0.0] - 2026-12-31

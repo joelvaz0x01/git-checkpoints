@@ -240,6 +240,8 @@ class ScannerExecution(SecretsBase):
         call = self.calls()[0]
         self.assertEqual(["stdin", "--git-diff"], call[:2])
         self.assertIn("--redact", call)
+        self.assertIn("--validate=false", call)
+        self.assertIn("--analyze=false", call)
         self.assertNotIn("-v", call)
         self.assertNotIn("--staged", call)
         with open(self.stdin_log, "rb") as fh:

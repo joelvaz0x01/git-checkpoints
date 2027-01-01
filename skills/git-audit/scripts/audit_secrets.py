@@ -320,7 +320,8 @@ def betterleaks_command(exe: str, mode: str, report: str, revs: Optional[str],
         cmd = [exe, "git"]
         if revs:
             cmd.append("--revision=" + revs)
-    common = ["--redact", "--exit-code", str(LEAK_EXIT), "--no-banner", "--no-color", "-o", report]
+    common = ["--redact", "--exit-code", str(LEAK_EXIT), "--no-banner", "--no-color",
+              "--validate=false", "--analyze=false", "-o", report]
     if config:
         common += ["-c", config]
     if ignore_file:

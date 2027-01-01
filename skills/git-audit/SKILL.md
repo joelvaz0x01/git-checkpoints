@@ -138,8 +138,9 @@ Scanner rules:
   does not exist in 2.x, so staged diffs go through a hardened
   `git diff --cached --no-ext-diff --no-textconv` piped to
   `betterleaks stdin --git-diff`. Use `--ignore-file` for accepted
-  fingerprints. Never pass `-v` by accident: in Betterleaks 2.x it enables
-  live credential validation, which reaches the network.
+  fingerprints. Scans force `--validate=false --analyze=false` so neither `-v`
+  nor `BETTERLEAKS_VALIDATE`/`BETTERLEAKS_ANALYZE` can enable live credential
+  validation, which reaches the network.
 - **Gitleaks 8.x:** uses `gitleaks git --staged` on 8.20+ and
   `gitleaks protect --staged` / `detect` older; capabilities are probed from
   `--help`. `.gitleaks.toml` and `.gitleaksignore` are the project defaults;
