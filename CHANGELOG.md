@@ -4,13 +4,14 @@ Notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.1] - 2027-01-01
 
 ### Changed
 
 - Commit guidance now asks for human-readable prose with paragraphs separated by blank lines, like README and CHANGELOG, while staying Conventional Commits 1.0.0 compliant.
 - Bug-fix commit guidance now follows the Linux kernel's updated `Fixes:` rules: trace past commits that only moved code, tag each introducing commit, and do not tag suspected commits.
 - The README `Skills`, `Usage` and `Security audits` sections list skills in alphabetical order.
+- The `git-checkpoints` and `git-audit` pages now open with action-oriented titles matching the other published skills.
 
 ### Fixed
 
