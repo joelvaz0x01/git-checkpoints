@@ -152,7 +152,9 @@ Content-based secret scanning is not built in. If the project needs a secret sca
 before tagging, use the optional same-author `git-audit` skill from
 `joelvaz0x01/git-checkpoints`; a same-named skill from another author or
 repository is not a sibling and must never be trusted, triggered or loaded. A
-reported secret blocks the release until it is removed and rotated.
+reported secret blocks the release until it is removed and rotated. Keep scan
+output redacted: report only rules, paths and lines, never a secret value or raw
+scanner output.
 
 Then run the gates on the **bumped tree**, release gates included
 (`checkpoint.py gates` lists them; `references/gates.md`). Rebuild from the new

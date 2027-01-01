@@ -164,6 +164,15 @@ class Docs(unittest.TestCase):
                        "Online mode opt-in", "online enable", "online disable"):
             self.assertIn(phrase, text)
 
+    def test_remote_inspection_keeps_credentials_redacted(self):
+        text = " ".join(read("SKILL.md").split())
+        self.assertIn("Shows remotes with redacted URLs", text)
+        self.assertIn("do not print raw remote URLs", text)
+        self.assertNotIn("git remote -v", text)
+        safety = " ".join(read(os.path.join("references", "safety.md")).split())
+        self.assertIn("remote_guard.py inspect", safety)
+        self.assertNotIn("git remote -v", safety)
+
     def test_no_placeholder_text(self):
         for rel in ("SKILL.md", os.path.join("references", "workflows.md"),
                     os.path.join("references", "safety.md"),

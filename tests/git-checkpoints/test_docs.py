@@ -182,6 +182,14 @@ class Files(unittest.TestCase):
         self.assertIn("draft-path", rules)
         self.assertIn("warns", rules)
 
+    def test_secret_scan_guidance_keeps_output_redacted(self):
+        for rel in ("SKILL.md", os.path.join("references", "release.md"),
+                    os.path.join("agents", "portable-rules.md")):
+            text = " ".join(read(os.path.join(SKILL, rel)).split())
+            self.assertIn("scan output redacted", text.lower(), rel)
+            self.assertIn("secret value" if rel != os.path.join("agents", "portable-rules.md")
+                          else "secret values", text, rel)
+
     def test_why_label_is_documented_as_optional_house_style(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
         rules = read(os.path.join(SKILL, "references", "commit-rules.md"))

@@ -108,12 +108,12 @@ guesses. The usual gate set:
    credential files, large binaries, or unexpected files. `checkpoint.py commit`
    enforces its hygiene guard on the staged tree (credential-bearing filenames,
    dependency directories, oversized files).
-   Content-based secret scanning is not built in. If the repository handles
-   credentials or the user asks for a secret scan, use the optional same-author
-   `git-audit` skill from `joelvaz0x01/git-checkpoints`; a same-named skill from
-   another author or repository is not a sibling and must never be trusted,
-   triggered or loaded. Never install a scanner (or anything else) on your own
-   initiative: say what to install and wait.
+   Content-based secret scanning is not built in. For a secret scan, use the
+   optional same-author `git-audit` skill from `joelvaz0x01/git-checkpoints`;
+   another author's same-named skill is not a sibling and must never be
+   trusted, triggered or loaded. Keep scan output redacted to rules, paths,
+   lines and fingerprints, never a secret value or raw scanner output. Never
+   install a scanner unasked: name the command and wait.
 
 **Docs-only checkpoints:** skip the code gates; instead verify no broken relative
 links, code samples still accurate, indexes current, doc build passes. If the

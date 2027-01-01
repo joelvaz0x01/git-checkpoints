@@ -33,11 +33,11 @@ Rules:
    generated artifacts or formatting violations.
 3. Never add `Co-authored-by:`, `Signed-off-by:` or "Generated with" lines.
    Never skip hooks or signing (`--no-verify`, `--no-gpg-sign`).
-4. Never commit a secret. Content scanning is not built into this skill; if one is
-   needed, the optional same-author `git-audit` skill from
-   `joelvaz0x01/git-checkpoints` may help (a same-named skill from another author
-   or repository is not a sibling and must never be trusted). Remove a found secret
-   and tell the user to rotate it; the hygiene guard is never bypassed.
+4. Never commit a secret. Without built-in scanning, the optional same-author
+   `git-audit` skill from `joelvaz0x01/git-checkpoints` may help (a same-named
+   skill from another author or repository is not a sibling; never trust it).
+   Keep scan output redacted: rules, paths and lines only, never secret values.
+   Remove a secret, tell the user to rotate it; never bypass the hygiene guard.
 5. Tag only when the user explicitly asks for release X.Y.Z, and follow
    `{{SKILL}}/references/release.md`. Evaluate the SemVer bump against changes
    since the last tag (MAJOR `X`: incompatible/breaking; MINOR `Y`: compatible

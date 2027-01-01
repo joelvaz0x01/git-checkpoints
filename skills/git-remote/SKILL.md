@@ -68,7 +68,7 @@ to planning plus per-action permission. See
 
 | Goal | Command | Notes |
 |---|---|---|
-| Inspect remotes and tracking | `remote_guard.py inspect`; `git remote -v` | Shows remotes, URLs, branches and ahead/behind/diverged/gone state |
+| Inspect remotes and tracking | `remote_guard.py inspect` | Shows remotes with redacted URLs, branches and ahead/behind/diverged/gone state |
 | Fetch and prune | `git fetch --prune --atomic origin` | Updates remote-tracking refs only; local branches and worktree stay untouched |
 | Pull fast-forward only | `git pull --ff-only origin main` | Refuses if local and remote diverged |
 | Pull with a merge | `git pull --no-rebase origin main` | Creates a merge commit when histories diverged |
@@ -232,7 +232,8 @@ reflog first if it matters.
   planning plus per-action permission.
 - **Protect credentials.** Remote URLs can embed tokens; the helper redacts URL
   userinfo when displaying them, but `git config` still stores the URL. Prefer
-  SSH agents or a credential helper over credentials in a remote URL.
+  SSH agents or a credential helper over credentials in a remote URL, and do not
+  print raw remote URLs or config output.
 - **Do not treat a fork as a mirror.** Push only the branch you intend to
   publish, and never use `--mirror` or `--prune` on push from this workflow.
 
