@@ -3,7 +3,7 @@
 # Copyright 2026 Joel Vaz
 # SPDX-License-Identifier: MIT
 
-"""Security badge refresh: provider mapping, feed merging and tolerant failures."""
+"""Security badge refresh: provider mapping, freshness gating and tolerant failures."""
 import contextlib
 import http.server
 import io
@@ -89,8 +89,7 @@ class AuditParsing(unittest.TestCase):
 
     def test_request_path_is_removed(self):
         for name in ("request_audit", "child_environment", "repository_is_public",
-                     "is_fresh_entry", "skill_commit_time", "entry_is_current",
-                     "WORKFLOW_CONTROL_VARS"):
+                     "is_fresh_entry", "WORKFLOW_CONTROL_VARS"):
             self.assertFalse(hasattr(sa, name), name)
         self.assertNotIn("--request", sa.__doc__ or "")
         with contextlib.redirect_stderr(io.StringIO()):
@@ -165,6 +164,59 @@ class AuditParsing(unittest.TestCase):
         self.assertIsNotNone(offset)
         self.assertLess(offset, utc)
         self.assertIsNone(sa._parse_timestamp("not-a-date"))
+
+    def test_entry_is_current_requires_a_timestamp_not_older_than_the_skill(self):
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        self.assertTrue(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-02T00:00:00Z"}, changed))
+        self.assertTrue(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"}, changed))
+        self.assertFalse(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-01T00:00:00Z"}, changed))
+        self.assertFalse(sa.entry_is_current({"status": "pass"}, changed))
+        self.assertFalse(sa.entry_is_current(
+            {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"}, None))
+        self.assertFalse(sa.entry_is_current(None, changed))
+
+    def test_skill_commit_time_reads_git_log(self):
+        seen = {}
+
+        class Result:
+            returncode = 0
+            stdout = "2026-12-02T03:04:05+01:00\n"
+
+        def runner(command, **kwargs):
+            seen["command"] = command
+            seen.update(kwargs)
+            return Result()
+
+        when = sa.skill_commit_time("demo", repo_root="/repo", runner=runner)
+        self.assertEqual(sa._parse_timestamp("2026-12-02T03:04:05+01:00"), when)
+        self.assertEqual(
+            ["git", "-C", "/repo", "log", "-1", "--format=%cI", "--", "skills/demo"],
+            seen["command"])
+        self.assertEqual(15, seen["timeout"])
+
+    def test_skill_commit_time_fails_closed(self):
+        class Result:
+            returncode = 0
+            stdout = ""
+
+        class Failed(Result):
+            returncode = 128
+
+        class BadDate(Result):
+            stdout = "not-a-date\n"
+
+        def boom(*args, **kwargs):
+            raise OSError("git missing")
+
+        for runner in (
+                lambda *a, **k: Result(),
+                lambda *a, **k: Failed(),
+                lambda *a, **k: BadDate(),
+                boom):
+            self.assertIsNone(sa.skill_commit_time("demo", runner=runner))
 
     def test_newest_entry_prefers_a_timestamped_entry(self):
         pending = {"status": "pending"}
@@ -394,7 +446,9 @@ class AuditMain(unittest.TestCase):
             "socket": {"status": "warn", "alerts": 3, "auditedAt": "2026-12-01T00:00:00Z"},
             "snyk": {"status": "fail", "riskLevel": "HIGH", "auditedAt": "2026-12-01T00:00:00Z"},
         }
-        with mock.patch.object(sa, "fetch_audits", return_value=(failed, "detail")):
+        changed = sa._parse_timestamp("2026-11-30T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(failed, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
             code, output = self.main("--source", "owner/repo")
         self.assertEqual(0, code)
         self.assertIn("Snyk: fail", output)
@@ -406,42 +460,79 @@ class AuditMain(unittest.TestCase):
         with open(self.summary, encoding="utf-8") as fh:
             self.assertIn("**fail**", fh.read())
 
-    def test_old_audits_are_published(self):
+    def test_stale_audit_publishes_pending_badges(self):
         entries = sa.parse_detail(DETAIL)
-        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")):
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
             code, output = self.main("--source", "owner/repo", "--skill", "demo")
         self.assertEqual(0, code)
-        for key, status, color in (("gen", "pass", "brightgreen"),
-                                   ("socket", "pass", "brightgreen"),
-                                   ("snyk", "warn", "yellow")):
+        for key in ("gen", "socket", "snyk"):
             with open(os.path.join(self.badges, key + ".json"), encoding="utf-8") as fh:
                 badge = json.load(fh)
-            self.assertEqual(status, badge["message"], key)
-            self.assertEqual(color, badge["color"], key)
-        self.assertIn("Snyk: warn", output)
+            self.assertEqual("pending", badge["message"], key)
+            self.assertEqual("lightgrey", badge["color"], key)
+        self.assertIn("Snyk: pending", output)
+        self.assertIn("waiting for an audit newer than the latest change to skills/demo", output)
         with open(self.summary, encoding="utf-8") as fh:
             report = fh.read()
-        self.assertIn("**warn**", report)
-        self.assertNotIn("**pending**", report)
+        self.assertNotIn("**warn**", report)
+        self.assertIn("**pending**", report)
 
-    def test_audit_without_timestamp_is_published(self):
+    def test_only_current_provider_results_are_published(self):
+        entries = {
+            "gen": {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"},
+            "socket": {"status": "pass", "auditedAt": "2026-12-01T00:00:00Z"},
+            "snyk": {"status": "warn", "auditedAt": "2026-12-01T00:00:00Z"},
+        }
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
+        self.assertEqual(0, code)
+        self.assertIn("Gen Agent Trust Hub: pass", output)
+        self.assertIn("Socket: pending", output)
+        self.assertIn("Snyk: pending", output)
+        with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
+            self.assertEqual("pass", json.load(fh)["message"])
+        with open(os.path.join(self.badges, "snyk.json"), encoding="utf-8") as fh:
+            self.assertEqual("pending", json.load(fh)["message"])
+
+    def test_audit_without_timestamp_publishes_pending(self):
         entries = {
             "gen": {"status": "pass"},
             "socket": {"status": "pass", "auditedAt": "2026-12-03T00:00:00Z"},
             "snyk": {"status": "warn", "auditedAt": "2026-12-03T00:00:00Z"},
         }
-        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")):
+        changed = sa._parse_timestamp("2026-12-02T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
             code, output = self.main("--source", "owner/repo", "--skill", "demo")
         self.assertEqual(0, code)
-        self.assertIn("Gen Agent Trust Hub: pass", output)
+        self.assertIn("Gen Agent Trust Hub: pending", output)
         with open(os.path.join(self.badges, "gen.json"), encoding="utf-8") as fh:
             badge = json.load(fh)
-        self.assertEqual("pass", badge["message"])
-        self.assertEqual("brightgreen", badge["color"])
+        self.assertEqual("pending", badge["message"])
+        self.assertEqual("lightgrey", badge["color"])
+
+    def test_unknown_skill_commit_publishes_pending(self):
+        entries = sa.parse_detail(DETAIL)
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=None):
+            code, output = self.main("--source", "owner/repo", "--skill", "demo")
+        self.assertEqual(0, code)
+        self.assertIn("cannot determine the latest commit for skills/demo", output)
+        for key in ("gen", "socket", "snyk"):
+            with open(os.path.join(self.badges, key + ".json"), encoding="utf-8") as fh:
+                badge = json.load(fh)
+            self.assertEqual("pending", badge["message"], key)
+            self.assertEqual("lightgrey", badge["color"], key)
 
     def test_missing_provider_results_publish_pending(self):
         entries = {"gen": sa.parse_detail(DETAIL)["gen"]}
-        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")):
+        changed = sa._parse_timestamp("2026-11-30T00:00:00Z")
+        with mock.patch.object(sa, "fetch_audits", return_value=(entries, "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed):
             code, output = self.main("--source", "owner/repo", "--skill", "demo")
         self.assertEqual(0, code)
         self.assertIn("Gen Agent Trust Hub: pass", output)
@@ -454,7 +545,7 @@ class AuditMain(unittest.TestCase):
 
     def test_summary_uses_the_compact_checked_timestamp(self):
         report = sa.summary_markdown(
-            "owner/repo", "demo", sa.parse_compact(COMPACT, "demo"), "compact")
+            "owner/repo", "demo", sa.parse_compact(COMPACT, "demo"), None, "compact")
         self.assertIn("2026-12-01T00:00:02Z", report)
 
     def test_summary_escapes_untrusted_markdown_and_table_cells(self):
@@ -466,7 +557,8 @@ class AuditMain(unittest.TestCase):
             },
         }
         report = sa.summary_markdown(
-            "owner/repo`x", "demo\nskill", entries, "diag`|[bad](https://evil.test)")
+            "owner/repo`x", "demo\nskill", entries,
+            "waiting for audit\n[bad](https://evil.test)", "diag`|")
         self.assertNotIn("<script>", report)
         self.assertIn("&lt;script&gt;", report)
         self.assertNotIn("\n| injected", report)
@@ -527,7 +619,9 @@ class AuditMain(unittest.TestCase):
             shutil.rmtree(outside, ignore_errors=True)
 
     def test_badge_write_error_is_reported_as_an_environment_error(self):
+        changed = sa._parse_timestamp("2026-11-30T00:00:00Z")
         with mock.patch.object(sa, "fetch_audits", return_value=(sa.parse_detail(DETAIL), "detail")), \
+                mock.patch.object(sa, "skill_commit_time", return_value=changed), \
                 mock.patch.object(sa, "write_badges", side_effect=OSError("disk full")):
             code, output = self.main("--source", "owner/repo")
         self.assertEqual(2, code)

@@ -116,6 +116,8 @@ class Repository(unittest.TestCase):
         audit_and_publish = text.split("  audit:", 1)[1]
         self.assertIn("if: github.event_name == 'push' && github.ref == 'refs/heads/master'",
                       refresh_job)
+        # Every master push refreshes all published skills, not only changed ones.
+        self.assertNotIn("paths:", refresh_job)
         self.assertIn("actions/setup-node@v7", refresh_job)
         self.assertIn("skills@latest", refresh_job)
         self.assertIn("--skill '*'", refresh_job)

@@ -388,15 +388,17 @@ the only helper allowed to use the network.
 every push to `master` and daily at 04:17 UTC on `master`. On a push, an
 isolated job runs the latest, telemetry-enabled `skills` CLI with a temporary
 home and project and no repository credentials to install every published
-skill, so skills.sh refreshes its listings and security audits; CI environment
+skill, so skills.sh refreshes its listings and security audits for every
+published skill, including skills the push did not touch; CI environment
 markers are removed for that install. The job has no artifacts and does not
 wait for the rescan. Badge collection reads the latest skills.sh audit results
 for every skill and never runs the skills CLI or third-party code, and the
 daily schedule skips the refresh job entirely. Badge collection keeps the
 newest provider result when the feeds disagree and writes one badge per
-provider to the `badges` branch under `security/badges/<skill>/`. Published
-provider results are used as-is; a missing or unavailable result stays a grey
-`pending` badge.
+provider to the `badges` branch under `security/badges/<skill>/`. A provider
+badge stays grey `pending` until its audit result is at least as new as the
+last commit touching that skill folder; missing or unavailable results also
+stay `pending`.
 
 | Skill | Gen Agent Trust Hub | Socket | Snyk |
 |---|---|---|---|
@@ -418,10 +420,10 @@ provider results are used as-is; a missing or unavailable result stays a grey
 The providers cannot run locally, so skills.sh is the scan engine. Results come
 from the detailed audit API and, as a best-effort fallback, an undocumented
 compact feed; if a feed changes or is unavailable, badges remain grey
-`pending`. The badge jobs do not request or wait for a rescan, so a master-push
-refresh may publish the previous skills.sh verdicts; the next run, daily or on
-a later push, publishes the refreshed audits. A `fail` verdict turns the badge
-red without failing CI.
+`pending`. The badge jobs do not request or wait for a rescan, so a push may
+show `pending` until the next run, daily or on a later push, publishes the
+refreshed audits; each master-push refresh asks skills.sh to rescan every
+published skill. A `fail` verdict turns the badge red without failing CI.
 
 ## Repository layout
 
